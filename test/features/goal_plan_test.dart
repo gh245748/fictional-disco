@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/goals_repo.dart';
+import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/format.dart';
 import 'package:mesk/domain/goal_plan.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/goals/goal_plan_providers.dart';
 import 'package:mesk/features/goals/goal_plan_screen.dart';
 import 'package:mesk/features/goals/week_strip.dart';
+import 'package:mesk/ui/widgets/progress_bar.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -147,8 +149,37 @@ void main() {
     );
   });
 
-  testWidgets('active plans: behind first, then nearest deadline', (t) async {
-    final db = await openTestDb(t, seed: _seedStreak);
+  testWidgets('active plans: behind first, nearest deadline, none last', (
+    t,
+  ) async {
+    final created = DateTime.utc(2026, 11, 21, 6);
+    Goal g(String id, String skill, {LocalDay? deadline}) => Goal(
+      id: id,
+      skillId: skill,
+      targetSeconds: 50 * 3600,
+      deadline: deadline,
+      createdAt: created,
+    );
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        final repo = GoalsRepo(db);
+        await repo.put(
+          g('g-late', 'kosu', deadline: const LocalDay(2027, 3, 1)),
+        );
+        await repo.put(g('g-none', 'fitness'));
+        await repo.put(
+          g('g-b', 'yoga', deadline: const LocalDay(2026, 12, 20)),
+        );
+        await repo.put(
+          g('g-a', 'meditasyon', deadline: const LocalDay(2026, 12, 20)),
+        );
+        await repo.put(
+          g('g-expired', 'cizim', deadline: const LocalDay(2026, 11, 20)),
+        );
+      },
+    );
     await pumpPhone(
       t,
       Consumer(
@@ -160,26 +191,14 @@ void main() {
       overrides: appOverrides(db, demoClock()),
     );
     final plans = t.container().read(activeGoalPlansProvider).value!;
-    final ids = [for (final p in plans) p.goal.id];
-    expect(ids, containsAll(['g-gitar', 'g-ingilizce']));
-    final ranks = [
-      for (final p in plans) p.plan.pace == WeekPace.behind ? 0 : 1,
-    ];
-    expect(ranks, [...ranks]..sort());
-    // Among goals in the same pace group, a deadline comes before none.
-    for (final rank in [0, 1]) {
-      final group = [
-        for (final p in plans)
-          if ((p.plan.pace == WeekPace.behind ? 0 : 1) == rank) p,
-      ];
-      final firstNone = group.indexWhere((p) => p.goal.deadline == null);
-      if (firstNone >= 0) {
-        expect(
-          group.skip(firstNone).every((p) => p.goal.deadline == null),
-          isTrue,
-        );
-      }
-    }
+    // Goals created today have nothing due before today: all on pace; the
+    // demo goal (created 1 Nov, nothing this week yet) is behind.
+    expect(plans.first.goal.id, 'g-ingilizce');
+    expect(plans.first.plan.pace, WeekPace.behind);
+    expect(
+      [for (final p in plans) p.goal.id],
+      ['g-ingilizce', 'g-a', 'g-b', 'g-late', 'g-none'],
+    );
   });
 
   testWidgets('the goal card opens the plan', (t) async {
@@ -188,6 +207,35 @@ void main() {
     await tapVisible(t, find.text('Haftalık plan'));
     expect(currentLocation(t), '/plan/g-ingilizce');
     expect(find.text('Bu hafta'), findsOneWidget);
+  });
+
+  testWidgets('week progress bar and today number', (t) async {
+    final db = await openTestDb(t);
+    await _pumpScreen(t, db, 'g-ingilizce');
+    final plan = t
+        .container()
+        .read(goalPlanProvider('g-ingilizce'))
+        .value!
+        .plan;
+    final bar = t.widget<MeskProgressBar>(find.byType(MeskProgressBar));
+    expect(
+      bar.value,
+      closeTo(plan.weekDoneSeconds / plan.weekTargetSeconds, 1e-9),
+    );
+    expect(
+      find.descendant(of: find.byType(WeekStrip), matching: find.text('20 dk')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('fits at text scale 1.3', (t) async {
+    final db = await openTestDb(t, seed: _seedStreak);
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpScreen(t, db, 'g-ingilizce');
+    expect(t.takeException(), isNull);
+    await _pumpScreen(t, db, 'g-gitar');
+    expect(t.takeException(), isNull);
   });
 
   group('goldens', () {

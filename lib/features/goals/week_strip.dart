@@ -4,7 +4,11 @@ import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
 import '../../ui/theme.dart';
 
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+/// Short Turkish weekday names, Monday first.
+const weekdayShortNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
+/// Planned time: lighter than the card track so it reads on a surface.
+const Color _ghost = Color(0x66A39C91);
 
 /// Seven day columns: a ghost bar for the planned time, a gold fill for the
 /// time done, the weekday name below. Today is outlined; days that are not
@@ -55,7 +59,13 @@ class _Column extends StatelessWidget {
     final done = day.plannedSeconds > 0
         ? day.doneSeconds.clamp(0, planned * WeekStrip._overshoot).toDouble()
         : day.doneSeconds.toDouble();
-    final name = _weekdayNames[day.day.weekday - 1];
+    final missed =
+        day.isPlanDay &&
+        planned > 0 &&
+        !day.isFuture &&
+        !day.isToday &&
+        done == 0;
+    final name = weekdayShortNames[day.day.weekday - 1];
     final label = StringBuffer(name)
       ..write(', yapılan ${formatDuration(day.doneSeconds)}');
     if (day.isPlanDay) {
@@ -75,7 +85,7 @@ class _Column extends StatelessWidget {
           ),
         ),
         child: Column(
-          spacing: 6,
+          spacing: 4,
           children: [
             SizedBox(
               height: height,
@@ -83,12 +93,22 @@ class _Column extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.bottomCenter,
                 children: [
-                  if (day.isPlanDay && planned > 0)
+                  // Future plan days show the full ghost; past plan days
+                  // without work only a thin base line (no blame).
+                  if (day.isPlanDay && planned > 0 && (!missed))
                     Container(
                       height: height * planned / scale,
                       decoration: BoxDecoration(
-                        color: MeskColors.track,
+                        color: _ghost,
                         borderRadius: BorderRadius.circular(3),
+                      ),
+                    )
+                  else if (missed)
+                    Container(
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: MeskColors.faint,
+                        borderRadius: BorderRadius.circular(1),
                       ),
                     ),
                   if (done > 0)
@@ -118,6 +138,17 @@ class _Column extends StatelessWidget {
               ),
               maxLines: 1,
             ),
+            if (day.isToday)
+              Text(
+                formatDuration(day.doneSeconds),
+                style: MeskType.caption.copyWith(
+                  fontSize: 10,
+                  color: MeskColors.accent,
+                ),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+              ),
           ],
         ),
       ),

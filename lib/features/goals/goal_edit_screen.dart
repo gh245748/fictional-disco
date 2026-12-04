@@ -11,8 +11,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
 import 'goals_controller.dart';
-
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+import 'week_strip.dart';
 
 /// Sets the goal of a skill, or edits its active goal: target hours and an
 /// optional deadline that is not in the past.
@@ -217,7 +216,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
             for (var d = 1; d <= 7; d++)
               FilterChip(
                 key: ValueKey('study-day-$d'),
-                label: Text(_weekdayNames[d - 1]),
+                label: Text(weekdayShortNames[d - 1]),
                 selected: _studyDays.contains(d),
                 side: _studyDays.contains(d) ? meskSelectedChipSide : null,
                 onSelected: (v) => setState(

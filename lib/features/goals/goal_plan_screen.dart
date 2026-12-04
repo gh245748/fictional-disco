@@ -5,12 +5,11 @@ import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
 import 'week_strip.dart';
-
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /// How many upcoming weeks are listed before "ve N hafta daha".
 const _upcomingShown = 4;
@@ -99,8 +98,14 @@ class GoalPlanScreen extends ConsumerWidget {
                     '${formatDuration(plan.weekTargetSeconds)}',
                     style: MeskType.levelNumber,
                   ),
+                  if (plan.weekTargetSeconds > 0)
+                    MeskProgressBar(
+                      value: plan.weekDoneSeconds / plan.weekTargetSeconds,
+                      color: MeskColors.accent,
+                      height: 4,
+                    ),
                   WeekStrip(days: plan.days),
-                  Text(_paceLine(plan), style: MeskType.body14),
+                  Text(_paceLine(plan), style: MeskType.body15),
                   if (suggestion != null)
                     Text(suggestion, style: MeskType.caption),
                 ],
@@ -116,7 +121,7 @@ class GoalPlanScreen extends ConsumerWidget {
                 for (var d = 1; d <= 7; d++)
                   FilterChip(
                     key: ValueKey('plan-day-$d'),
-                    label: Text(_weekdayNames[d - 1]),
+                    label: Text(weekdayShortNames[d - 1]),
                     selected: goal.planWeekdays.contains(d),
                     side: goal.planWeekdays.contains(d)
                         ? meskSelectedChipSide
