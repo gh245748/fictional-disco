@@ -92,10 +92,45 @@ void main() {
 
     expect(find.text('Üst üste 3 hafta hedef tamam'), findsOneWidget);
     expect(find.text('0 dk / 5 sa'), findsOneWidget);
-    // Weeks of 19 Oct (target 0, not met) and 26 Oct, 2 Nov, 9 Nov (met).
+    // Weeks of 26 Oct, 2 Nov, 9 Nov met; 19 Oct had no target yet, so it is
+    // shown neutrally, not as missed.
     expect(find.byIcon(Icons.check), findsNWidgets(3));
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.text('5 sa — hedef yoktu'), findsOneWidget);
     expect(find.text('Gelecek haftalar'), findsNothing);
+  });
+
+  testWidgets('a hard catch-up offers a later deadline', (t) async {
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        await GoalsRepo(db).put(
+          Goal(
+            id: 'g-yoga',
+            skillId: 'yoga',
+            targetSeconds: 52 * 3600,
+            deadline: const LocalDay(2026, 11, 22),
+            createdAt: DateTime.utc(2026, 11, 16, 6),
+          ),
+        );
+      },
+    );
+    await _pumpScreen(t, db, 'g-yoga');
+    expect(
+      find.text(
+        'Bu hafta hedefe yetişmek zor; son tarihi uzatmayı düşünebilirsin.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('yeter'), findsNothing);
+    await tapVisible(t, find.byKey(const ValueKey('plan-extend')));
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await t.tap(find.text('Tamam'));
+    await t.pumpAndSettle();
+    final extended = (await t.runAsync(() => GoalsRepo(db).get('g-yoga')))!;
+    // A week after the old deadline.
+    expect(extended.deadline, const LocalDay(2026, 11, 29));
   });
 
   testWidgets('a goal without a past week invites to start', (t) async {

@@ -153,7 +153,10 @@ void main() {
       await _pumpCard(t, db, 'ingilizce');
 
       expect(find.text('Hedef 100 sa · %27'), findsOneWidget);
-      expect(find.text('31 Mart için günde 34 dk'), findsOneWidget);
+      // The same share of today as the week card on Today.
+      expect(find.text('Son tarih 31 Mart'), findsOneWidget);
+      expect(find.text('Bugün 1 sa 46 dk yeter.'), findsOneWidget);
+      expect(find.textContaining('için günde'), findsNothing);
       expect(find.textContaining('Bu hızla '), findsOneWidget);
       expect(find.text('Günlük alışkanlığa çevir'), findsOneWidget);
       expect(find.text('Süre doldu'), findsNothing);
@@ -178,7 +181,7 @@ void main() {
       await _pumpCard(t, db, 'bos');
       expect(find.text('Hedef 10 sa · %0'), findsOneWidget);
       expect(find.text('Bu hızla tahmin yok'), findsOneWidget);
-      expect(find.textContaining('için günde'), findsNothing);
+      expect(find.textContaining('Son tarih'), findsNothing);
       expect(find.text('Günlük alışkanlığa çevir'), findsNothing);
     });
 

@@ -277,6 +277,80 @@ void main() {
     expect(p.weekDoneSeconds, 3 * h);
   });
 
+  group('catch-up near the deadline', () {
+    // 60 of 100 h done before this week, deadline Thursday, today Wednesday
+    // and nothing done this week: 40 h over Mon-Thu, 20 h a day left.
+    final g = Goal(
+      id: 'g1',
+      skillId: 's1',
+      targetSeconds: 100 * h,
+      deadline: mon.addDays(3),
+      createdAt: DateTime.utc(2026, 11, 1),
+    );
+
+    test('more than a working day a day is flagged as hard', () {
+      final p = plan(
+        g,
+        real: 60 * h,
+        tracked: {mon.addDays(-7): 60 * h},
+        today: mon.addDays(2),
+        created: mon.addDays(-7),
+      );
+      expect(p.weekTargetSeconds, 40 * h);
+      expect(p.todaySuggestionSeconds, 20 * h);
+      expect(p.pace, WeekPace.behind);
+      expect(p.catchUpHard, isTrue);
+      expect(p.hasDeadline, isTrue);
+    });
+
+    test('a working day or less is not hard', () {
+      final p = plan(
+        g,
+        real: 92 * h,
+        tracked: {mon.addDays(-7): 92 * h},
+        today: mon.addDays(2),
+        created: mon.addDays(-7),
+      );
+      expect(p.todaySuggestionSeconds, 4 * h);
+      expect(p.catchUpHard, isFalse);
+    });
+
+    test('the suggestion never exceeds what the goal still needs', () {
+      // 10 min over seven days rounds up to 2 min a day, 14 min a week; on
+      // Sunday with nothing done only the 10 min are still missing.
+      final p = plan(
+        goal(target: 600, deadline: mon.addDays(6)),
+        today: mon.addDays(6),
+      );
+      expect(p.weekTargetSeconds, 840);
+      expect(p.todaySuggestionSeconds, 600);
+    });
+  });
+
+  test('how far behind is measured against the days before today', () {
+    final g = goal(target: 100 * h, deadline: fourWeeksEnd);
+    final thu = mon.addDays(3);
+    // Expected by Thursday: 3 x 12900 = 38700.
+    final p = plan(g, real: 20000, tracked: {mon: 20000}, today: thu);
+    expect(p.pace, WeekPace.behind);
+    expect(p.behindSeconds, 18700);
+    expect(plan(g, today: mon).behindSeconds, 0);
+  });
+
+  test('a deadline goal with no study day left this week starts later', () {
+    final sat = mon.addDays(5);
+    final p = plan(
+      goal(target: 50 * h, deadline: mon.addDays(40)),
+      today: sat,
+      created: sat,
+      weekdays: {1, 2, 3, 4, 5},
+    );
+    expect(p.weekTargetSeconds, 0);
+    expect(p.todayIsPlanDay, isFalse);
+    expect(p.pace, WeekPace.startsNextWeek);
+    expect(p.requiredPerPlanDaySeconds, greaterThan(0));
+  });
+
   test('weekComparison sums this week and the same span last week', () {
     final wed = mon.addDays(2);
     final r = weekComparison({

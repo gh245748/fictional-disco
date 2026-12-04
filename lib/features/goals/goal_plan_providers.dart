@@ -67,7 +67,8 @@ final goalPlanProvider = FutureProvider.family<GoalPlanView?, String>((
   return _planView(goal, skill, dayData, today, dayStartHour, clock);
 });
 
-/// Plans of the active goals whose deadline has not passed: behind first,
+/// Plans of the active goals whose deadline has not passed, archived skills
+/// left out (Today's invite also offers only active skills): behind first,
 /// then the nearest deadline, goals without a deadline last.
 final activeGoalPlansProvider = FutureProvider<List<GoalPlanView>>((ref) async {
   final views = await ref.watch(skillViewsProvider.future);
@@ -80,7 +81,7 @@ final activeGoalPlansProvider = FutureProvider<List<GoalPlanView>>((ref) async {
   final plans = <GoalPlanView>[];
   for (final skill in views) {
     final goal = skill.activeGoal;
-    if (goal == null) continue;
+    if (goal == null || skill.skill.archived) continue;
     final deadline = goal.deadline;
     if (deadline != null && deadline.compareTo(today) < 0) continue;
     plans.add(_planView(goal, skill, dayData, today, dayStartHour, clock));

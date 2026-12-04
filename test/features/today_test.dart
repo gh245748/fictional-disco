@@ -7,9 +7,11 @@ import 'package:mesk/data/db.dart';
 import 'package:mesk/data/goals_repo.dart';
 import 'package:mesk/data/habits_repo.dart';
 import 'package:mesk/data/kv_repo.dart';
+import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/focus/focus_screen.dart';
+import 'package:mesk/features/goals/goal_plan_providers.dart';
 import 'package:mesk/features/settings/testflight_reminder.dart';
 import 'package:mesk/features/today/backup_reminder.dart';
 import 'package:mesk/features/today/today_providers.dart';
@@ -48,6 +50,29 @@ Future<void> _seedTwoGoals(MeskDb db) async {
       createdAt: DateTime.utc(2026, 11, 16, 6),
     ),
   );
+}
+
+/// The demo data plus a goal on Yoga that needs 50 h by tomorrow.
+Future<void> _seedHardGoal(MeskDb db) async {
+  await seedDemo(db);
+  await GoalsRepo(db).delete('g-ingilizce');
+  await GoalsRepo(db).put(
+    Goal(
+      id: 'g-yoga',
+      skillId: 'yoga',
+      targetSeconds: 52 * 3600,
+      deadline: const LocalDay(2026, 11, 22),
+      createdAt: DateTime.utc(2026, 11, 16, 6),
+    ),
+  );
+}
+
+/// The demo data with İngilizce, the skill of the only goal, archived.
+Future<void> _seedArchivedGoalSkill(MeskDb db) async {
+  await seedDemo(db);
+  final skills = SkillsRepo(db);
+  final s = (await skills.get('ingilizce'))!;
+  await skills.put(s.copyWith(archivedAt: DateTime.utc(2026, 11, 20)));
 }
 
 /// The demo data without its goal.
@@ -244,12 +269,12 @@ void main() {
         findsOneWidget,
       );
       expect(
-        _inCard(find.text('Biraz geridesin — toparlamak kolay.')),
+        _inCard(find.text('Biraz geridesin; adım adım toparlarsın.')),
         findsOneWidget,
       );
       expect(_inCard(find.text('Bugün 1 sa 46 dk yeter.')), findsOneWidget);
       expect(
-        _inCard(find.text('Üst üste 1 hafta hedef tamam')),
+        _inCard(find.text('Geçen haftanın hedefi tamamdı')),
         findsOneWidget,
       );
       // One goal: no page dots.
@@ -337,6 +362,34 @@ void main() {
         findsOneWidget,
       );
       expect(_inCard(find.text('bu hafta yapılan')), findsOneWidget);
+    });
+
+    testWidgets('the goal of an archived skill leaves Today', (t) async {
+      final db = await openTestDb(t, seed: _seedArchivedGoalSkill);
+      await pumpMeskApp(t, db, '/bugun');
+      expect(t.container().read(activeGoalPlansProvider).value, isEmpty);
+      expect(find.byType(WeekGoalCard), findsNothing);
+      expect(
+        find.text('Bir hedef koy, haftalık planını çıkarayım.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an unrealistic catch-up is named calmly', (t) async {
+      final db = await openTestDb(t, seed: _seedHardGoal);
+      await pumpMeskApp(t, db, '/bugun');
+      expect(_inCard(find.text('Yoga')), findsOneWidget);
+      expect(
+        _inCard(
+          find.text(
+            'Bu hafta hedefe yetişmek zor; son tarihi uzatmayı '
+            'düşünebilirsin.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(_inCard(find.textContaining('yeter')), findsNothing);
+      expect(_inCard(find.textContaining('kolay')), findsNothing);
     });
 
     testWidgets('no goal shows the invite and picks a skill', (t) async {

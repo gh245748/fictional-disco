@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
 import '../../ui/theme.dart';
+import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
+import 'extend_deadline.dart';
 import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
 import 'pace_copy.dart';
@@ -93,6 +95,15 @@ class GoalPlanScreen extends ConsumerWidget {
                   Text(paceLine(plan), style: MeskType.body15),
                   if (suggestion != null)
                     Text(suggestion, style: MeskType.caption),
+                  if (plan.catchUpHard && deadline != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: MeskTextButton(
+                        'Tarihi uzat',
+                        key: const ValueKey('plan-extend'),
+                        onPressed: () => extendGoalDeadline(context, ref, goal),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -171,6 +182,15 @@ class _PastWeekRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A week without a target (the first week of a goal without deadline,
+    // say) was neither met nor missed.
+    if (week.targetSeconds <= 0) {
+      return _WeekRow(
+        week: week,
+        leading: const SizedBox(width: 18),
+        trailing: '${formatDuration(week.doneSeconds)} — hedef yoktu',
+      );
+    }
     final met = week.met;
     return _WeekRow(
       week: week,

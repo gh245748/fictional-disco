@@ -2,17 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/providers.dart';
 import '../../app/views.dart';
-import '../../domain/day.dart';
 import '../../domain/format.dart';
-import '../../domain/goals.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../celebrations/celebration_host.dart';
+import 'extend_deadline.dart';
+import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
+import 'pace_copy.dart';
 
 /// "Hedef 100 sa · %27".
 String goalHeadline(SkillView view) {
@@ -21,22 +21,9 @@ String goalHeadline(SkillView view) {
       '${formatPercent(view.goal!.progress)}';
 }
 
-/// "31 Mart için günde 34 dk"; null when the goal has no deadline or has
-/// expired.
-String? goalDeadlineLine(SkillView view) {
-  final status = view.goal!;
-  final deadline = view.activeGoal!.deadline;
-  if (status.expired ||
-      deadline == null ||
-      status.requiredDailySeconds == null) {
-    return null;
-  }
-  return '${formatDayMonth(deadline.toDateTime())} için günde '
-      '${habitMinutesFor(status)} dk';
-}
-
 /// The one-line goal summary of a skill row on Today: the card's headline and
-/// deadline pace, e.g. "Hedef 100 sa · %27 · 31 Mart için günde 34 dk".
+/// deadline, e.g. "Hedef 100 sa · %27 · 31 Mart". How much is enough today
+/// lives on the week card above, so the row does not repeat a number.
 /// Shows nothing when the skill has no active goal.
 class GoalLine extends StatelessWidget {
   const GoalLine(this.view, {super.key});
@@ -48,9 +35,13 @@ class GoalLine extends StatelessWidget {
     if (view.activeGoal == null || view.goal == null) {
       return const SizedBox.shrink();
     }
+    final deadline = view.activeGoal!.deadline;
     final text = [
       goalHeadline(view),
-      if (view.goal!.expired) 'Süre doldu' else ?goalDeadlineLine(view),
+      if (view.goal!.expired)
+        'Süre doldu'
+      else if (deadline != null)
+        formatDayMonth(deadline.toDateTime()),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -70,10 +61,11 @@ class GoalLine extends StatelessWidget {
   }
 }
 
-/// The active goal of a skill (§5.10): target and progress, the daily time
-/// the deadline needs, the date reached at the current pace, and the
-/// actions that fit. Shows nothing when the skill has no active goal.
-/// Tapping the card opens the goal editor.
+/// The active goal of a skill (§5.10): target and progress, the deadline
+/// with today's share from the weekly plan (the same line as Today's week
+/// card), the date reached at the current pace, and the actions that fit.
+/// Shows nothing when the skill has no active goal. Tapping the card opens
+/// the goal editor.
 class GoalCard extends ConsumerStatefulWidget {
   const GoalCard(this.view, {super.key});
 
@@ -96,6 +88,12 @@ class _GoalCardState extends ConsumerState<GoalCard> {
     if (goal == null || status == null) return const SizedBox.shrink();
     final deadline = goal.deadline;
     final projected = status.projectedDay;
+    final plan = status.expired
+        ? null
+        : ref.watch(goalPlanProvider(goal.id)).value?.plan;
+    final today = plan == null
+        ? null
+        : (plan.catchUpHard ? paceLine(plan) : suggestionLine(plan));
     return MeskCard(
       onTap: () => context.push('/hedef/${view.skill.id}'),
       child: Column(
@@ -114,8 +112,14 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                 color: MeskColors.danger,
               ),
             )
-          else if (goalDeadlineLine(view) case final line?)
-            Text(line, style: MeskType.body14),
+          else ...[
+            if (deadline != null)
+              Text(
+                'Son tarih ${formatDayMonth(deadline.toDateTime())}',
+                style: MeskType.body14,
+              ),
+            if (today != null) Text(today, style: MeskType.body14),
+          ],
           Text(
             projected == null
                 ? 'Bu hızla tahmin yok'
@@ -126,7 +130,10 @@ class _GoalCardState extends ConsumerState<GoalCard> {
             Wrap(
               spacing: 8,
               children: [
-                MeskTextButton('Tarihi uzat', onPressed: () => _extend()),
+                MeskTextButton(
+                  'Tarihi uzat',
+                  onPressed: () => extendGoalDeadline(context, ref, goal),
+                ),
                 MeskTextButton(
                   'Hedefi kapat',
                   color: MeskColors.danger,
@@ -136,6 +143,14 @@ class _GoalCardState extends ConsumerState<GoalCard> {
               ],
             )
           else ...[
+            if (plan != null && plan.catchUpHard && deadline != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: MeskTextButton(
+                  'Tarihi uzat',
+                  onPressed: () => extendGoalDeadline(context, ref, goal),
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: MeskSecondaryButton(
@@ -155,24 +170,6 @@ class _GoalCardState extends ConsumerState<GoalCard> {
         ],
       ),
     );
-  }
-
-  Future<void> _extend() async {
-    final today = await ref.read(todayProvider.future);
-    if (!mounted) return;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: today.addDays(7).toDateTime(),
-      firstDate: today.toDateTime(),
-      lastDate: DateTime(today.year + 20),
-    );
-    if (picked == null) return;
-    await ref
-        .read(goalsControllerProvider)
-        .extend(
-          view.activeGoal!.id,
-          LocalDay(picked.year, picked.month, picked.day),
-        );
   }
 
   Future<void> _toHabit() async {
