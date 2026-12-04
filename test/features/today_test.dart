@@ -248,7 +248,10 @@ void main() {
         findsOneWidget,
       );
       expect(_inCard(find.text('Bugün 1 sa 46 dk yeter.')), findsOneWidget);
-      expect(_inCard(find.text('1 haftadır tempodasın')), findsOneWidget);
+      expect(
+        _inCard(find.text('Üst üste 1 hafta hedef tamam')),
+        findsOneWidget,
+      );
       // One goal: no page dots.
       expect(find.bySemanticsLabel(RegExp('Hedef 1 / 1')), findsNothing);
     });
@@ -387,7 +390,10 @@ void main() {
         find.text('Bu hafta 2 sa 50 dk', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('geçen haftadan %89 az'), findsOneWidget);
+      expect(
+        find.text('Geçen hafta bu zamana kadar: 26 sa 46 dk'),
+        findsOneWidget,
+      );
     });
 
     Future<void> pumpLine(WidgetTester t, int thisWeek, int last) => pumpPhone(
@@ -407,6 +413,15 @@ void main() {
       );
       expect(find.text('geçen haftadan %12 fazla'), findsOneWidget);
       expect(find.text('Toplam Sv. 220'), findsOneWidget);
+    });
+
+    testWidgets('behind or equal: neutral line, no percentage', (t) async {
+      await pumpLine(t, 5000, 10000);
+      expect(
+        find.text('Geçen hafta bu zamana kadar: 2 sa 46 dk'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('%'), findsNothing);
     });
 
     testWidgets('no work last week: no comparison', (t) async {

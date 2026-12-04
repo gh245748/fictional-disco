@@ -21,6 +21,7 @@ String? suggestionLine(GoalWeekPlan plan) {
   return null;
 }
 
-/// "3 haftadır tempodasın"; null below one week.
-String? streakLine(GoalWeekPlan plan) =>
-    plan.streakWeeks >= 1 ? '${plan.streakWeeks} haftadır tempodasın' : null;
+/// "Üst üste 3 hafta hedef tamam"; null below one week.
+String? streakLine(GoalWeekPlan plan) => plan.streakWeeks >= 1
+    ? 'Üst üste ${plan.streakWeeks} hafta hedef tamam'
+    : null;

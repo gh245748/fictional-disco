@@ -4,6 +4,8 @@ import 'package:mesk/data/db.dart';
 import 'package:mesk/data/habits_repo.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
+import 'package:mesk/domain/habits.dart';
+import 'package:mesk/features/habits/habit_row.dart';
 import 'package:mesk/features/habits/habits_screen.dart';
 
 import '../support/app_harness.dart';
@@ -47,6 +49,26 @@ Future<void> _seedAll(MeskDb db) async {
 }
 
 void main() {
+  test('weekly timed habit keeps its minutes in the subtitle', () {
+    final habit = Habit(
+      id: 'h',
+      name: 'Yüzme',
+      kind: HabitKind.timed,
+      targetMinutes: 30,
+      schedule: const TimesPerWeekSchedule(3),
+      createdAt: DateTime.utc(2026, 11, 2),
+    );
+    final t = TodayHabit(
+      habit: habit,
+      done: false,
+      progressSeconds: 1200,
+      weekDone: 1,
+      weekTarget: 3,
+      streak: 0,
+    );
+    expect(habitSubtitle(t), 'Haftada 3 gün · bu hafta 1/3 · 20 / 30 dk');
+  });
+
   testWidgets('groups every habit and uses the clear labels', (t) async {
     final db = await openTestDb(t, seed: _seedAll);
     await pumpMeskApp(t, db, '/aliskanliklar');

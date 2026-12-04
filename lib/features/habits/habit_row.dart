@@ -12,13 +12,17 @@ import '../celebrations/celebration_host.dart';
 import 'habits_controller.dart';
 
 /// The status line of a habit row, e.g. "Süreli · 20 / 30 dk" or, for
-/// times-per-week habits, "Haftada 3 gün · bu hafta 1/3".
+/// times-per-week habits, "Haftada 3 gün · bu hafta 1/3" (timed ones add
+/// their minutes: "… · 20 / 30 dk"; "Süreli ·" is dropped to stay short).
 String habitSubtitle(TodayHabit t) {
   final target = t.weekTarget;
-  if (target != null) {
-    return 'Haftada $target gün · bu hafta ${t.weekDone}/$target';
-  }
   final h = t.habit;
+  if (target != null) {
+    final base = 'Haftada $target gün · bu hafta ${t.weekDone}/$target';
+    return h.kind == HabitKind.timed
+        ? '$base · ${(t.progressSeconds ?? 0) ~/ 60} / ${h.targetMinutes ?? 0} dk'
+        : base;
+  }
   return h.kind == HabitKind.timed
       ? 'Süreli · ${(t.progressSeconds ?? 0) ~/ 60} / ${h.targetMinutes ?? 0} dk'
       : 'Tik atmalı · ${t.done ? 'tamamlandı' : 'bekliyor'}';

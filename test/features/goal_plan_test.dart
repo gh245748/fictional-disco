@@ -90,7 +90,7 @@ void main() {
     final db = await openTestDb(t, seed: _seedStreak);
     await _pumpScreen(t, db, 'g-gitar');
 
-    expect(find.text('3 haftadır tempodasın'), findsOneWidget);
+    expect(find.text('Üst üste 3 hafta hedef tamam'), findsOneWidget);
     expect(find.text('0 dk / 5 sa'), findsOneWidget);
     // Weeks of 19 Oct (target 0, not met) and 26 Oct, 2 Nov, 9 Nov (met).
     expect(find.byIcon(Icons.check), findsNWidgets(3));
