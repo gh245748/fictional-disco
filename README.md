@@ -10,8 +10,12 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Yetenek ağı:** Bütün yeteneklerini ve bağlantılarını bir ağ görünümünde görürsün.
 - **Karakter ve statlar:** Zihin, Beden, Yaratıcılık, Karizma, Denge ve İrade statların radar grafiğinde görünür.
 - **Zamanlayıcı:** Pomodoro ya da serbest kronometre; süreleri istediğin gibi ayarlayabilir, hazır setleri kullanabilir ya da kendi setini kaydedebilirsin.
-- **Alışkanlıklar:** Zamanlayıcıya bağlı (örneğin günde 30 dakika) ya da basit alışkanlıklar, seri takibi ve takvimle.
-- **Hedefler:** Bir yetenek için saat hedefi koyarsın; uygulama günlük gereken süreyi ve bu hızla ne zaman varacağını gösterir.
+- **Alışkanlıklar:** Zamanlayıcıya bağlı (örneğin günde 30 dakika) ya da basit alışkanlıklar, seri takibi ve takvimle. Alışkanlıklar ekranı (Bugün'deki "Tümü" ile açılır) alışkanlıkları Bugün, Bu hafta, Başka günler ve Arşiv diye gruplar; "Her gün", "Belirli günler", "Haftada N gün" gibi açık adlar kullanır.
+- **Hedefler:** Bir yetenek için saat hedefi koyarsın; uygulama bu hızla ne zaman varacağını gösterir.
+- **"Bu hafta" kartı ve haftalık plan:** Bugün ekranındaki kart, hedefin için bu haftanın payını, günlere dağılımını ve bugün ne kadarının yeteceğini gösterir. Çalışma günlerini istersen seçersin; seçmezsen plan her güne yayılır. Kart kıyaslarken suçlamaz: geride kalırsan "toparlamak kolay" der.
+- **Hedef planı:** Hedef kartına dokununca açılan ekranda haftalık ilerlemeni, geçen haftaları, gelecek haftaları ve üst üste kaç hafta hedefi tamamladığını görürsün.
+- **16 haftalık ısı haritası:** Her yeteneğin sayfasında son 16 haftanın hangi günlerinde çalıştığını gösteren bir ısı haritası ve bu haftanın ortalamayla karşılaştırması bulunur.
+- **Bildirimler:** Ayarlar → Bildirimler'de izin durumunu görür, bir deneme bildirimi gönderebilirsin. Samsung telefonlarda hatırlatmaların zamanında gelmesi için pil ayarlarıyla ilgili ipucu da burada.
 - **Yedekleme:** Verini tek bir dosyaya yedekler, istediğinde geri yüklersin. Geri yüklemeyi bir kez geri alabilirsin.
 
 ## Android'e kurulum
