@@ -276,6 +276,66 @@ void main() {
       expect(g.deadline, const LocalDay(2026, 11, 21));
     });
 
+    testWidgets('study days are optional and saved as chosen', (t) async {
+      final db = await openTestDb(t);
+      await pumpPhone(
+        t,
+        const GoalEditScreen(skillId: 'okuma'),
+        overrides: appOverrides(db, demoClock()),
+      );
+      expect(find.text('ÇALIŞMA GÜNLERİM (İSTEĞE BAĞLI)'), findsOneWidget);
+      expect(find.text('Seçmezsen plan her güne yayılır.'), findsOneWidget);
+      for (final n in ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']) {
+        expect(find.widgetWithText(FilterChip, n), findsOneWidget);
+      }
+      await t.enterText(find.byKey(const ValueKey('goal-hours')), '1000');
+      await t.pump();
+      await tapVisible(t, find.byKey(const ValueKey('study-day-1')));
+      await tapVisible(t, find.byKey(const ValueKey('study-day-3')));
+      await tapVisible(t, find.widgetWithText(FilledButton, 'Kaydet'));
+
+      final goals = (await t.runAsync(() => GoalsRepo(db).all()))!;
+      final g = goals.firstWhere((g) => g.skillId == 'okuma' && g.active);
+      expect(g.planWeekdays, {1, 3});
+    });
+
+    testWidgets('editing prefills study days and they can be cleared', (
+      t,
+    ) async {
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await seedDemo(db);
+          final g = (await GoalsRepo(db).get('g-ingilizce'))!;
+          await GoalsRepo(db).put(g.copyWith(planWeekdays: {2, 4}));
+        },
+      );
+      await pumpPhone(
+        t,
+        const GoalEditScreen(skillId: 'ingilizce'),
+        overrides: appOverrides(db, demoClock()),
+      );
+      expect(
+        t
+            .widget<FilterChip>(find.byKey(const ValueKey('study-day-2')))
+            .selected,
+        isTrue,
+      );
+      await tapVisible(t, find.byKey(const ValueKey('study-day-2')));
+      await tapVisible(t, find.byKey(const ValueKey('study-day-4')));
+      await tapVisible(t, find.widgetWithText(FilledButton, 'Kaydet'));
+      final g = (await t.runAsync(() => GoalsRepo(db).get('g-ingilizce')))!;
+      expect(g.planWeekdays, isEmpty);
+    });
+
+    testWidgets('setPlanWeekdays stores the days on the goal', (t) async {
+      final db = await openTestDb(t);
+      final c = _controller(db);
+      await t.runAsync(() => c.setPlanWeekdays('g-ingilizce', {1, 3}));
+      final g = (await t.runAsync(() => GoalsRepo(db).get('g-ingilizce')))!;
+      expect(g.planWeekdays, {1, 3});
+    });
+
     testWidgets('editing prefills the active goal and keeps its id', (t) async {
       final db = await openTestDb(t);
       await pumpPhone(

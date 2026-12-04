@@ -682,6 +682,7 @@ class Goal {
     required this.createdAt,
     this.completedAt,
     this.closedAt,
+    this.planWeekdays = const {},
   });
 
   factory Goal.fromJson(Map<String, Object?> j) => Goal(
@@ -692,6 +693,10 @@ class Goal {
     createdAt: _dt(j['createdAt']),
     completedAt: _dtN(j['completedAt']),
     closedAt: _dtN(j['closedAt']),
+    planWeekdays: {
+      for (final d in (j['planWeekdays'] as List<Object?>?) ?? const [])
+        d! as int,
+    },
   );
 
   final String id;
@@ -702,6 +707,9 @@ class Goal {
   final DateTime? completedAt;
   final DateTime? closedAt;
 
+  /// Optional study days, 1 = Monday ... 7 = Sunday. Empty = every day.
+  final Set<int> planWeekdays;
+
   /// Neither completed nor closed.
   bool get active => completedAt == null && closedAt == null;
 
@@ -710,6 +718,7 @@ class Goal {
     Object? deadline = _keep,
     Object? completedAt = _keep,
     Object? closedAt = _keep,
+    Set<int>? planWeekdays,
   }) => Goal(
     id: id,
     skillId: skillId,
@@ -718,6 +727,7 @@ class Goal {
     createdAt: createdAt,
     completedAt: _pick<DateTime>(completedAt, this.completedAt),
     closedAt: _pick<DateTime>(closedAt, this.closedAt),
+    planWeekdays: planWeekdays ?? this.planWeekdays,
   );
 
   Map<String, Object?> toJson() => {
@@ -728,6 +738,7 @@ class Goal {
     'createdAt': _iso(createdAt),
     'completedAt': _isoN(completedAt),
     'closedAt': _isoN(closedAt),
+    'planWeekdays': (planWeekdays.toList()..sort()),
   };
 
   @override
@@ -739,7 +750,8 @@ class Goal {
       other.deadline == deadline &&
       other.createdAt == createdAt &&
       other.completedAt == completedAt &&
-      other.closedAt == closedAt;
+      other.closedAt == closedAt &&
+      const SetEquality<int>().equals(other.planWeekdays, planWeekdays);
 
   @override
   int get hashCode => Object.hash(
@@ -750,6 +762,7 @@ class Goal {
     createdAt,
     completedAt,
     closedAt,
+    const SetEquality<int>().hash(planWeekdays),
   );
 }
 

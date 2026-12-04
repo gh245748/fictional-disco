@@ -52,6 +52,13 @@ class GoalsController {
     await _goals.put(g.copyWith(closedAt: clock.nowUtc()));
   }
 
+  /// Sets the optional study days of [goalId]; empty means every day.
+  Future<void> setPlanWeekdays(String goalId, Set<int> days) async {
+    final g = await _goals.get(goalId);
+    if (g == null) return;
+    await _goals.put(g.copyWith(planWeekdays: days));
+  }
+
   /// Moves the deadline of [id] to [newDeadline].
   Future<void> extend(String id, LocalDay newDeadline) async {
     final g = await _goals.get(id);

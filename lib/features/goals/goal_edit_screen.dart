@@ -12,6 +12,8 @@ import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
 import 'goals_controller.dart';
 
+const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
 /// Sets the goal of a skill, or edits its active goal: target hours and an
 /// optional deadline that is not in the past.
 class GoalEditScreen extends ConsumerWidget {
@@ -83,6 +85,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         : '${(widget.goal!.targetSeconds / 3600).round()}',
   );
   late LocalDay? _deadline = widget.goal?.deadline;
+  late Set<int> _studyDays = {...?widget.goal?.planWeekdays};
   bool _busy = false;
 
   @override
@@ -128,8 +131,13 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
               targetSeconds: hours * 3600,
               deadline: _deadline,
               createdAt: ref.read(clockProvider).nowUtc(),
+              planWeekdays: _studyDays,
             )
-          : existing.copyWith(targetSeconds: hours * 3600, deadline: _deadline);
+          : existing.copyWith(
+              targetSeconds: hours * 3600,
+              deadline: _deadline,
+              planWeekdays: _studyDays,
+            );
       await runAndCelebrate(
         ref,
         () => ref.read(goalsControllerProvider).save(goal),
@@ -199,6 +207,31 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
               ),
           ],
         ),
+        const SizedBox(height: 24),
+        const MeskLabel('Çalışma günlerim (isteğe bağlı)'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var d = 1; d <= 7; d++)
+              FilterChip(
+                key: ValueKey('study-day-$d'),
+                label: Text(_weekdayNames[d - 1]),
+                selected: _studyDays.contains(d),
+                side: _studyDays.contains(d) ? meskSelectedChipSide : null,
+                onSelected: (v) => setState(
+                  () => _studyDays = {
+                    for (final w in _studyDays)
+                      if (w != d) w,
+                    if (v) d,
+                  },
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text('Seçmezsen plan her güne yayılır.', style: MeskType.caption),
         const SizedBox(height: 32),
         MeskPrimaryButton(
           label: 'Kaydet',

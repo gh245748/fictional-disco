@@ -117,6 +117,7 @@ Future<void> _seed(MeskDb db) async {
             targetSeconds: 36000,
             deadline: const LocalDay(2027, 1, 1),
             createdAt: _t0,
+            planWeekdays: const {1, 3, 5},
           ).toJson(),
         );
     await MeskDb.presets
@@ -227,6 +228,8 @@ void main() {
     final second = await exportBackup(fresh, now);
     // Everything but the running session comes back as it was.
     expect(withoutTimer(second), withoutTimer(first));
+    final goal = (_dataOf(second)['goals']! as List).single as Map;
+    expect((goal['value']! as Map)['planWeekdays'], [1, 3, 5]);
   });
 
   test('import resets a stored running timer to idle', () async {

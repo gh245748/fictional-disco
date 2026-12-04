@@ -162,6 +162,19 @@ void main() {
     roundTrip(g0, Goal.fromJson, (x) => x.toJson());
     expect(g0.active, isTrue);
     expect(g.active, isFalse);
+
+    // Optional study days.
+    expect(g0.planWeekdays, isEmpty);
+    expect(g0.toJson()['planWeekdays'], isEmpty);
+    final gp = g0.copyWith(planWeekdays: {5, 1, 3});
+    expect(gp.toJson()['planWeekdays'], [1, 3, 5]);
+    roundTrip(gp, Goal.fromJson, (x) => x.toJson());
+    final legacy = g0.toJson()..remove('planWeekdays');
+    expect(Goal.fromJson(legacy).planWeekdays, isEmpty);
+    expect(gp, g0.copyWith(planWeekdays: {1, 3, 5}));
+    expect(gp.hashCode, g0.copyWith(planWeekdays: {1, 3, 5}).hashCode);
+    expect(gp == g0.copyWith(planWeekdays: {1, 3}), isFalse);
+    expect(gp.copyWith(targetSeconds: 60).planWeekdays, {1, 3, 5});
     expect(g0.copyWith(closedAt: t2).active, isFalse);
 
     for (final p in TimerPreset.builtIns) {
