@@ -5,13 +5,12 @@ import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
-import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
+import 'package:mesk/features/skills/activity_heatmap.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
 import 'package:mesk/features/skills/title_path_screen.dart';
 import 'package:mesk/ui/theme.dart';
-import 'package:mesk/ui/widgets/weekly_chart.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -208,36 +207,6 @@ void main() {
     expect(find.text('Henüz kayıt yok. İlk çalışmanı ekle.'), findsOneWidget);
   });
 
-  test('weekly totals: last 12 Monday weeks, prior excluded', () {
-    const today = LocalDay(2026, 11, 21); // Saturday
-    final weeks = lastWeeksTrackedSeconds(
-      [
-        // Monday 16 Nov, 01:00 local: this week.
-        _entry('a', DateTime.utc(2026, 11, 15, 22), 600),
-        // Sunday 15 Nov, 23:00 local: last week.
-        _entry('b', DateTime.utc(2026, 11, 15, 20), 300),
-        // Prior experience never counts.
-        _entry(
-          'c',
-          DateTime.utc(2026, 11, 17, 6),
-          999,
-          source: EntrySource.prior,
-        ),
-        // Older than 12 weeks.
-        _entry('d', DateTime.utc(2026, 8, 1, 6), 120),
-      ],
-      today,
-      0,
-    );
-    expect(weeks.keys.first, const LocalDay(2026, 8, 31));
-    expect(weeks.keys.last, const LocalDay(2026, 11, 16));
-    expect(weeks, hasLength(12));
-    expect(weeks.keys.every((d) => d.weekday == DateTime.monday), isTrue);
-    expect(weeks[const LocalDay(2026, 11, 16)], 600);
-    expect(weeks[const LocalDay(2026, 11, 9)], 300);
-    expect(weeks.values.fold(0, (a, b) => a + b), 900);
-  });
-
   testWidgets('skill detail', (t) async {
     final db = await openTestDb(t);
     await pumpPhone(
@@ -258,22 +227,43 @@ void main() {
     await expectGolden(t, 'title_path');
   }, tags: 'golden');
 
-  testWidgets('weekly chart renders twelve bars', (t) async {
-    await pumpPhone(
+  testWidgets('heatmap section: summary lines and tap snack', (t) async {
+    final db = await openTestDb(
       t,
-      Scaffold(
-        body: WeeklyChart({
-          for (var i = 0; i < 12; i++)
-            const LocalDay(2026, 8, 31).addDays(7 * i): i * 600,
-        }),
-      ),
+      seed: (db) async {
+        await _neyWith(1)(db);
+        final repo = EntriesRepo(db);
+        // 12 Nov 10:00 local, 1 sa 20 dk.
+        await repo.put(_entry('h1', DateTime.utc(2026, 11, 12, 7), 4800));
+        await repo.put(_entry('h2', DateTime.utc(2026, 11, 20, 7), 900));
+        await repo.put(_entry('h3', DateTime.utc(2026, 11, 21, 7), 600));
+        await LogPipeline(db, demoClock()).recomputeAll();
+      },
     );
+    await pumpMeskApp(t, db, '/yetenekler/ney');
+    await t.scrollUntilVisible(find.text('Son 16 haftada 3 gün çalıştın'), 300);
+    await t.pumpAndSettle();
+
+    expect(find.text('Son 16 hafta'), findsOneWidget);
+    expect(find.text('Son 12 hafta'), findsNothing);
+    // Week of 16 Nov: 15 + 10 min; average over 15 complete weeks:
+    // (80 + 0...) min -> 5 dk (4800 / 15 = 320 s).
     expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Semantics && (w.properties.label ?? '').contains('12 hafta'),
-      ),
+      find.text('Bu hafta 25 dk · haftalık ortalama 5 dk'),
       findsOneWidget,
     );
+    for (final l in ['Pzt', 'Çar', 'Cum', 'Kas', 'Eki']) {
+      expect(find.text(l), findsOneWidget, reason: l);
+    }
+
+    await t.tap(find.bySemanticsLabel('12 Kasım, 1 sa 20 dk'));
+    await t.pump();
+    expect(find.text('12 Kasım · 1 sa 20 dk'), findsOneWidget);
+
+    await t.tap(find.bySemanticsLabel('13 Kasım, çalışma yok'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('13 Kasım · çalışma yok'), findsOneWidget);
+    expect(find.byType(ActivityHeatmap), findsOneWidget);
   });
 }

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/views.dart';
+import '../../domain/day.dart';
 import '../../domain/format.dart';
+import '../../domain/heatmap.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
@@ -16,10 +18,10 @@ import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
-import '../../ui/widgets/weekly_chart.dart';
 import '../celebrations/celebration_host.dart';
 import '../entries/entry_form_screen.dart';
 import '../goals/goal_card.dart';
+import 'activity_heatmap.dart';
 
 /// The skill screen (§5.12): level and progress, real and experience time,
 /// goal, links, next title, weekly chart, entries and level achievements.
@@ -130,12 +132,12 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
             const SizedBox(height: 20),
             _NextTitle(view: view),
             const SizedBox(height: 24),
-            const SectionHeader(title: 'Son 12 hafta'),
+            const SectionHeader(title: 'Son 16 hafta'),
             const SizedBox(height: 12),
             if (today != null)
-              WeeklyChart(
-                lastWeeksTrackedSeconds(entries, today, dayStartHour),
-                color: color,
+              _Activity(
+                tracked: trackedByDay(entries, dayStartHour),
+                today: today,
               ),
             const SizedBox(height: 28),
             SectionHeader(
@@ -173,6 +175,33 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
       ),
     );
   }
+}
+
+/// The 16-week heatmap with its summary lines.
+class _Activity extends StatelessWidget {
+  const _Activity({required this.tracked, required this.today});
+
+  final Map<LocalDay, int> tracked;
+  final LocalDay today;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      ActivityHeatmap(trackedByDay: tracked, today: today),
+      Text(
+        'Son 16 haftada ${activeDays(tracked, today)} gün çalıştın',
+        style: MeskType.body14,
+      ),
+      Text(
+        'Bu hafta ${formatDuration(thisWeekSeconds(tracked, today))} · '
+        'haftalık ortalama '
+        '${formatDuration(weeklyAverageSeconds(tracked, today))}',
+        style: MeskType.caption,
+      ),
+    ],
+  );
 }
 
 class _Header extends StatelessWidget {

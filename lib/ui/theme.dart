@@ -19,6 +19,12 @@ abstract final class MeskColors {
   static const Color accentHover = Color(0xFFDEC089);
   static const Color track = Color(0xFF2A2722);
 
+  /// Heatmap tones, dim to bright gold ([accent] is the fifth).
+  static const Color heat1 = Color(0xFF3A3224);
+  static const Color heat2 = Color(0xFF5E4F33);
+  static const Color heat3 = Color(0xFF8C7648);
+  static const Color heat4 = accent;
+
   /// Fill of selected chips.
   static const Color chipSelected = Color(0xFF2A2418);
 
