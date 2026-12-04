@@ -6,14 +6,18 @@ import '../../ui/theme.dart';
 import 'today_providers.dart';
 
 /// "geçen haftadan %12 fazla" only when this week is ahead of the same span
-/// of last week; otherwise the neutral "Geçen hafta bu zamana kadar: 3 sa";
+/// of last week; otherwise the neutral "Geçen hafta bu saatte: 3 sa";
 /// null when last week had no work by this weekday.
 String? weekChangeText(WeekSummary s) {
   final last = s.lastWeekSoFar;
   if (last <= 0) return null;
   final n = ((s.thisWeek - last) * 100 / last).round();
   if (n > 0) return 'geçen haftadan %$n fazla';
-  return 'Geçen hafta bu zamana kadar: ${formatDuration(last)}';
+  // Number and unit stay together ("26\u00A0sa 46\u00A0dk") so a wrap never
+  // strands a unit.
+  final span = formatDuration(last)
+      .replaceAllMapped(RegExp(r'(\d+) '), (m) => '${m[1]}\u00A0');
+  return 'Geçen hafta bu saatte: $span';
 }
 
 /// The "Bu hafta" summary under the week card: tracked time this week, the

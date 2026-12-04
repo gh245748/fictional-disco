@@ -391,7 +391,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Geçen hafta bu zamana kadar: 26 sa 46 dk'),
+        find.text('Geçen hafta bu saatte: 26\u00A0sa 46\u00A0dk'),
         findsOneWidget,
       );
     });
@@ -418,7 +418,7 @@ void main() {
     testWidgets('behind or equal: neutral line, no percentage', (t) async {
       await pumpLine(t, 5000, 10000);
       expect(
-        find.text('Geçen hafta bu zamana kadar: 2 sa 46 dk'),
+        find.text('Geçen hafta bu saatte: 2\u00A0sa 46\u00A0dk'),
         findsOneWidget,
       );
       expect(find.textContaining('%'), findsNothing);
