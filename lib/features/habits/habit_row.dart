@@ -11,16 +11,17 @@ import '../../ui/widgets/progress_ring.dart';
 import '../celebrations/celebration_host.dart';
 import 'habits_controller.dart';
 
-/// The status line of a habit row, e.g. "Süreli · 20 / 30 dk".
+/// The status line of a habit row, e.g. "Süreli · 20 / 30 dk" or, for
+/// times-per-week habits, "Haftada 3 gün · bu hafta 1/3".
 String habitSubtitle(TodayHabit t) {
+  final target = t.weekTarget;
+  if (target != null) {
+    return 'Haftada $target gün · bu hafta ${t.weekDone}/$target';
+  }
   final h = t.habit;
-  final base = h.kind == HabitKind.timed
+  return h.kind == HabitKind.timed
       ? 'Süreli · ${(t.progressSeconds ?? 0) ~/ 60} / ${h.targetMinutes ?? 0} dk'
-      : 'Basit · ${t.done ? 'tamamlandı' : 'bekliyor'}';
-  final week = t.weekTarget == null
-      ? ''
-      : ' · bu hafta ${t.weekDone} / ${t.weekTarget}';
-  return '$base$week';
+      : 'Tik atmalı · ${t.done ? 'tamamlandı' : 'bekliyor'}';
 }
 
 /// "12 gün", or "3 hafta" for times-per-week habits; empty without a streak.
@@ -34,9 +35,12 @@ String habitStreakLabel(TodayHabit t) {
 /// progress ring that only reflects the tracked time. The text opens the
 /// editor.
 class HabitRow extends ConsumerWidget {
-  const HabitRow(this.today, {super.key});
+  const HabitRow(this.today, {super.key, this.subtitle});
 
   final TodayHabit today;
+
+  /// Replaces [habitSubtitle] when given.
+  final String? subtitle;
 
   static const double _control = 44;
 
@@ -61,7 +65,10 @@ class HabitRow extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(habit.name, style: MeskType.body15),
-                    Text(habitSubtitle(today), style: MeskType.caption),
+                    Text(
+                      subtitle ?? habitSubtitle(today),
+                      style: MeskType.caption,
+                    ),
                   ],
                 ),
               ),

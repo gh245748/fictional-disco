@@ -243,11 +243,14 @@ void main() {
       await _pumpList(t, db, rec);
 
       expect(find.text('Şekersiz gün'), findsOneWidget);
-      expect(find.text('Basit · bekliyor'), findsOneWidget);
+      expect(find.text('Tik atmalı · bekliyor'), findsOneWidget);
 
       await t.tap(find.byKey(const ValueKey('habit-check-h-sekersiz')));
       await t.pumpAndSettle();
-      expect(find.text('Basit · tamamlandı'), findsNWidgets(2)); // + Erken kalk
+      expect(
+        find.text('Tik atmalı · tamamlandı'),
+        findsNWidgets(2),
+      ); // + Erken kalk
       expect(
         (await _checks(t, db)).where(
           (c) =>
@@ -260,7 +263,7 @@ void main() {
 
       await t.tap(find.byKey(const ValueKey('habit-check-h-sekersiz')));
       await t.pumpAndSettle();
-      expect(find.text('Basit · bekliyor'), findsOneWidget);
+      expect(find.text('Tik atmalı · bekliyor'), findsOneWidget);
       expect(
         (await _checks(t, db)).where(
           (c) =>
@@ -313,7 +316,10 @@ void main() {
       );
       await _pumpList(t, db, _Recorder());
 
-      expect(find.textContaining('bu hafta 2 / 3'), findsOneWidget);
+      expect(
+        find.textContaining('Haftada 3 gün · bu hafta 2/3'),
+        findsOneWidget,
+      );
       expect(find.text('1 hafta'), findsOneWidget);
       // Daily habits count days.
       expect(find.text('12 gün'), findsOneWidget);
@@ -418,7 +424,7 @@ void main() {
       await pushRoute(t, '/aliskanlik/yeni');
       await t.enterText(find.byKey(const ValueKey('habit-name')), 'Spor');
 
-      await tapVisible(t, find.text('Belirli günler'));
+      await tapVisible(t, find.text('Haftanın belirli günleri'));
       final save = find.widgetWithText(FilledButton, 'Kaydet');
       expect(t.widget<FilledButton>(save).onPressed, isNull);
       for (final w in ['Pzt', 'Çar', 'Paz']) {
@@ -431,7 +437,7 @@ void main() {
       expect(h.schedule, const WeekdaysSchedule({1, 3}));
 
       await pushRoute(t, '/aliskanlik/${h.id}');
-      await tapVisible(t, find.text('Haftada N kez'));
+      await tapVisible(t, find.text('Haftada N gün'));
       await tapVisible(t, find.byKey(const ValueKey('times-4')));
       await tapVisible(t, find.widgetWithText(FilledButton, 'Kaydet'));
       h = (await _allHabits(t, db)).singleWhere((h) => h.name == 'Spor');
@@ -462,11 +468,28 @@ void main() {
       final db = await openTestDb(t);
       await pumpMeskApp(t, db, '/bugun');
       await pushRoute(t, '/aliskanlik/h-erken');
+      // The longer program chips push the buttons below the first viewport,
+      // so scroll the editor (not Today underneath it).
+      Future<void> scrollEditor() async {
+        await t.drag(
+          find
+              .descendant(
+                of: find.byType(HabitEditScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+          const Offset(0, -1200),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await scrollEditor();
       await tapVisible(t, find.text('Arşivle'));
       var h = (await _allHabits(t, db)).singleWhere((h) => h.id == 'h-erken');
       expect(h.archivedAt, isNotNull);
 
       await pushRoute(t, '/aliskanlik/h-sekersiz');
+      await scrollEditor();
       await tapVisible(t, find.text('Sil'));
       expect(find.byType(AlertDialog), findsOneWidget);
       await t.tap(

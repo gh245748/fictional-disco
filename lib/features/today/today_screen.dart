@@ -150,6 +150,20 @@ class _HabitsSection extends StatelessWidget {
                     'bugün $done / ${habits.length}',
                     style: MeskType.caption,
                   ),
+                TextButton(
+                  key: const ValueKey('habits-all'),
+                  onPressed: () => context.push('/aliskanliklar'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    foregroundColor: MeskColors.accent,
+                    textStyle: const TextStyle(
+                      fontFamily: MeskType.sans,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  child: const Text('Tümü'),
+                ),
                 IconButton(
                   tooltip: 'Yeni alışkanlık',
                   constraints: const BoxConstraints.tightFor(

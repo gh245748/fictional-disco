@@ -111,7 +111,7 @@ void main() {
     expect(currentLocation(t), '/yetenekler/ingilizce');
 
     await _home(t);
-    await tapVisible(t, find.text('Tümü'));
+    await tapVisible(t, find.text('Tümü').last);
     expect(currentLocation(t), '/yetenekler');
 
     await _home(t);

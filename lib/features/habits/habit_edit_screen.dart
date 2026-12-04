@@ -19,8 +19,8 @@ const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 enum _Program {
   daily('Her gün'),
-  weekdays('Belirli günler'),
-  timesPerWeek('Haftada N kez');
+  weekdays('Haftanın belirli günleri'),
+  timesPerWeek('Haftada N gün');
 
   const _Program(this.label);
   final String label;
@@ -281,7 +281,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
           children: [
             for (final (kind, label) in [
               (HabitKind.timed, 'Süreli'),
-              (HabitKind.simple, 'Basit'),
+              (HabitKind.simple, 'Tik atmalı'),
             ])
               ChoiceChip(
                 label: Text(label),
@@ -384,6 +384,8 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
         ],
         if (_program == _Program.timesPerWeek) ...[
           const SizedBox(height: 12),
+          const Text('Haftada kaç gün?', style: MeskType.caption),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 4,
