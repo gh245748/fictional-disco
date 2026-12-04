@@ -10,17 +10,20 @@ import '../domain/day.dart';
 import '../domain/habits.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
+import '../ui/theme.dart';
 import 'notifications.dart';
 
 /// Route the Odak screen lives at; tapping any timer notification opens it.
 const focusRoute = '/odak';
 
 /// Id ranges: 1000-1099 timer phases, 1100 ongoing, 1200 free-mode warning,
-/// 2000+ habit reminders.
+/// 1300 test notification, 2000+ habit reminders.
 const timerPhaseIdBase = 1000;
 const timerPhaseIdCount = 100;
 const ongoingTimerId = 1100;
 const freeWarningId = 1200;
+const testNotificationId = 1300;
+const testNotificationDelay = Duration(seconds: 10);
 const habitReminderIdBase = 2000;
 
 /// A notification the service wants the OS to deliver at [atUtc].
@@ -140,6 +143,10 @@ abstract class NotificationsPlugin {
 
   Future<bool> canScheduleExact();
 
+  Future<bool> areNotificationsEnabled();
+
+  Future<void> openExactAlarmSettings();
+
   Future<void> schedule(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -172,14 +179,53 @@ class LocalNotificationService implements NotificationService {
   Future<T> _safe<T>(Future<T> Function() call, T fallback) async {
     try {
       return await call();
-    } on Object {
-      // Best effort: a denied permission or plugin error must never surface.
+    } on Object catch (e) {
+      // Best effort: a denied permission or plugin error must never surface
+      // to the user, but it should show up in the log.
+      debugPrint('Notification call failed: $e');
       return fallback;
     }
   }
 
   @override
   Future<bool> requestPermission() => _safe(_plugin.requestPermission, false);
+
+  @override
+  Future<NotificationStatus> status() async => NotificationStatus(
+    available: true,
+    notificationsEnabled: await _safe(_plugin.areNotificationsEnabled, false),
+    exactAlarmsAllowed: await _safe(_plugin.canScheduleExact, false),
+  );
+
+  @override
+  Future<void> openExactAlarmSettings() =>
+      _safe(_plugin.openExactAlarmSettings, null);
+
+  @override
+  Future<bool> scheduleTest({
+    required bool sound,
+    required bool vibration,
+  }) async {
+    final exact = await _safe(_plugin.canScheduleExact, false);
+    try {
+      await _plugin.schedule(
+        PlannedNotification(
+          id: testNotificationId,
+          atUtc: _now().toUtc().add(testNotificationDelay),
+          title: 'Deneme bildirimi',
+          body: 'Bildirimler çalışıyor.',
+        ),
+        channel: NotificationChannel.timer,
+        exact: exact,
+        sound: sound,
+        vibration: vibration,
+      );
+      return true;
+    } on Object catch (e) {
+      debugPrint('Test notification failed: $e');
+      return false;
+    }
+  }
 
   @override
   Future<void> scheduleTimer(
@@ -278,6 +324,18 @@ class NoopNotificationService implements NotificationService {
   Future<bool> requestPermission() async => false;
 
   @override
+  Future<NotificationStatus> status() async => NotificationStatus.unavailable;
+
+  @override
+  Future<void> openExactAlarmSettings() async {}
+
+  @override
+  Future<bool> scheduleTest({
+    required bool sound,
+    required bool vibration,
+  }) async => false;
+
+  @override
   Future<void> scheduleTimer(
     List<PhaseBoundary> boundaries, {
     required String skillName,
@@ -311,7 +369,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
 
   final FlutterLocalNotificationsPlugin _plugin;
 
-  static const _androidIcon = '@mipmap/ic_launcher';
+  static const _androidIcon = '@drawable/ic_stat_mesk';
   static const _chime = 'chime';
 
   /// Initialises the plugin and the time zone database. Throws on failure;
@@ -383,6 +441,20 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   Future<bool> canScheduleExact() async =>
       await _android?.canScheduleExactNotifications() ?? true;
 
+  @override
+  Future<bool> areNotificationsEnabled() async {
+    final android = _android;
+    if (android != null)
+      return await android.areNotificationsEnabled() ?? false;
+    final options = await _ios?.checkPermissions();
+    return options?.isEnabled ?? false;
+  }
+
+  @override
+  Future<void> openExactAlarmSettings() async {
+    await _android?.requestExactAlarmsPermission();
+  }
+
   // Android 8+ fixes sound and vibration per channel, so each on/off
   // combination of the timer and habit channels is its own channel.
   AndroidNotificationDetails _androidDetails(
@@ -411,6 +483,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
               : null,
           enableVibration: vibration,
           category: AndroidNotificationCategory.alarm,
+          color: MeskColors.accent,
         );
       case NotificationChannel.ongoing:
         return const AndroidNotificationDetails(
@@ -426,6 +499,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           onlyAlertOnce: true,
           showWhen: true,
           usesChronometer: true,
+          color: MeskColors.accent,
         );
       case NotificationChannel.habits:
         final suffix = '${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
@@ -443,6 +517,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           priority: Priority.defaultPriority,
           playSound: sound,
           enableVibration: vibration,
+          color: MeskColors.accent,
         );
     }
   }
@@ -512,6 +587,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           showWhen: true,
           usesChronometer: true,
           chronometerCountDown: countdown,
+          color: MeskColors.accent,
           when:
               (countdown ? phaseEndsAt : phaseStartedAt).millisecondsSinceEpoch,
         ),

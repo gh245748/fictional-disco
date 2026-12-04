@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/habits.dart';
@@ -38,6 +39,14 @@ class ThrowingPlugin implements NotificationsPlugin {
   Future<bool> canScheduleExact() async => _boom('canScheduleExact');
 
   @override
+  Future<bool> areNotificationsEnabled() async =>
+      _boom('areNotificationsEnabled');
+
+  @override
+  Future<void> openExactAlarmSettings() async =>
+      _boom('openExactAlarmSettings');
+
+  @override
   Future<void> schedule(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -63,6 +72,8 @@ class ThrowingPlugin implements NotificationsPlugin {
 
 class RecordingPlugin implements NotificationsPlugin {
   bool exactAllowed = true;
+  bool enabled = true;
+  int exactSettingsOpened = 0;
   List<int> pending = [];
   final List<PlannedNotification> scheduled = [];
   final List<bool> exactFlags = [];
@@ -76,6 +87,12 @@ class RecordingPlugin implements NotificationsPlugin {
 
   @override
   Future<bool> canScheduleExact() async => exactAllowed;
+
+  @override
+  Future<bool> areNotificationsEnabled() async => enabled;
+
+  @override
+  Future<void> openExactAlarmSettings() async => exactSettingsOpened++;
 
   @override
   Future<void> schedule(
@@ -107,7 +124,12 @@ class RecordingPlugin implements NotificationsPlugin {
 }
 
 void main() {
+  // Swallowed plugin errors are logged with debugPrint; keep the output clean.
+  final originalDebugPrint = debugPrint;
+  setUpAll(() => debugPrint = (String? message, {int? wrapWidth}) {});
+  tearDownAll(() => debugPrint = originalDebugPrint);
   habitBudgetTests();
+  notificationHealthTests();
   test('timer plan copy and ids', () {
     final t0 = DateTime.utc(2026, 11, 23, 10);
     final plan = planTimerNotifications([
@@ -329,6 +351,75 @@ void habitBudgetTests() {
       for (var n = 1; n <= 56; n++) {
         expect(n * habitReminderDays(n), lessThanOrEqualTo(56));
       }
+    });
+  });
+}
+
+void notificationHealthTests() {
+  group('notification health', () {
+    final now = DateTime.utc(2026, 12, 4, 10);
+
+    test('status reports permission and exact-alarm state', () async {
+      final plugin = RecordingPlugin();
+      final service = LocalNotificationService(plugin, now: () => now);
+      var s = await service.status();
+      expect(s.available, isTrue);
+      expect(s.notificationsEnabled, isTrue);
+      expect(s.exactAlarmsAllowed, isTrue);
+      expect(s.needsFix, isFalse);
+
+      plugin.exactAllowed = false;
+      s = await service.status();
+      expect(s.exactAlarmsAllowed, isFalse);
+      expect(s.needsFix, isTrue);
+
+      plugin
+        ..exactAllowed = true
+        ..enabled = false;
+      s = await service.status();
+      expect(s.notificationsEnabled, isFalse);
+      expect(s.needsFix, isTrue);
+    });
+
+    test('plugin failures never throw and read as not allowed', () async {
+      final service = LocalNotificationService(
+        ThrowingPlugin(),
+        now: () => now,
+      );
+      final s = await service.status();
+      expect(s.notificationsEnabled, isFalse);
+      expect(s.exactAlarmsAllowed, isFalse);
+      await service.openExactAlarmSettings();
+      expect(await service.scheduleTest(sound: true, vibration: true), isFalse);
+    });
+
+    test('noop service is unavailable and never needs a fix', () async {
+      const service = NoopNotificationService();
+      final s = await service.status();
+      expect(s.available, isFalse);
+      expect(s.needsFix, isFalse);
+      expect(await service.scheduleTest(sound: true, vibration: true), isFalse);
+    });
+
+    test('opens the exact-alarm settings through the plugin', () async {
+      final plugin = RecordingPlugin();
+      await LocalNotificationService(plugin).openExactAlarmSettings();
+      expect(plugin.exactSettingsOpened, 1);
+    });
+
+    test('test notification fires in 10 s on the timer channel', () async {
+      final plugin = RecordingPlugin()..exactAllowed = false;
+      final service = LocalNotificationService(plugin, now: () => now);
+      expect(await service.scheduleTest(sound: false, vibration: true), isTrue);
+      expect(plugin.scheduled.single.id, testNotificationId);
+      expect(testNotificationId, 1300);
+      expect(
+        plugin.scheduled.single.atUtc,
+        now.add(const Duration(seconds: 10)),
+      );
+      expect(plugin.channels.single, NotificationChannel.timer);
+      expect(plugin.exactFlags.single, isFalse);
+      expect(plugin.alerts.single, (false, true));
     });
   });
 }

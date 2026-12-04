@@ -50,6 +50,18 @@ class _BrokenNotifications implements NotificationService {
   Future<bool> requestPermission() async => false;
 
   @override
+  Future<NotificationStatus> status() async => NotificationStatus.unavailable;
+
+  @override
+  Future<void> openExactAlarmSettings() async {}
+
+  @override
+  Future<bool> scheduleTest({
+    required bool sound,
+    required bool vibration,
+  }) async => false;
+
+  @override
   Future<void> scheduleTimer(
     List<PhaseBoundary> boundaries, {
     required String skillName,

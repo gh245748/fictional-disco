@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Timer-end notifications must arrive on time. SCHEDULE_EXACT_ALARM is
+         denied by default on Android 14+, so API 33+ uses USE_EXACT_ALARM,
+         which is granted automatically. Play Store policy limits that
+         permission to alarm/calendar apps; Meşk is sideloaded, so it does not
+         apply. Devices where neither is granted fall back to inexact alarms
+         and the app shows a warning (Ayarlar, Odak). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
