@@ -1,0 +1,230 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/format.dart';
+import '../../domain/goal_plan.dart';
+import '../../ui/theme.dart';
+import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/section_header.dart';
+import 'goal_plan_providers.dart';
+import 'goals_controller.dart';
+import 'week_strip.dart';
+
+const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
+/// How many upcoming weeks are listed before "ve N hafta daha".
+const _upcomingShown = 4;
+
+String _paceLine(GoalWeekPlan plan) => switch (plan.pace) {
+  WeekPace.onPace => 'Tempodasın.',
+  WeekPace.ahead => 'Plandan öndesin.',
+  WeekPace.behind => 'Biraz geridesin — toparlamak kolay.',
+  WeekPace.done => 'Bu haftanın hedefi tamam.',
+  WeekPace.noPlan => 'İlk haftanı başlat; tempon buradan çıkacak.',
+};
+
+String? _suggestionLine(GoalWeekPlan plan) {
+  final s = plan.todaySuggestionSeconds;
+  if (s != null) return 'Bugün ${formatDuration(s)} yeter.';
+  if (!plan.todayIsPlanDay && plan.pace != WeekPace.noPlan) {
+    return 'Bugün plan dışı; çalışırsan öne geçersin.';
+  }
+  return null;
+}
+
+/// The weekly plan of one goal: streak, this week day by day, optional study
+/// days, past and upcoming weeks.
+class GoalPlanScreen extends ConsumerWidget {
+  const GoalPlanScreen({super.key, required this.goalId});
+
+  final String goalId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(goalPlanProvider(goalId));
+    final data = view.value;
+    if (data == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: view.isLoading
+            ? null
+            : const Center(
+                child: Text('Hedef bulunamadı.', style: MeskType.caption),
+              ),
+      );
+    }
+    final goal = data.goal;
+    final plan = data.plan;
+    final deadline = goal.deadline;
+    final suggestion = _suggestionLine(plan);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(data.skill.skill.name, style: MeskType.sectionTitle),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: [
+            Text(
+              'Hedef ${formatHours(goal.targetSeconds)}'
+              '${deadline == null ? '' : ' · ${formatDate(deadline.toDateTime())}'}',
+              style: MeskType.body14,
+            ),
+            if (data.skill.goal?.projectedDay case final p?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Bu hızla ${formatDayMonth(p.toDateTime())}',
+                  style: MeskType.caption,
+                ),
+              ),
+            if (plan.streakWeeks >= 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${plan.streakWeeks} haftadır tempodasın',
+                  style: MeskType.body14.copyWith(color: MeskColors.accent),
+                ),
+              ),
+            const SizedBox(height: 20),
+            const SectionHeader(title: 'Bu hafta'),
+            const SizedBox(height: 10),
+            MeskCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  Text(
+                    '${formatDuration(plan.weekDoneSeconds)} / '
+                    '${formatDuration(plan.weekTargetSeconds)}',
+                    style: MeskType.levelNumber,
+                  ),
+                  WeekStrip(days: plan.days),
+                  Text(_paceLine(plan), style: MeskType.body14),
+                  if (suggestion != null)
+                    Text(suggestion, style: MeskType.caption),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const MeskLabel('Çalışma günlerim'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  FilterChip(
+                    key: ValueKey('plan-day-$d'),
+                    label: Text(_weekdayNames[d - 1]),
+                    selected: goal.planWeekdays.contains(d),
+                    side: goal.planWeekdays.contains(d)
+                        ? meskSelectedChipSide
+                        : null,
+                    onSelected: (v) => ref
+                        .read(goalsControllerProvider)
+                        .setPlanWeekdays(goal.id, {
+                          for (final w in goal.planWeekdays)
+                            if (w != d) w,
+                          if (v) d,
+                        }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Seçmezsen plan her güne yayılır.',
+              style: MeskType.caption,
+            ),
+            if (plan.pastWeeks.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const SectionHeader(title: 'Geçen haftalar'),
+              const SizedBox(height: 6),
+              for (final w in plan.pastWeeks.reversed) _PastWeekRow(w),
+            ],
+            if (plan.upcomingWeeks.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              SectionHeader(
+                title: 'Gelecek haftalar',
+                trailing: Text(
+                  '${plan.upcomingWeeks.length} hafta',
+                  style: MeskType.caption,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final w in plan.upcomingWeeks.take(_upcomingShown))
+                _WeekRow(
+                  week: w,
+                  trailing: formatDuration(w.targetSeconds),
+                  leading: const SizedBox(width: 18),
+                ),
+              if (plan.upcomingWeeks.length > _upcomingShown)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    've ${plan.upcomingWeeks.length - _upcomingShown} hafta daha',
+                    style: MeskType.caption,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PastWeekRow extends StatelessWidget {
+  const _PastWeekRow(this.week);
+
+  final WeekResult week;
+
+  @override
+  Widget build(BuildContext context) {
+    final met = week.met;
+    return _WeekRow(
+      week: week,
+      leading: Icon(
+        met ? Icons.check : Icons.close,
+        size: 18,
+        color: met ? MeskColors.accent : MeskColors.faint,
+      ),
+      trailing:
+          '${formatDuration(week.doneSeconds)} / '
+          '${formatDuration(week.targetSeconds)}',
+    );
+  }
+}
+
+class _WeekRow extends StatelessWidget {
+  const _WeekRow({
+    required this.week,
+    required this.leading,
+    required this.trailing,
+  });
+
+  final WeekResult week;
+  final Widget leading;
+  final String trailing;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 44),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: MeskColors.divider)),
+    ),
+    child: Row(
+      spacing: 10,
+      children: [
+        leading,
+        Expanded(
+          child: Text(
+            '${formatDayMonth(week.weekStart.toDateTime())} haftası',
+            style: MeskType.body14,
+          ),
+        ),
+        Text(trailing, style: MeskType.caption),
+      ],
+    ),
+  );
+}

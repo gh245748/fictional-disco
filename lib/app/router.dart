@@ -7,6 +7,7 @@ import '../features/character/character_screen.dart';
 import '../features/entries/entry_form_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/goals/goal_edit_screen.dart';
+import '../features/goals/goal_plan_screen.dart';
 import '../features/graph/graph_screen.dart';
 import '../features/habits/habit_edit_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
@@ -132,6 +133,11 @@ GoRouter buildRouter(Ref ref) {
         path: '/hedef/:skillId',
         builder: (_, state) =>
             GoalEditScreen(skillId: state.pathParameters['skillId']!),
+      ),
+      GoRoute(
+        path: '/plan/:goalId',
+        builder: (_, state) =>
+            GoalPlanScreen(goalId: state.pathParameters['goalId']!),
       ),
       GoRoute(
         path: '/basarimlar',

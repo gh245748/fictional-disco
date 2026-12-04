@@ -1,0 +1,114 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../app/views.dart';
+import '../../domain/day.dart';
+import '../../domain/goal_plan.dart';
+import '../../domain/models.dart';
+
+/// A goal with the skill it belongs to and its weekly plan.
+class GoalPlanView {
+  const GoalPlanView({
+    required this.goal,
+    required this.skill,
+    required this.plan,
+  });
+
+  final Goal goal;
+  final SkillView skill;
+  final GoalWeekPlan plan;
+}
+
+GoalPlanView _planView(
+  Goal goal,
+  SkillView skill,
+  Map<LocalDay, int> trackedByDay,
+  LocalDay today,
+  LocalDay createdDay,
+) => GoalPlanView(
+  goal: goal,
+  skill: skill,
+  plan: goalWeekPlan(
+    goal,
+    realSeconds: skill.totals.realSeconds,
+    trackedByDay: trackedByDay,
+    today: today,
+    createdDay: createdDay,
+    planWeekdays: goal.planWeekdays,
+  ),
+);
+
+/// The weekly plan of the goal [id]; null when the goal or its skill does not
+/// exist.
+final goalPlanProvider = FutureProvider.family<GoalPlanView?, String>((
+  ref,
+  id,
+) async {
+  final goals = await ref.watch(goalsProvider.future);
+  final goal = goals.where((g) => g.id == id).firstOrNull;
+  if (goal == null) return null;
+  final views = await ref.watch(skillViewsProvider.future);
+  final skill = views.where((v) => v.skill.id == goal.skillId).firstOrNull;
+  if (skill == null) return null;
+  final dayData = await ref.watch(habitDayDataProvider.future);
+  final today = await ref.watch(todayProvider.future);
+  final dayStartHour = await ref.watch(
+    settingsProvider.selectAsync((s) => s.dayStartHour),
+  );
+  final clock = ref.watch(clockProvider);
+  return _planView(
+    goal,
+    skill,
+    dayData.trackedSecondsBySkillDay[goal.skillId] ?? const {},
+    today,
+    dayOfInstant(
+      goal.createdAt,
+      clock.offsetMinutesAt(goal.createdAt),
+      dayStartHour,
+    ),
+  );
+});
+
+/// Plans of the active goals whose deadline has not passed: behind first,
+/// then the nearest deadline, goals without a deadline last.
+final activeGoalPlansProvider = FutureProvider<List<GoalPlanView>>((ref) async {
+  final views = await ref.watch(skillViewsProvider.future);
+  final dayData = await ref.watch(habitDayDataProvider.future);
+  final today = await ref.watch(todayProvider.future);
+  final dayStartHour = await ref.watch(
+    settingsProvider.selectAsync((s) => s.dayStartHour),
+  );
+  final clock = ref.watch(clockProvider);
+  final plans = <GoalPlanView>[];
+  for (final skill in views) {
+    final goal = skill.activeGoal;
+    if (goal == null) continue;
+    final deadline = goal.deadline;
+    if (deadline != null && deadline.compareTo(today) < 0) continue;
+    plans.add(
+      _planView(
+        goal,
+        skill,
+        dayData.trackedSecondsBySkillDay[goal.skillId] ?? const {},
+        today,
+        dayOfInstant(
+          goal.createdAt,
+          clock.offsetMinutesAt(goal.createdAt),
+          dayStartHour,
+        ),
+      ),
+    );
+  }
+  int rank(GoalPlanView p) => p.plan.pace == WeekPace.behind ? 0 : 1;
+  plans.sort((a, b) {
+    final byPace = rank(a).compareTo(rank(b));
+    if (byPace != 0) return byPace;
+    final da = a.goal.deadline;
+    final db = b.goal.deadline;
+    if (da == null || db == null) {
+      return da == null && db == null ? 0 : (da == null ? 1 : -1);
+    }
+    return da.compareTo(db);
+  });
+  return plans;
+});

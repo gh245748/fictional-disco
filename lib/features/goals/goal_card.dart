@@ -135,14 +135,23 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                 ),
               ],
             )
-          else if (deadline != null)
+          else ...[
             Align(
               alignment: Alignment.centerLeft,
               child: MeskSecondaryButton(
-                label: 'Günlük alışkanlığa çevir',
-                onPressed: () => _toHabit(),
+                label: 'Haftalık plan',
+                onPressed: () => context.push('/plan/${goal.id}'),
               ),
             ),
+            if (deadline != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: MeskSecondaryButton(
+                  label: 'Günlük alışkanlığa çevir',
+                  onPressed: () => _toHabit(),
+                ),
+              ),
+          ],
         ],
       ),
     );
