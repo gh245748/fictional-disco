@@ -8,6 +8,7 @@ import '../../data/kv_repo.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../domain/timer_machine.dart';
+import '../../services/notifications.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
@@ -43,9 +44,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  /// Last answer of the permission prompt; the app cannot read the status
-  /// without asking.
-  bool? _permission;
   bool _busy = false;
 
   void _snack(String text) {
@@ -85,10 +83,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await habits.rescheduleReminders();
   }, 'Kaydedilemedi, tekrar dene.');
 
-  Future<void> _askPermission() async {
-    final granted = await ref.read(notificationsProvider).requestPermission();
-    if (mounted) setState(() => _permission = granted);
-  }
+  Future<void> _fixNotifications() => _guard(
+    ref.read(notificationStatusProvider.notifier).fix,
+    'Bildirim ayarı açılamadı.',
+  );
+
+  Future<void> _sendTest() => _guard(() async {
+    final s = ref.read(settingsProvider).value;
+    final ok = await ref
+        .read(notificationsProvider)
+        .scheduleTest(sound: s?.sound ?? true, vibration: s?.vibration ?? true);
+    _snack(
+      ok
+          ? 'Deneme bildirimi 10 saniye içinde gelecek.'
+          : 'Deneme bildirimi planlanamadı.',
+    );
+  }, 'Deneme bildirimi planlanamadı.');
 
   Future<void> _export() async {
     if (_busy) return;
@@ -322,9 +332,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _updateAlerts((s) => s.copyWith(vibration: v)),
                       ),
                       const Divider(),
-                      _PermissionRow(
-                        granted: _permission,
-                        onAsk: _askPermission,
+                      const Divider(),
+                      _NotificationHealth(
+                        status: ref.watch(notificationStatusProvider).value,
+                        onFix: _fixNotifications,
+                        onTest: _sendTest,
                       ),
                     ],
                   ),
@@ -475,42 +487,97 @@ class _SwitchRow extends StatelessWidget {
   );
 }
 
-class _PermissionRow extends StatelessWidget {
-  const _PermissionRow({required this.granted, required this.onAsk});
+/// Whether the OS lets timer notifications arrive on time, with the fixes.
+class _NotificationHealth extends StatelessWidget {
+  const _NotificationHealth({
+    required this.status,
+    required this.onFix,
+    required this.onTest,
+  });
 
-  final bool? granted;
-  final VoidCallback onAsk;
+  final NotificationStatus? status;
+  final VoidCallback onFix;
+  final VoidCallback onTest;
 
   @override
   Widget build(BuildContext context) {
-    final (status, color) = switch (granted) {
-      true => ('Açık', MeskColors.muted),
-      false => ('Kapalı · cihaz ayarlarından açabilirsin', MeskColors.muted),
-      null => ('Henüz kontrol edilmedi', MeskColors.muted),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Bildirim izni', style: MeskType.body15),
-                Text(status, style: MeskType.caption.copyWith(color: color)),
-              ],
-            ),
+    final s = status;
+    if (s == null) return const SizedBox.shrink();
+    if (!s.available) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'Bildirimler bu cihazda kullanılamıyor.',
+          style: MeskType.caption,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StatusRow(
+          text: s.notificationsEnabled
+              ? 'Bildirimler açık'
+              : 'Bildirimler kapalı',
+          fixKey: s.notificationsEnabled
+              ? null
+              : const ValueKey('fix-notifications'),
+          onFix: onFix,
+        ),
+        const Divider(),
+        _StatusRow(
+          text: s.exactAlarmsAllowed
+              ? 'Tam zamanlı bildirim açık'
+              : 'Tam zamanlı bildirim kapalı, bildirimler gecikebilir',
+          fixKey: s.exactAlarmsAllowed
+              ? null
+              : const ValueKey('fix-exact-alarms'),
+          onFix: onFix,
+        ),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: MeskSecondaryButton(
+            key: const ValueKey('test-notification'),
+            label: 'Deneme bildirimi (10 sn)',
+            onPressed: onTest,
           ),
-          const SizedBox(width: 8),
-          MeskTextButton(
-            'İzin iste',
-            key: const ValueKey('ask-permission'),
-            onPressed: onAsk,
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'Samsung\'da bildirimler gecikirse: Ayarlar → Pil → Arka plan '
+            'kullanım sınırları → Meşk\'i \'Asla uyutulmayan '
+            'uygulamalar\'a ekle.',
+            style: MeskType.caption,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+/// A status sentence and, when something is off, an "Aç" action.
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({required this.text, required this.fixKey, this.onFix});
+
+  final String text;
+  final Key? fixKey;
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: MeskType.body15)),
+        if (fixKey != null) ...[
+          const SizedBox(width: 8),
+          MeskTextButton('Aç', key: fixKey, onPressed: onFix),
+        ],
+      ],
+    ),
+  );
 }
 
 /// The bonus slider: %0 to %25 in 1 % steps. Saves when the thumb is

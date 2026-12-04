@@ -29,6 +29,36 @@ final notificationsProvider = Provider<NotificationService>(
   (ref) => throw UnimplementedError('notificationsProvider must be overridden'),
 );
 
+/// What the OS allows for notifications right now. Re-read with [refresh]
+/// when the app resumes (the user may have changed it in system settings).
+class NotificationStatusController extends AsyncNotifier<NotificationStatus> {
+  @override
+  Future<NotificationStatus> build() =>
+      ref.watch(notificationsProvider).status();
+
+  Future<void> refresh() async {
+    state = AsyncData(await ref.read(notificationsProvider).status());
+  }
+
+  /// Asks for the notification permission if it is missing, otherwise opens
+  /// the exact-alarm settings, then reads the status again.
+  Future<void> fix() async {
+    final service = ref.read(notificationsProvider);
+    final status = state.value ?? await service.status();
+    if (!status.notificationsEnabled) {
+      await service.requestPermission();
+    } else if (!status.exactAlarmsAllowed) {
+      await service.openExactAlarmSettings();
+    }
+    await refresh();
+  }
+}
+
+final notificationStatusProvider =
+    AsyncNotifierProvider<NotificationStatusController, NotificationStatus>(
+      NotificationStatusController.new,
+    );
+
 final pipelineProvider = Provider<LogPipeline>(
   (ref) => LogPipeline(ref.watch(dbProvider), ref.watch(clockProvider)),
 );

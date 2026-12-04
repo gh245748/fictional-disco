@@ -38,7 +38,16 @@ class _MeskAppState extends ConsumerState<MeskApp> {
 
   Future<void> _resumed() async {
     _rescheduleHabits();
+    _refreshNotificationStatus();
     await _timerResumed();
+  }
+
+  /// The user may have changed notification settings while away.
+  void _refreshNotificationStatus() {
+    ref
+        .read(notificationStatusProvider.notifier)
+        .refresh()
+        .catchError((Object _) {});
   }
 
   /// Re-plans the habit reminders (best effort; the controller swallows

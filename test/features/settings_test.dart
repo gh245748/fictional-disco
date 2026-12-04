@@ -87,8 +87,10 @@ class _CountingPipeline extends LogPipeline {
   }
 }
 
-class _Perm extends FakeNotificationService {
-  _Perm({required super.permissionGranted});
+/// The page is a lazy list; a tall screen builds all of it.
+Future<void> _showWholePage(WidgetTester t) async {
+  t.view.physicalSize = const Size(780, 5000);
+  await t.pumpAndSettle();
 }
 
 Future<void> _pump(
@@ -187,11 +189,15 @@ void main() {
     testWidgets('shows every section with the current values', (t) async {
       final db = await openTestDb(t);
       await _pump(t, db);
+      await _showWholePage(t);
       expect(find.text('Ayarlar'), findsWidgets);
       expect(find.text('Pomodoro setleri'), findsOneWidget);
       expect(find.text('%10'), findsOneWidget);
       expect(find.text('Yeni kayıtlardan itibaren geçerli.'), findsOneWidget);
-      expect(find.text('Son yedek: 3 gün önce'), findsOneWidget);
+      expect(
+        find.text('Son yedek: 3 gün önce', skipOffstage: false),
+        findsOneWidget,
+      );
       for (final label in [
         trUpper('Günün başlangıcı'),
         trUpper('Bağ bonusu'),
@@ -199,7 +205,7 @@ void main() {
         trUpper('Hakkında'),
         'Ses',
         'Titreşim',
-        'Bildirim izni',
+        'Deneme bildirimi (10 sn)',
         'Yedek al',
         'Yedekten geri yükle',
         'Meşk',
@@ -233,7 +239,8 @@ void main() {
         },
       );
       await _pump(t, db);
-      expect(find.text('Henüz yedek yok'), findsOneWidget);
+      await _showWholePage(t);
+      expect(find.text('Henüz yedek yok', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('sound and vibration switches are saved', (t) async {
@@ -260,17 +267,98 @@ void main() {
       expect(plans(), before + 2);
     });
 
-    testWidgets('notification permission is asked again and shown', (t) async {
+    testWidgets('healthy notification status shows both rows as open', (
+      t,
+    ) async {
       final db = await openTestDb(t);
-      final n = _Perm(permissionGranted: false);
-      await _pump(t, db, notifications: n);
-      await _tap(t, find.byKey(const ValueKey('ask-permission')));
-      expect(n.calls, contains('requestPermission'));
-      expect(find.textContaining('Kapalı'), findsOneWidget);
+      await _pump(t, db);
+      expect(find.text('Bildirimler açık'), findsOneWidget);
+      expect(find.text('Tam zamanlı bildirim açık'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fix-notifications')), findsNothing);
+      expect(find.byKey(const ValueKey('fix-exact-alarms')), findsNothing);
+      expect(find.textContaining('Asla uyutulmayan uygulamalar'), findsOne);
+    });
 
-      n.permissionGranted = true;
-      await _tap(t, find.byKey(const ValueKey('ask-permission')));
-      expect(find.textContaining('Açık'), findsOneWidget);
+    testWidgets('disabled notifications can be asked for again', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService(permissionGranted: false)
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: false,
+          exactAlarmsAllowed: true,
+        );
+      await _pump(t, db, notifications: n);
+      expect(find.text('Bildirimler kapalı'), findsOneWidget);
+      await _tap(t, find.byKey(const ValueKey('fix-notifications')));
+      expect(n.calls, contains('requestPermission'));
+
+      n.currentStatus = NotificationStatus.healthy;
+      await _tap(t, find.byKey(const ValueKey('fix-notifications')));
+      expect(find.text('Bildirimler açık'), findsOneWidget);
+    });
+
+    testWidgets('inexact alarms: warning and a link to the settings', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: false,
+        );
+      await _pump(t, db, notifications: n);
+      expect(
+        find.text('Tam zamanlı bildirim kapalı, bildirimler gecikebilir'),
+        findsOneWidget,
+      );
+      await _tap(t, find.byKey(const ValueKey('fix-exact-alarms')));
+      expect(n.calls, contains('openExactAlarmSettings'));
+    });
+
+    testWidgets('status is read again when the app resumes', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: false,
+        );
+      await _pump(t, db, notifications: n);
+      expect(find.byKey(const ValueKey('fix-exact-alarms')), findsOneWidget);
+
+      n.currentStatus = NotificationStatus.healthy;
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fix-exact-alarms')), findsNothing);
+      expect(find.text('Tam zamanlı bildirim açık'), findsOneWidget);
+    });
+
+    testWidgets('unavailable notifications show no fix actions', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()
+        ..currentStatus = NotificationStatus.unavailable;
+      await _pump(t, db, notifications: n);
+      expect(find.byKey(const ValueKey('fix-notifications')), findsNothing);
+      expect(find.byKey(const ValueKey('test-notification')), findsNothing);
+    });
+
+    testWidgets('test notification is scheduled and confirmed', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService();
+      await _pump(t, db, notifications: n);
+      await _tap(t, find.byKey(const ValueKey('test-notification')));
+      expect(n.calls, contains('scheduleTest'));
+      expect(find.text('Deneme bildirimi 10 saniye içinde gelecek.'), findsOne);
     });
 
     testWidgets('licenses page opens', (t) async {
@@ -644,6 +732,7 @@ void main() {
     testWidgets('about says where the data lives', (t) async {
       final db = await openTestDb(t);
       await _pump(t, db);
+      await _showWholePage(t);
       expect(
         find.textContaining(
           'iCloud ya da Google cihaz yedeği',
