@@ -76,6 +76,8 @@ Future<void> tapVisible(WidgetTester t, Finder f) async {
     );
   }
   await t.ensureVisible(f);
+  // Lay out the scrolled position before reading where to tap.
+  await t.pump();
   await t.tap(f, warnIfMissed: false);
   await t.pumpAndSettle();
 }

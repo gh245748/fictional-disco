@@ -13,31 +13,37 @@ import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
 import '../goals/goal_card.dart';
+import '../goals/goal_plan_providers.dart';
 import '../habits/habit_row.dart';
 import '../settings/testflight_reminder.dart';
 import '../skills/skills_screen.dart';
 import 'backup_reminder.dart';
-import 'character_card.dart';
 import 'focus_card.dart';
+import 'today_providers.dart';
+import 'week_goal_card.dart';
+import 'week_summary_line.dart';
 
 /// "21 KASIM · CUMARTESİ".
 String todayLabel(DateTime local) =>
     trUpper('${formatDayMonth(local)} · ${formatWeekday(local)}');
 
-/// The Bugün tab (§5.12): the character, today's focus, today's habits and
-/// the skills worked on last.
+/// The Bugün tab: the week of the active goals (or an invite to set one), a
+/// week summary line, today's focus, today's habits and the skills worked on
+/// last.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider).value;
-    final character = ref.watch(characterViewProvider).value;
+    final plans = ref.watch(activeGoalPlansProvider).value;
+    final summary = ref.watch(weekSummaryProvider).value;
     final focus = ref.watch(todayFocusProvider).value;
     final habits = ref.watch(todayHabitsProvider).value;
     final views = ref.watch(skillViewsProvider).value;
     if (today == null ||
-        character == null ||
+        plans == null ||
+        summary == null ||
         focus == null ||
         habits == null ||
         views == null) {
@@ -64,7 +70,16 @@ class TodayScreen extends ConsumerWidget {
                 if (ref.watch(testflightLeftProvider) != null)
                   const TestflightReminder(),
                 const BackupReminder(),
-                CharacterCard(character),
+                if (plans.isEmpty)
+                  WeekGoalInvite(
+                    skills: [
+                      for (final v in views)
+                        if (!v.skill.archived) v,
+                    ],
+                  )
+                else
+                  WeekGoalCard(plans: plans, today: today),
+                WeekSummaryLine(summary: summary),
                 FocusCard(
                   seconds: focus.$1,
                   pomodoros: focus.$2,

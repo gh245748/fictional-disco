@@ -7,7 +7,7 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 
 /// Today's focus time and the "Odaklan" shortcut to the focus tab, which
-/// preselects the last used skill.
+/// preselects the last used skill. Secondary to the week card's button.
 class FocusCard extends StatelessWidget {
   const FocusCard({
     super.key,
@@ -22,7 +22,7 @@ class FocusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MeskCard(
-    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+    padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
     child: Row(
       spacing: 12,
       children: [
@@ -43,7 +43,8 @@ class FocusCard extends StatelessWidget {
             ],
           ),
         ),
-        MeskPrimaryButton(
+        MeskSecondaryButton(
+          key: const ValueKey('today-focus'),
           label: 'Odaklan',
           icon: Icons.play_arrow_rounded,
           onPressed: () => context.go('/odak'),

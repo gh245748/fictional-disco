@@ -9,27 +9,11 @@ import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
+import 'pace_copy.dart';
 import 'week_strip.dart';
 
 /// How many upcoming weeks are listed before "ve N hafta daha".
 const _upcomingShown = 4;
-
-String _paceLine(GoalWeekPlan plan) => switch (plan.pace) {
-  WeekPace.onPace => 'Tempodasın.',
-  WeekPace.ahead => 'Plandan öndesin.',
-  WeekPace.behind => 'Biraz geridesin — toparlamak kolay.',
-  WeekPace.done => 'Bu haftanın hedefi tamam.',
-  WeekPace.noPlan => 'İlk haftanı başlat; tempon buradan çıkacak.',
-};
-
-String? _suggestionLine(GoalWeekPlan plan) {
-  final s = plan.todaySuggestionSeconds;
-  if (s != null) return 'Bugün ${formatDuration(s)} yeter.';
-  if (!plan.todayIsPlanDay && plan.pace != WeekPace.noPlan) {
-    return 'Bugün plan dışı; çalışırsan öne geçersin.';
-  }
-  return null;
-}
 
 /// The weekly plan of one goal: streak, this week day by day, optional study
 /// days, past and upcoming weeks.
@@ -55,7 +39,8 @@ class GoalPlanScreen extends ConsumerWidget {
     final goal = data.goal;
     final plan = data.plan;
     final deadline = goal.deadline;
-    final suggestion = _suggestionLine(plan);
+    final suggestion = suggestionLine(plan);
+    final streak = streakLine(plan);
     return Scaffold(
       appBar: AppBar(
         title: Text(data.skill.skill.name, style: MeskType.sectionTitle),
@@ -77,11 +62,11 @@ class GoalPlanScreen extends ConsumerWidget {
                   style: MeskType.caption,
                 ),
               ),
-            if (plan.streakWeeks >= 1)
+            if (streak != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  '${plan.streakWeeks} haftadır tempodasın',
+                  streak,
                   style: MeskType.body14.copyWith(color: MeskColors.accent),
                 ),
               ),
@@ -105,7 +90,7 @@ class GoalPlanScreen extends ConsumerWidget {
                       height: 4,
                     ),
                   WeekStrip(days: plan.days),
-                  Text(_paceLine(plan), style: MeskType.body15),
+                  Text(paceLine(plan), style: MeskType.body15),
                   if (suggestion != null)
                     Text(suggestion, style: MeskType.caption),
                 ],
