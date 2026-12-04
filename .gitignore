@@ -57,3 +57,4 @@ android/key.properties
 test/**/failures/
 /android/build/
 teslim/
+android/.kotlin/
