@@ -444,8 +444,9 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   @override
   Future<bool> areNotificationsEnabled() async {
     final android = _android;
-    if (android != null)
+    if (android != null) {
       return await android.areNotificationsEnabled() ?? false;
+    }
     final options = await _ios?.checkPermissions();
     return options?.isEnabled ?? false;
   }

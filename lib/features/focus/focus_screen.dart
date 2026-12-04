@@ -11,6 +11,7 @@ import '../../domain/models.dart';
 import '../../domain/timer_machine.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_ring.dart';
 import 'session_summary_sheet.dart';
 import 'timer_controller.dart';
@@ -151,6 +152,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     // A phase ended: store it and reschedule notifications.
     if (!_reconciling && TimerMachine.advance(s, now) != s) {
       _reconciling = true;
+      if (watching) _phaseEndHaptic();
       _ctl.reconcile(attended: watching).catchError((Object _) {}).whenComplete(
         () {
           _reconciling = false;
@@ -205,6 +207,13 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     }
   }
 
+  /// A phase ended while the user watches: stronger than the tap haptic.
+  void _phaseEndHaptic() {
+    if (ref.read(settingsProvider).value?.vibration ?? true) {
+      HapticFeedback.heavyImpact();
+    }
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     try {
       await action();
@@ -218,6 +227,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   Future<void> _start(String skillId, String? presetId) => _run(() async {
     if (_active) throw const TimerBusyException();
     _haptic();
+    ref
+        .read(notificationStatusProvider.notifier)
+        .refresh()
+        .catchError((Object _) {});
     await _ctl.start(
       mode: _mode,
       skillId: skillId,
@@ -291,6 +304,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
             const Text('Odak', style: MeskType.screenTitle),
+            if (active) const _NotificationWarning(),
             if (!active && choices.isEmpty)
               _empty()
             else
@@ -478,6 +492,49 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 }
 
 /// The 240 px ring with the phase, its time and the pomodoro number.
+/// Shown only while a timer runs and the OS would hold back or delay its
+/// end-of-phase notification.
+class _NotificationWarning extends ConsumerWidget {
+  const _NotificationWarning();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(notificationStatusProvider).value;
+    if (status == null || !status.needsFix) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: MeskCard(
+        padding: const EdgeInsets.only(left: 16, right: 8),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.notifications_off_outlined,
+              size: 20,
+              color: MeskColors.danger,
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Süre bitince bildirim gelmeyebilir.',
+                  style: MeskType.body14,
+                ),
+              ),
+            ),
+            MeskTextButton(
+              'Düzelt',
+              key: const ValueKey('fix-notification-warning'),
+              onPressed: () =>
+                  ref.read(notificationStatusProvider.notifier).fix(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Dial extends ConsumerWidget {
   const _Dial({
     required this.timer,

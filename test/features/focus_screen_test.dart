@@ -12,10 +12,12 @@ import 'package:mesk/domain/timer_machine.dart';
 import 'package:mesk/features/focus/focus_screen.dart';
 import 'package:mesk/features/focus/timer_controller.dart';
 import 'package:mesk/features/settings/presets_screen.dart';
+import 'package:mesk/services/notifications.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
+import '../support/haptics.dart';
 
 const _busy = 'Önce mevcut oturumu bitir ya da kaydet.';
 
@@ -279,6 +281,149 @@ void main() {
       for (final r in stored.completedWork) r.unattended,
     ], everyElement(false));
     expect(find.textContaining('Sen yokken'), findsNothing);
+  });
+
+  testWidgets('a watched phase end gives a strong haptic', (t) async {
+    const quick = TimerPreset('kisa', 'Kısa', 1, 1, 15, 4, true, true, false);
+    final clock = demoClock();
+    final db = await _dbWithTimer(
+      t,
+      (now) => TimerMachine.start(
+        mode: TimerMode.pomodoro,
+        skillId: 'okuma',
+        preset: quick,
+        now: now,
+      ),
+    );
+    final haptics = recordHaptics(t);
+    await pumpMeskApp(t, db, '/odak', clock: clock);
+    for (var i = 0; i < 90; i++) {
+      clock.advance(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+    }
+    await t.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.heavyImpact']);
+  });
+
+  testWidgets('no strong haptic when vibration is off', (t) async {
+    const quick = TimerPreset('kisa', 'Kısa', 1, 1, 15, 4, true, true, false);
+    final clock = demoClock();
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        final kv = KvRepo(db);
+        await kv.saveSettings((await kv.settings()).copyWith(vibration: false));
+        await kv.saveTimer(
+          TimerMachine.start(
+            mode: TimerMode.pomodoro,
+            skillId: 'okuma',
+            preset: quick,
+            now: demoClock().utc,
+          ),
+        );
+      },
+    );
+    final haptics = recordHaptics(t);
+    await pumpMeskApp(t, db, '/odak', clock: clock);
+    for (var i = 0; i < 90; i++) {
+      clock.advance(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+    }
+    await t.pumpAndSettle();
+    expect(haptics, isEmpty);
+  });
+
+  group('notification warning', () {
+    const warning = 'Süre bitince bildirim gelmeyebilir.';
+
+    Future<FakeNotificationService> pumpRunning(
+      WidgetTester t,
+      NotificationStatus status,
+    ) async {
+      final n = FakeNotificationService()..currentStatus = status;
+      final db = await _dbWithTimer(
+        t,
+        (now) => TimerMachine.start(
+          mode: TimerMode.pomodoro,
+          skillId: 'ingilizce',
+          preset: TimerPreset.builtIns.first,
+          now: now,
+        ),
+      );
+      await pumpMeskApp(t, db, '/odak', notifications: n);
+      return n;
+    }
+
+    testWidgets('hidden when everything is fine', (t) async {
+      await pumpRunning(t, NotificationStatus.healthy);
+      expect(find.text(warning), findsNothing);
+    });
+
+    testWidgets('hidden without a running timer', (t) async {
+      final n = FakeNotificationService()
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: false,
+          exactAlarmsAllowed: false,
+        );
+      final db = await openTestDb(t);
+      await pumpMeskApp(t, db, '/odak', notifications: n);
+      expect(find.text(warning), findsNothing);
+    });
+
+    testWidgets('hidden when notifications are unavailable', (t) async {
+      await pumpRunning(t, NotificationStatus.unavailable);
+      expect(find.text(warning), findsNothing);
+    });
+
+    testWidgets('disabled notifications: Düzelt asks for permission', (
+      t,
+    ) async {
+      final n = await pumpRunning(
+        t,
+        const NotificationStatus(
+          available: true,
+          notificationsEnabled: false,
+          exactAlarmsAllowed: true,
+        ),
+      );
+      expect(find.text(warning), findsOneWidget);
+      await tapVisible(t, find.text('Düzelt'));
+      expect(n.calls, contains('requestPermission'));
+      expect(n.calls, isNot(contains('openExactAlarmSettings')));
+    });
+
+    testWidgets('inexact alarms: Düzelt opens the exact-alarm settings', (
+      t,
+    ) async {
+      final n = await pumpRunning(
+        t,
+        const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: false,
+        ),
+      );
+      expect(find.text(warning), findsOneWidget);
+      await tapVisible(t, find.text('Düzelt'));
+      expect(n.calls, contains('openExactAlarmSettings'));
+      expect(n.calls, isNot(contains('requestPermission')));
+    });
+
+    testWidgets('goes away once the status is healthy again', (t) async {
+      final n = await pumpRunning(
+        t,
+        const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: false,
+        ),
+      );
+      n.currentStatus = NotificationStatus.healthy;
+      await tapVisible(t, find.text('Düzelt'));
+      expect(find.text(warning), findsNothing);
+    });
   });
 
   testWidgets('unattended sheet asks which phases count', (t) async {

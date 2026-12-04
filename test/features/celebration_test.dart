@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,27 +17,7 @@ import 'package:mesk/services/notifications.dart';
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
-
-/// Records `HapticFeedback.vibrate` calls for the rest of the test.
-List<String> _recordHaptics(WidgetTester t) {
-  final calls = <String>[];
-  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-    SystemChannels.platform,
-    (call) async {
-      if (call.method == 'HapticFeedback.vibrate') {
-        calls.add(call.arguments as String);
-      }
-      return null;
-    },
-  );
-  addTearDown(
-    () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      null,
-    ),
-  );
-  return calls;
-}
+import '../support/haptics.dart';
 
 void _push(WidgetTester t, List<Celebration> cards) =>
     t.container().read(celebrationQueueProvider.notifier).push(cards);
@@ -299,7 +278,7 @@ void main() {
   });
 
   testWidgets('level up vibrates when enabled', (t) async {
-    final haptics = _recordHaptics(t);
+    final haptics = recordHaptics(t);
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/bugun');
     _push(t, [
@@ -315,7 +294,7 @@ void main() {
   });
 
   testWidgets('no vibration when disabled in settings', (t) async {
-    final haptics = _recordHaptics(t);
+    final haptics = recordHaptics(t);
     final db = await openTestDb(t);
     await t.runAsync(() async {
       final kv = KvRepo(db);
