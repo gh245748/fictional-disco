@@ -235,6 +235,48 @@ void main() {
     });
   });
 
+  test('work before the creation day is not counted as week done', () {
+    final wed = mon.addDays(2);
+    final p = plan(
+      goal(target: 100 * h, deadline: fourWeeksEnd),
+      real: 2 * h,
+      tracked: {mon: 2 * h},
+      today: wed,
+      created: wed,
+    );
+    // 98 h over 26 plan days = 13569 s -> 227 min.
+    expect(p.requiredPerPlanDaySeconds, 13620);
+    expect(p.weekDoneSeconds, 0);
+    expect(p.days[0].doneSeconds, 0);
+    expect(p.todaySuggestionSeconds, 13620);
+    expect(p.pace, WeekPace.onPace);
+  });
+
+  test('creation week result ignores work before the creation day', () {
+    final wed = mon.addDays(2);
+    final p = plan(
+      goal(target: 100 * h, deadline: mon.addDays(34)),
+      real: 2 * h,
+      tracked: {mon: 2 * h},
+      today: mon.addDays(7),
+      created: wed,
+    );
+    expect(p.pastWeeks.single.doneSeconds, 0);
+  });
+
+  test('prior experience in realSeconds lowers the target, not week done', () {
+    final p = plan(
+      goal(target: 100 * h, deadline: fourWeeksEnd),
+      real: 10 * h + 3 * h,
+      tracked: {mon: 3 * h},
+      today: mon.addDays(1),
+    );
+    // Remaining at Monday start: 100 h - 10 h = 90 h over 28 days.
+    expect(p.requiredPerPlanDaySeconds, 11580);
+    expect(p.weekTargetSeconds, 11580 * 7);
+    expect(p.weekDoneSeconds, 3 * h);
+  });
+
   test('weekComparison sums this week and the same span last week', () {
     final wed = mon.addDays(2);
     final r = weekComparison({

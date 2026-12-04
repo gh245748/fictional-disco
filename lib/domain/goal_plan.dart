@@ -165,8 +165,12 @@ GoalWeekPlan goalWeekPlan(
   final deadline = goal.deadline;
   final thisWeek = today.weekStart;
 
+  // Only work from the creation day through today counts toward the goal's
+  // plan; earlier work is already part of [realSeconds].
   int tracked(LocalDay d) =>
-      d.compareTo(today) > 0 ? 0 : (trackedByDay[d] ?? 0);
+      d.compareTo(createdDay) < 0 || d.compareTo(today) > 0
+      ? 0
+      : (trackedByDay[d] ?? 0);
   int weekDone(LocalDay weekStart) {
     var sum = 0;
     for (var i = 0; i < 7; i++) {
@@ -177,6 +181,8 @@ GoalWeekPlan goalWeekPlan(
 
   // Goal seconds counted before [d] (work on [d] and later is excluded).
   int realBefore(LocalDay d) {
+    // Callers pass the range start, which is never after today for a goal
+    // created today or earlier; a later [d] simply leaves realSeconds as is.
     var sum = 0;
     final span = d.daysUntil(today) + 1;
     for (var i = 0; i < span; i++) {
@@ -187,6 +193,13 @@ GoalWeekPlan goalWeekPlan(
 
   int deadlineWeekTarget(_WeekLayout l, int perDay) =>
       perDay * l.planDaysInWeek();
+
+  // Average done of the (up to) 4 latest weeks in [weeks]; 0 without any.
+  int recentPace(List<WeekResult> weeks) {
+    final last = weeks.length > 4 ? weeks.sublist(weeks.length - 4) : weeks;
+    if (last.isEmpty) return 0;
+    return last.fold<int>(0, (a, r) => a + r.doneSeconds) ~/ last.length;
+  }
 
   // Complete weeks since creation, oldest first.
   final firstWeek = createdDay.weekStart;
@@ -201,12 +214,7 @@ GoalWeekPlan goalWeekPlan(
         _perDay(l, goal.targetSeconds - realBefore(l.start)),
       );
     } else {
-      // Pace of the (up to) 4 complete weeks before this one.
-      final from = pastWeeks.length > 4 ? pastWeeks.length - 4 : 0;
-      final prior = pastWeeks.sublist(from);
-      target = prior.isEmpty
-          ? 0
-          : prior.fold<int>(0, (a, r) => a + r.doneSeconds) ~/ prior.length;
+      target = recentPace(pastWeeks);
     }
     pastWeeks.add(
       WeekResult(weekStart: w, targetSeconds: target, doneSeconds: done),
@@ -220,12 +228,8 @@ GoalWeekPlan goalWeekPlan(
     perDay = _perDay(layout, goal.targetSeconds - realBefore(layout.start));
     weekTarget = deadlineWeekTarget(layout, perDay);
   } else {
-    final from = pastWeeks.length > 4 ? pastWeeks.length - 4 : 0;
-    final last = pastWeeks.sublist(from);
     perDay = 0;
-    weekTarget = last.isEmpty
-        ? 0
-        : last.fold<int>(0, (a, r) => a + r.doneSeconds) ~/ last.length;
+    weekTarget = recentPace(pastWeeks);
   }
 
   final planDaysThisWeek = layout.planDaysInWeek();
