@@ -11,6 +11,7 @@ class NotificationStatus {
     required this.notificationsEnabled,
     required this.exactAlarmsAllowed,
     this.schedulingFailed = false,
+    this.habitRemindersFailed = false,
   });
 
   /// No notification support at all (the plugin could not start).
@@ -30,9 +31,13 @@ class NotificationStatus {
   final bool notificationsEnabled;
   final bool exactAlarmsAllowed;
 
-  /// The last attempt to schedule a notification failed even without exact
-  /// timing, so the next phase end may pass in silence.
+  /// The last attempt to schedule a timer (or test) notification failed
+  /// even without exact timing, so the next phase end may pass in silence.
   final bool schedulingFailed;
+
+  /// The last habit reminder plan could not be scheduled; it says nothing
+  /// about the timer, so [needsFix] ignores it.
+  final bool habitRemindersFailed;
 
   /// Something the user can fix is keeping notifications from arriving
   /// on time.
@@ -45,8 +50,10 @@ class NotificationStatus {
 abstract class NotificationService {
   Future<bool> requestPermission();
 
-  /// Current permission and exact-alarm state; never throws.
-  Future<NotificationStatus> status();
+  /// Current permission and exact-alarm state; never throws. [sound] and
+  /// [vibration] are the current settings, which pick the timer channel the
+  /// next phase end uses.
+  Future<NotificationStatus> status({bool sound = true, bool vibration = true});
 
   /// Opens the system page where exact alarms are allowed (Android 12+).
   Future<void> openExactAlarmSettings();
@@ -94,7 +101,10 @@ class FakeNotificationService implements NotificationService {
   final List<String> calls = [];
 
   @override
-  Future<NotificationStatus> status() async {
+  Future<NotificationStatus> status({
+    bool sound = true,
+    bool vibration = true,
+  }) async {
     calls.add('status');
     return currentStatus;
   }

@@ -48,13 +48,16 @@ class PlannedNotification {
   String toString() => 'PlannedNotification($id, $atUtc, $title, $body)';
 }
 
-/// Maps phase boundaries to notifications with the §5.7 copy.
+/// Maps phase boundaries to notifications with the §5.7 copy. Phase ends
+/// take the ids from [timerPhaseIdBase] up, skipping [reservedIds].
 List<PlannedNotification> planTimerNotifications(
   List<PhaseBoundary> boundaries,
-  String skillName,
-) {
+  String skillName, {
+  Set<int> reservedIds = const {},
+}) {
   final out = <PlannedNotification>[];
-  var phaseIndex = 0;
+  var nextId = timerPhaseIdBase;
+  const end = timerPhaseIdBase + timerPhaseIdCount;
   for (final b in boundaries) {
     if (b.kind == BoundaryKind.freeModeWarning) {
       out.add(
@@ -67,11 +70,14 @@ List<PlannedNotification> planTimerNotifications(
       );
       continue;
     }
-    if (phaseIndex >= timerPhaseIdCount) continue;
+    while (nextId < end && reservedIds.contains(nextId)) {
+      nextId++;
+    }
+    if (nextId >= end) continue;
     final workEnded = b.ending == TimerPhase.work;
     out.add(
       PlannedNotification(
-        id: timerPhaseIdBase + phaseIndex++,
+        id: nextId++,
         atUtc: b.at.toUtc(),
         title: workEnded ? 'Pomodoro bitti' : 'Mola bitti',
         body: workEnded ? 'Mola zamanı.' : 'Odaklanma zamanı.',
@@ -80,6 +86,14 @@ List<PlannedNotification> planTimerNotifications(
   }
   return out;
 }
+
+/// A timer notification due within this span (or due already) may be
+/// on its way to the screen: re-planning neither cancels it nor reuses its
+/// id, so a phase end the user is watching still chimes.
+const timerDueGuard = Duration(seconds: 5);
+
+/// How long after its time a timer notification counts as just shown.
+const timerShownGuard = Duration(minutes: 1);
 
 /// iOS keeps at most 64 pending local notifications. Habit reminders get 56
 /// of them (the rest is left for the timer's few notifications).
@@ -140,6 +154,42 @@ List<PlannedNotification> planHabitReminders(
 /// Android channels (iOS ignores them).
 enum NotificationChannel { timer, ongoing, habits }
 
+/// How Android wakes up for a notification. Timer phase ends use alarm-clock
+/// alarms (exempt from Doze limits and most OEM battery savers, as clock
+/// apps do); habit reminders stay plain exact alarms. Without the exact
+/// alarm permission both fall back to inexact.
+AndroidScheduleMode androidScheduleMode(
+  NotificationChannel channel, {
+  required bool exact,
+}) {
+  if (!exact) return AndroidScheduleMode.inexactAllowWhileIdle;
+  return channel == NotificationChannel.timer
+      ? AndroidScheduleMode.alarmClock
+      : AndroidScheduleMode.exactAllowWhileIdle;
+}
+
+/// "s"/"m" for sound on/off, "v"/"n" for vibration on/off.
+String _alertSuffix({required bool sound, required bool vibration}) =>
+    '${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
+
+/// The Android channel phase ends are posted on for these settings.
+String timerChannelId({required bool sound, required bool vibration}) =>
+    'timer_${_alertSuffix(sound: sound, vibration: vibration)}';
+
+/// Whether the user has silenced the timer channel the current settings use:
+/// switched off, or lowered below default importance (no sound, no pop-up).
+/// A channel that does not exist yet is created at full importance.
+bool timerChannelMuted(
+  Iterable<AndroidNotificationChannel> channels, {
+  required bool sound,
+  required bool vibration,
+}) {
+  final id = timerChannelId(sound: sound, vibration: vibration);
+  final channel = channels.where((c) => c.id == id).firstOrNull;
+  return channel != null &&
+      channel.importance.value < Importance.defaultImportance.value;
+}
+
 /// The few plugin operations the service needs, so tests can substitute a
 /// fake and the rest of the app never sees `flutter_local_notifications`.
 abstract class NotificationsPlugin {
@@ -154,8 +204,12 @@ abstract class NotificationsPlugin {
   /// The app's notification page in the system settings.
   Future<void> openNotificationSettings();
 
-  /// A timer channel exists and the user has switched it off (Android).
-  Future<bool> isTimerChannelMuted();
+  /// The timer channel for [sound] and [vibration] exists and the user has
+  /// silenced it (Android).
+  Future<bool> isTimerChannelMuted({
+    required bool sound,
+    required bool vibration,
+  });
 
   Future<void> schedule(
     PlannedNotification n, {
@@ -200,20 +254,44 @@ class LocalNotificationService implements NotificationService {
   @override
   Future<bool> requestPermission() => _safe(_plugin.requestPermission, false);
 
-  /// Set when a notification could not be scheduled even inexactly; cleared
-  /// by the next timer schedule.
-  bool _scheduleFailed = false;
+  /// When each timer notification handed to the OS by this process is due.
+  /// After a restart it is empty and every pending timer id is replaceable.
+  final Map<int, DateTime> _timerTimes = {};
+
+  /// Timer notifications that are due or were just shown at [now]; see
+  /// [timerDueGuard].
+  Map<int, DateTime> _dueTimerNotifications(DateTime now) => {
+    for (final e in _timerTimes.entries)
+      if (!e.value.isAfter(now.add(timerDueGuard)) &&
+          !e.value.isBefore(now.subtract(timerShownGuard)))
+        e.key: e.value,
+  };
+
+  /// Set when a timer or test notification could not be scheduled even
+  /// inexactly; cleared by the next timer schedule.
+  bool _timerScheduleFailed = false;
+
+  /// Set when a habit reminder could not be scheduled; cleared by the next
+  /// habit plan.
+  bool _habitScheduleFailed = false;
 
   @override
-  Future<NotificationStatus> status() async {
+  Future<NotificationStatus> status({
+    bool sound = true,
+    bool vibration = true,
+  }) async {
     final enabled = await _safe(_plugin.areNotificationsEnabled, false);
-    // A switched-off timer channel silences the notification as well.
-    final muted = await _safe(_plugin.isTimerChannelMuted, false);
+    // A silenced timer channel keeps the phase end quiet as well.
+    final muted = await _safe(
+      () => _plugin.isTimerChannelMuted(sound: sound, vibration: vibration),
+      false,
+    );
     return NotificationStatus(
       available: true,
       notificationsEnabled: enabled && !muted,
       exactAlarmsAllowed: await _safe(_plugin.canScheduleExact, false),
-      schedulingFailed: _scheduleFailed,
+      schedulingFailed: _timerScheduleFailed,
+      habitRemindersFailed: _habitScheduleFailed,
     );
   }
 
@@ -223,7 +301,7 @@ class LocalNotificationService implements NotificationService {
 
   /// Schedules with the wanted timing; if that throws (for instance the exact
   /// alarm permission was withdrawn after the check), retries once inexactly.
-  /// Returns false when nothing could be scheduled.
+  /// Returns false when nothing could be scheduled; the caller records it.
   Future<bool> _scheduleWithFallback(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -245,7 +323,6 @@ class LocalNotificationService implements NotificationService {
         debugPrint('Scheduling ${n.id} (exact: $mode) failed: $e');
       }
     }
-    _scheduleFailed = true;
     return false;
   }
 
@@ -259,9 +336,10 @@ class LocalNotificationService implements NotificationService {
     required bool vibration,
   }) async {
     // Nothing would show; report it instead of promising a notification.
-    if (!(await status()).notificationsEnabled) return false;
+    final current = await status(sound: sound, vibration: vibration);
+    if (!current.notificationsEnabled) return false;
     final exact = await _safe(_plugin.canScheduleExact, false);
-    return _scheduleWithFallback(
+    final ok = await _scheduleWithFallback(
       PlannedNotification(
         id: testNotificationId,
         atUtc: _now().toUtc().add(testNotificationDelay),
@@ -273,6 +351,8 @@ class LocalNotificationService implements NotificationService {
       sound: sound,
       vibration: vibration,
     );
+    if (!ok) _timerScheduleFailed = true;
+    return ok;
   }
 
   @override
@@ -282,21 +362,44 @@ class LocalNotificationService implements NotificationService {
     required bool sound,
     required bool vibration,
   }) async {
-    // The ongoing notification is left alone: showOngoingTimer replaces it.
-    await _cancelRange(timerPhaseIdBase, timerPhaseIdBase + timerPhaseIdCount);
-    await _cancelRange(freeWarningId, freeWarningId + 1);
-    final exact = await _safe(_plugin.canScheduleExact, false);
     final now = _now().toUtc();
-    _scheduleFailed = false;
-    for (final n in planTimerNotifications(boundaries, skillName)) {
+    // A phase end that is due may be on its way to the screen (the Odak
+    // ticker re-plans right after a watched phase end): it stays, and the
+    // new plan neither repeats it nor takes its id.
+    final due = _dueTimerNotifications(now);
+    // The ongoing notification is left alone: showOngoingTimer replaces it.
+    await _cancelRange(
+      timerPhaseIdBase,
+      timerPhaseIdBase + timerPhaseIdCount,
+      keep: due.keys.toSet(),
+    );
+    await _cancelRange(
+      freeWarningId,
+      freeWarningId + 1,
+      keep: due.keys.toSet(),
+    );
+    _timerTimes
+      ..clear()
+      ..addAll(due);
+    final exact = await _safe(_plugin.canScheduleExact, false);
+    _timerScheduleFailed = false;
+    final plan = planTimerNotifications(
+      boundaries,
+      skillName,
+      reservedIds: due.keys.toSet(),
+    );
+    for (final n in plan) {
       if (!n.atUtc.isAfter(now)) continue;
-      await _scheduleWithFallback(
+      if (due.containsValue(n.atUtc)) continue; // Already on its way.
+      _timerTimes[n.id] = n.atUtc;
+      final ok = await _scheduleWithFallback(
         n,
         channel: NotificationChannel.timer,
         exact: exact,
         sound: sound,
         vibration: vibration,
       );
+      if (!ok) _timerScheduleFailed = true;
     }
   }
 
@@ -315,9 +418,19 @@ class LocalNotificationService implements NotificationService {
     null,
   );
 
+  /// Cancels the timer notifications, except one that is due right now: the
+  /// phase did end, and cancelling would cut its chime.
   @override
   Future<void> cancelTimer() async {
-    await _cancelRange(timerPhaseIdBase, freeWarningId + 1);
+    final due = _dueTimerNotifications(_now().toUtc());
+    await _cancelRange(
+      timerPhaseIdBase,
+      freeWarningId + 1,
+      keep: due.keys.toSet(),
+    );
+    _timerTimes
+      ..clear()
+      ..addAll(due);
     // Shown, not scheduled, so it is never in the pending list.
     await _safe(() => _plugin.cancel(ongoingTimerId), null);
   }
@@ -337,22 +450,30 @@ class LocalNotificationService implements NotificationService {
         .where((h) => h.archivedAt == null && h.reminderMinuteOfDay != null)
         .length;
     final days = habitReminderDays(withReminder);
+    _habitScheduleFailed = false;
     for (final n in planHabitReminders(habits, today, data, days: days)) {
       if (!n.atUtc.isAfter(now)) continue;
-      await _scheduleWithFallback(
+      final ok = await _scheduleWithFallback(
         n,
         channel: NotificationChannel.habits,
         exact: exact,
         sound: sound,
         vibration: vibration,
       );
+      if (!ok) _habitScheduleFailed = true;
     }
   }
 
-  /// Cancels every pending id in [from, to).
-  Future<void> _cancelRange(int from, int to) async {
+  /// Cancels every pending id in [from, to) but those in [keep].
+  Future<void> _cancelRange(
+    int from,
+    int to, {
+    Set<int> keep = const {},
+  }) async {
     final pending = await _safe(_plugin.pendingIds, const <int>[]);
-    for (final id in pending.where((id) => id >= from && id < to)) {
+    for (final id in pending.where(
+      (id) => id >= from && id < to && !keep.contains(id),
+    )) {
       await _safe(() => _plugin.cancel(id), null);
     }
   }
@@ -367,7 +488,10 @@ class NoopNotificationService implements NotificationService {
   Future<bool> requestPermission() async => false;
 
   @override
-  Future<NotificationStatus> status() async => NotificationStatus.unavailable;
+  Future<NotificationStatus> status({
+    bool sound = true,
+    bool vibration = true,
+  }) async => NotificationStatus.unavailable;
 
   @override
   Future<void> openExactAlarmSettings() async {}
@@ -510,15 +634,13 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   }
 
   @override
-  Future<bool> isTimerChannelMuted() async {
+  Future<bool> isTimerChannelMuted({
+    required bool sound,
+    required bool vibration,
+  }) async {
     final channels = await _android?.getNotificationChannels();
-    return channels?.any(
-          (c) =>
-              c.id.startsWith('timer_') &&
-              c.id != 'timer_ongoing' &&
-              c.importance == Importance.none,
-        ) ??
-        false;
+    return channels != null &&
+        timerChannelMuted(channels, sound: sound, vibration: vibration);
   }
 
   // Android 8+ fixes sound and vibration per channel, so each on/off
@@ -530,7 +652,6 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   }) {
     switch (channel) {
       case NotificationChannel.timer:
-        final suffix = '${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
         final name = switch ((sound, vibration)) {
           (true, true) => 'Zamanlayıcı',
           (true, false) => 'Zamanlayıcı (yalnızca ses)',
@@ -538,7 +659,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           (false, false) => 'Zamanlayıcı (sessiz)',
         };
         return AndroidNotificationDetails(
-          'timer_$suffix',
+          timerChannelId(sound: sound, vibration: vibration),
           name,
           channelDescription: 'Aşama bitişi bildirimleri',
           importance: Importance.high,
@@ -568,7 +689,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           color: _notificationColor,
         );
       case NotificationChannel.habits:
-        final suffix = '${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
+        final suffix = _alertSuffix(sound: sound, vibration: vibration);
         final name = switch ((sound, vibration)) {
           (true, true) => 'Alışkanlıklar',
           (true, false) => 'Alışkanlıklar (yalnızca ses)',
@@ -612,9 +733,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           sound: sound && isTimer ? 'chime.wav' : null,
         ),
       ),
-      androidScheduleMode: exact
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: androidScheduleMode(channel, exact: exact),
       payload: isTimer ? focusRoute : null,
     );
   }

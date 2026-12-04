@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,8 +95,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .read(notificationsProvider)
         .scheduleTest(sound: s?.sound ?? true, vibration: s?.vibration ?? true);
     _snack(
-      ok ? 'Deneme bildirimi 10 saniye içinde gelecek.' : 'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan emin ol.',
+      ok
+          ? 'Deneme bildirimi 10 saniye içinde gelecek.'
+          : 'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan '
+                'emin ol.',
     );
+    // A failure is recorded by the service; show its row right away.
+    await ref.read(notificationStatusProvider.notifier).refresh();
   }, 'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan emin ol.');
 
   Future<void> _export() async {
@@ -509,6 +515,8 @@ class _NotificationHealth extends StatelessWidget {
         ),
       );
     }
+    // Exact alarms and the battery tip are Android matters.
+    final android = defaultTargetPlatform != TargetPlatform.iOS;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -521,16 +529,26 @@ class _NotificationHealth extends StatelessWidget {
               : const ValueKey('fix-notifications'),
           onFix: onFix,
         ),
-        const Divider(),
-        _StatusRow(
-          text: s.exactAlarmsAllowed
-              ? 'Tam zamanlı bildirim açık'
-              : 'Tam zamanlı bildirim kapalı, bildirimler gecikebilir',
-          fixKey: s.exactAlarmsAllowed
-              ? null
-              : const ValueKey('fix-exact-alarms'),
-          onFix: onFix,
-        ),
+        if (android) ...[
+          const Divider(),
+          _StatusRow(
+            text: s.exactAlarmsAllowed
+                ? 'Tam zamanlı bildirim açık'
+                : 'Tam zamanlı bildirim kapalı, bildirimler gecikebilir',
+            fixKey: s.exactAlarmsAllowed
+                ? null
+                : const ValueKey('fix-exact-alarms'),
+            onFix: onFix,
+          ),
+        ],
+        if (s.habitRemindersFailed) ...[
+          const Divider(),
+          _StatusRow(
+            text: 'Alışkanlık hatırlatmaları kurulamadı',
+            fixKey: const ValueKey('fix-habit-reminders'),
+            onFix: onFix,
+          ),
+        ],
         if (s.schedulingFailed) ...[
           const Divider(),
           _StatusRow(
@@ -548,15 +566,16 @@ class _NotificationHealth extends StatelessWidget {
             onPressed: onTest,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            'Samsung\'da bildirimler gecikirse: Ayarlar → Pil → Arka plan '
-            'kullanım sınırları → Meşk\'i \'Asla uyutulmayan '
-            'uygulamalar\'a ekle.',
-            style: MeskType.caption,
+        if (android)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Samsung\'da bildirimler gecikirse: Ayarlar → Pil → Arka plan '
+              'kullanım sınırları → Meşk\'i \'Asla uyutulmayan '
+              'uygulamalar\'a ekle.',
+              style: MeskType.caption,
+            ),
           ),
-        ),
       ],
     );
   }

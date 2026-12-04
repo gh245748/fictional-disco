@@ -508,7 +508,11 @@ class _NotificationWarning extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(notificationStatusProvider).value;
-    if (status == null || !status.needsFix) return const SizedBox.shrink();
+    if (status == null) return const SizedBox.shrink();
+    // Without a notification service nothing can be fixed from here, but
+    // the user should know the phase end will pass in silence.
+    final unavailable = !status.available;
+    if (!unavailable && !status.needsFix) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: MeskCard(
@@ -525,7 +529,10 @@ class _NotificationWarning extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  status.schedulingFailed
+                  unavailable
+                      ? 'Bildirimler çalışmıyor; süre bitince bildirim '
+                            'gelmeyecek.'
+                      : status.schedulingFailed
                       ? 'Bildirim kurulamadı. Süre bitince bildirim '
                             'gelmeyebilir.'
                       : 'Süre bitince bildirim gelmeyebilir.',
@@ -533,12 +540,13 @@ class _NotificationWarning extends ConsumerWidget {
                 ),
               ),
             ),
-            MeskTextButton(
-              'Düzelt',
-              key: const ValueKey('fix-notification-warning'),
-              onPressed: () =>
-                  ref.read(notificationStatusProvider.notifier).fix(),
-            ),
+            if (!unavailable)
+              MeskTextButton(
+                'Düzelt',
+                key: const ValueKey('fix-notification-warning'),
+                onPressed: () =>
+                    ref.read(notificationStatusProvider.notifier).fix(),
+              ),
           ],
         ),
       ),

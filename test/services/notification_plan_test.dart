@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/habits.dart';
@@ -47,7 +48,10 @@ class ThrowingPlugin implements NotificationsPlugin {
       _boom('openExactAlarmSettings');
 
   @override
-  Future<bool> isTimerChannelMuted() async => _boom('isTimerChannelMuted');
+  Future<bool> isTimerChannelMuted({
+    required bool sound,
+    required bool vibration,
+  }) async => _boom('isTimerChannelMuted');
 
   @override
   Future<void> openNotificationSettings() async =>
@@ -109,8 +113,17 @@ class RecordingPlugin implements NotificationsPlugin {
   @override
   Future<void> openExactAlarmSettings() async => exactSettingsOpened++;
 
+  /// The sound and vibration each channel check asked about.
+  final List<(bool sound, bool vibration)> channelChecks = [];
+
   @override
-  Future<bool> isTimerChannelMuted() async => channelMuted;
+  Future<bool> isTimerChannelMuted({
+    required bool sound,
+    required bool vibration,
+  }) async {
+    channelChecks.add((sound, vibration));
+    return channelMuted;
+  }
 
   @override
   Future<void> openNotificationSettings() async => notificationSettingsOpened++;
@@ -145,6 +158,49 @@ class RecordingPlugin implements NotificationsPlugin {
   Future<List<int>> pendingIds() async => pending;
 }
 
+/// Behaves like the OS: scheduled notifications stay pending until
+/// [deliverDue] shows them; cancelling a shown one dismisses it.
+class AlarmPlugin extends RecordingPlugin {
+  final Map<int, PlannedNotification> alarms = {};
+  final Map<int, PlannedNotification> shown = {};
+  final List<int> dismissed = [];
+
+  @override
+  Future<void> schedule(
+    PlannedNotification n, {
+    required NotificationChannel channel,
+    required bool exact,
+    required bool sound,
+    required bool vibration,
+  }) async {
+    await super.schedule(
+      n,
+      channel: channel,
+      exact: exact,
+      sound: sound,
+      vibration: vibration,
+    );
+    alarms[n.id] = n;
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    await super.cancel(id);
+    alarms.remove(id);
+    if (shown.remove(id) != null) dismissed.add(id);
+  }
+
+  @override
+  Future<List<int>> pendingIds() async => alarms.keys.toList();
+
+  /// Shows every alarm due at [now].
+  void deliverDue(DateTime now) {
+    for (final id in [...alarms.keys]) {
+      if (!alarms[id]!.atUtc.isAfter(now)) shown[id] = alarms.remove(id)!;
+    }
+  }
+}
+
 void main() {
   // Swallowed plugin errors are logged with debugPrint; keep the output clean.
   final originalDebugPrint = debugPrint;
@@ -152,6 +208,8 @@ void main() {
   tearDownAll(() => debugPrint = originalDebugPrint);
   habitBudgetTests();
   notificationHealthTests();
+  timerReplanTests();
+  scheduleModeTests();
   test('timer plan copy and ids', () {
     final t0 = DateTime.utc(2026, 11, 23, 10);
     final plan = planTimerNotifications([
@@ -444,6 +502,13 @@ void notificationHealthTests() {
       expect(plugin.alerts.single, (false, true));
     });
 
+    test('status checks the timer channel of the current settings', () async {
+      final plugin = RecordingPlugin();
+      await LocalNotificationService(plugin)
+          .status(sound: false, vibration: true);
+      expect(plugin.channelChecks, [(false, true)]);
+    });
+
     test('a muted timer channel counts as notifications off', () async {
       final plugin = RecordingPlugin()..channelMuted = true;
       final s = await LocalNotificationService(plugin).status();
@@ -524,7 +589,11 @@ void notificationHealthTests() {
 
       plugin.failAll = true;
       await service.scheduleHabitReminders([h], today, data());
-      expect((await service.status()).schedulingFailed, isTrue);
+      final s = await service.status();
+      expect(s.habitRemindersFailed, isTrue);
+      // A habit reminder says nothing about the running timer.
+      expect(s.schedulingFailed, isFalse);
+      expect(s.needsFix, isFalse);
     });
 
     test('test notification fails when notifications are off', () async {
@@ -542,6 +611,174 @@ void notificationHealthTests() {
       plugin.failAll = true;
       expect(await service.scheduleTest(sound: true, vibration: true), isFalse);
       expect((await service.status()).schedulingFailed, isTrue);
+    });
+  });
+}
+
+PhaseBoundary _end(DateTime at, TimerPhase ending) => PhaseBoundary(
+  at: at,
+  kind: BoundaryKind.phaseEnd,
+  ending: ending,
+  next: ending == TimerPhase.work ? TimerPhase.shortBreak : TimerPhase.work,
+);
+
+void timerReplanTests() {
+  group('re-planning the timer around a phase end', () {
+    final t0 = DateTime.utc(2026, 12, 4, 10);
+    final workEnd = t0.add(const Duration(minutes: 25));
+
+    Future<void> plan(
+      LocalNotificationService service,
+      List<PhaseBoundary> boundaries,
+    ) => service.scheduleTimer(
+      boundaries,
+      skillName: 'Gitar',
+      sound: true,
+      vibration: true,
+    );
+
+    test('a due notification the OS has not shown yet is kept', () async {
+      final plugin = AlarmPlugin();
+      var now = t0;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await plan(service, [
+        _end(workEnd, TimerPhase.work),
+        _end(workEnd.add(const Duration(minutes: 5)), TimerPhase.shortBreak),
+      ]);
+      expect(plugin.alarms.keys, [1000, 1001]);
+
+      // The Odak ticker sees the phase end 300 ms late and re-plans from now
+      // (the watched break is measured from now) before the OS delivers.
+      now = workEnd.add(const Duration(milliseconds: 300));
+      await plan(service, [
+        _end(now.add(const Duration(minutes: 5)), TimerPhase.shortBreak),
+        _end(now.add(const Duration(minutes: 30)), TimerPhase.work),
+      ]);
+      expect(plugin.cancelled, isNot(contains(1000)));
+      expect(plugin.alarms[1000]?.atUtc, workEnd);
+      // The new plan never takes the id of the due notification.
+      final replanned = plugin.scheduled.skip(2).map((n) => n.id).toList();
+      expect(replanned, hasLength(2));
+      expect(replanned, isNot(contains(1000)));
+
+      plugin.deliverDue(now);
+      expect(plugin.shown[1000]?.title, 'Pomodoro bitti');
+      expect(plugin.dismissed, isEmpty);
+    });
+
+    test('a just-shown notification is neither dismissed nor reused', () async {
+      final plugin = AlarmPlugin();
+      var now = t0;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await plan(service, [
+        _end(workEnd, TimerPhase.work),
+        _end(workEnd.add(const Duration(minutes: 5)), TimerPhase.shortBreak),
+      ]);
+      now = workEnd.add(const Duration(milliseconds: 100));
+      plugin.deliverDue(now);
+      now = now.add(const Duration(milliseconds: 600));
+      await plan(service, [
+        _end(now.add(const Duration(minutes: 5)), TimerPhase.shortBreak),
+      ]);
+      expect(plugin.dismissed, isEmpty);
+      expect(plugin.shown.keys, [1000]);
+      expect(plugin.alarms.keys, isNot(contains(1000)));
+      expect(plugin.alarms, hasLength(1));
+    });
+
+    test('a phase end that waits for the user keeps its chime', () async {
+      final plugin = AlarmPlugin();
+      var now = t0;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await plan(service, [_end(workEnd, TimerPhase.work)]);
+      now = workEnd.add(const Duration(milliseconds: 200));
+      // No auto-start: the controller cancels the timer notifications.
+      await service.cancelTimer();
+      expect(plugin.alarms.keys, [1000]);
+      expect(plugin.cancelled, [1100]);
+    });
+
+    test('a stopped timer still cancels what is not due yet', () async {
+      final plugin = AlarmPlugin();
+      var now = t0;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await plan(service, [_end(workEnd, TimerPhase.work)]);
+      now = workEnd.subtract(const Duration(minutes: 1));
+      await service.cancelTimer();
+      expect(plugin.alarms, isEmpty);
+    });
+
+    test('ids of long-delivered notifications are free again', () async {
+      final plugin = AlarmPlugin();
+      var now = t0;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await plan(service, [_end(workEnd, TimerPhase.work)]);
+      now = workEnd.add(const Duration(minutes: 5));
+      plugin.deliverDue(now);
+      await plan(service, [
+        _end(now.add(const Duration(minutes: 25)), TimerPhase.work),
+      ]);
+      expect(plugin.alarms.keys, [1000]);
+    });
+  });
+}
+
+void scheduleModeTests() {
+  test('timer notifications use alarm-clock alarms, habits stay exact', () {
+    expect(
+      androidScheduleMode(NotificationChannel.timer, exact: true),
+      AndroidScheduleMode.alarmClock,
+    );
+    expect(
+      androidScheduleMode(NotificationChannel.timer, exact: false),
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+    expect(
+      androidScheduleMode(NotificationChannel.habits, exact: true),
+      AndroidScheduleMode.exactAllowWhileIdle,
+    );
+    expect(
+      androidScheduleMode(NotificationChannel.habits, exact: false),
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  });
+
+  group('timer channel check', () {
+    AndroidNotificationChannel channel(String id, Importance importance) =>
+        AndroidNotificationChannel(id, id, importance: importance);
+
+    test('only the channel of the current settings counts', () {
+      final channels = [
+        channel('timer_mn', Importance.none),
+        channel('timer_sv', Importance.high),
+      ];
+      expect(timerChannelMuted(channels, sound: true, vibration: true), false);
+      expect(timerChannelMuted(channels, sound: false, vibration: false), true);
+    });
+
+    test('a timer channel lowered below default is reported', () {
+      for (final low in [Importance.min, Importance.low]) {
+        expect(
+          timerChannelMuted(
+            [channel('timer_sv', low)],
+            sound: true,
+            vibration: true,
+          ),
+          isTrue,
+        );
+      }
+      expect(
+        timerChannelMuted(
+          [channel('timer_sv', Importance.defaultImportance)],
+          sound: true,
+          vibration: true,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a channel not created yet is fine', () {
+      expect(timerChannelMuted(const [], sound: true, vibration: true), false);
     });
   });
 }

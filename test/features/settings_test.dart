@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,6 +318,53 @@ void main() {
       expect(find.text('Bildirim kurulamadı'), findsOneWidget);
       await _tap(t, find.byKey(const ValueKey('fix-scheduling')));
       expect(n.calls, contains('openNotificationSettings'));
+    });
+
+    testWidgets('a habit reminder failure is named as such', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: true,
+          habitRemindersFailed: true,
+        );
+      await _pump(t, db, notifications: n);
+      expect(find.text('Bildirim kurulamadı'), findsNothing);
+      expect(find.text('Alışkanlık hatırlatmaları kurulamadı'), findsOneWidget);
+      await _tap(t, find.byKey(const ValueKey('fix-habit-reminders')));
+      expect(n.calls, contains('openNotificationSettings'));
+    });
+
+    testWidgets('a failed test notification shows its row right away', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()..testResult = false;
+      await _pump(t, db, notifications: n);
+      expect(find.text('Bildirim kurulamadı'), findsNothing);
+      // The service records the failure; the screen reads it again.
+      n.currentStatus = const NotificationStatus(
+        available: true,
+        notificationsEnabled: true,
+        exactAlarmsAllowed: true,
+        schedulingFailed: true,
+      );
+      await _tap(t, find.byKey(const ValueKey('test-notification')));
+      expect(find.text('Bildirim kurulamadı'), findsOneWidget);
+    });
+
+    testWidgets('iPhone: no exact-alarm row and no Samsung tip', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final db = await openTestDb(t);
+        await _pump(t, db);
+        expect(find.text('Bildirimler açık'), findsOneWidget);
+        expect(find.textContaining('Tam zamanlı'), findsNothing);
+        expect(find.textContaining('Samsung'), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('inexact alarms: warning and a link to the settings', (

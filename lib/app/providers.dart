@@ -33,11 +33,25 @@ final notificationsProvider = Provider<NotificationService>(
 /// when the app resumes (the user may have changed it in system settings).
 class NotificationStatusController extends AsyncNotifier<NotificationStatus> {
   @override
-  Future<NotificationStatus> build() =>
-      ref.watch(notificationsProvider).status();
+  Future<NotificationStatus> build() async {
+    // The sound and vibration settings pick the timer channel that is checked.
+    final alerts = await ref.watch(
+      settingsProvider.selectAsync((s) => (s.sound, s.vibration)),
+    );
+    return ref
+        .watch(notificationsProvider)
+        .status(sound: alerts.$1, vibration: alerts.$2);
+  }
+
+  Future<NotificationStatus> _read() async {
+    final s = ref.read(settingsProvider).value;
+    return ref
+        .read(notificationsProvider)
+        .status(sound: s?.sound ?? true, vibration: s?.vibration ?? true);
+  }
 
   Future<void> refresh() async {
-    state = AsyncData(await ref.read(notificationsProvider).status());
+    state = AsyncData(await _read());
   }
 
   /// Fixes what the status complains about: asks for the notification
@@ -48,7 +62,7 @@ class NotificationStatusController extends AsyncNotifier<NotificationStatus> {
   /// the refresh on app resume picks up the change.
   Future<void> fix() async {
     final service = ref.read(notificationsProvider);
-    final status = state.value ?? await service.status();
+    final status = state.value ?? await _read();
     if (!status.notificationsEnabled) {
       final granted = await service.requestPermission();
       await refresh();
@@ -59,7 +73,7 @@ class NotificationStatusController extends AsyncNotifier<NotificationStatus> {
     }
     if (!status.exactAlarmsAllowed) {
       await service.openExactAlarmSettings();
-    } else if (status.schedulingFailed) {
+    } else if (status.schedulingFailed || status.habitRemindersFailed) {
       await service.openNotificationSettings();
     }
     await refresh();

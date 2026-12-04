@@ -327,7 +327,7 @@ void main() {
       clock.advance(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
     }
-    expect(haptics.length, lessThanOrEqualTo(1));
+    expect(haptics, ['HapticFeedbackType.heavyImpact']);
   });
 
   testWidgets('no strong haptic when vibration is off', (t) async {
@@ -397,9 +397,28 @@ void main() {
       expect(find.text(warning), findsNothing);
     });
 
-    testWidgets('hidden when notifications are unavailable', (t) async {
+    testWidgets('unavailable notifications are named, with no fix', (t) async {
       await pumpRunning(t, NotificationStatus.unavailable);
-      expect(find.text(warning), findsNothing);
+      expect(
+        find.text('Bildirimler çalışmıyor; süre bitince bildirim gelmeyecek.'),
+        findsOneWidget,
+      );
+      expect(find.text('Düzelt'), findsNothing);
+    });
+
+    testWidgets('a habit reminder failure does not warn about the timer', (
+      t,
+    ) async {
+      await pumpRunning(
+        t,
+        const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: true,
+          habitRemindersFailed: true,
+        ),
+      );
+      expect(find.textContaining('bildirim'), findsNothing);
     });
 
     testWidgets('disabled notifications: Düzelt asks for permission', (
