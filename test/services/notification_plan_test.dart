@@ -47,6 +47,13 @@ class ThrowingPlugin implements NotificationsPlugin {
       _boom('openExactAlarmSettings');
 
   @override
+  Future<bool> isTimerChannelMuted() async => _boom('isTimerChannelMuted');
+
+  @override
+  Future<void> openNotificationSettings() async =>
+      _boom('openNotificationSettings');
+
+  @override
   Future<void> schedule(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -73,7 +80,15 @@ class ThrowingPlugin implements NotificationsPlugin {
 class RecordingPlugin implements NotificationsPlugin {
   bool exactAllowed = true;
   bool enabled = true;
+  bool channelMuted = false;
+
+  /// Exact scheduling throws; inexact works.
+  bool failExact = false;
+
+  /// Every schedule call throws.
+  bool failAll = false;
   int exactSettingsOpened = 0;
+  int notificationSettingsOpened = 0;
   List<int> pending = [];
   final List<PlannedNotification> scheduled = [];
   final List<bool> exactFlags = [];
@@ -95,6 +110,12 @@ class RecordingPlugin implements NotificationsPlugin {
   Future<void> openExactAlarmSettings() async => exactSettingsOpened++;
 
   @override
+  Future<bool> isTimerChannelMuted() async => channelMuted;
+
+  @override
+  Future<void> openNotificationSettings() async => notificationSettingsOpened++;
+
+  @override
   Future<void> schedule(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -102,6 +123,7 @@ class RecordingPlugin implements NotificationsPlugin {
     required bool sound,
     required bool vibration,
   }) async {
+    if (failAll || (failExact && exact)) throw StateError('schedule failed');
     scheduled.add(n);
     exactFlags.add(exact);
     channels.add(channel);
@@ -420,6 +442,106 @@ void notificationHealthTests() {
       expect(plugin.channels.single, NotificationChannel.timer);
       expect(plugin.exactFlags.single, isFalse);
       expect(plugin.alerts.single, (false, true));
+    });
+
+    test('a muted timer channel counts as notifications off', () async {
+      final plugin = RecordingPlugin()..channelMuted = true;
+      final s = await LocalNotificationService(plugin).status();
+      expect(s.notificationsEnabled, isFalse);
+      expect(s.needsFix, isTrue);
+    });
+
+    test('opens the app notification settings through the plugin', () async {
+      final plugin = RecordingPlugin();
+      await LocalNotificationService(plugin).openNotificationSettings();
+      expect(plugin.notificationSettingsOpened, 1);
+    });
+
+    test('exact failure retries inexact; nothing is reported failed', () async {
+      final plugin = RecordingPlugin()..failExact = true;
+      final service = LocalNotificationService(plugin, now: () => now);
+      await service.scheduleTimer(
+        [
+          PhaseBoundary(
+            at: now.add(const Duration(minutes: 25)),
+            kind: BoundaryKind.phaseEnd,
+            ending: TimerPhase.work,
+            next: TimerPhase.shortBreak,
+          ),
+        ],
+        skillName: 'Gitar',
+        sound: true,
+        vibration: true,
+      );
+      expect(plugin.scheduled, hasLength(1));
+      expect(plugin.exactFlags.single, isFalse);
+      expect((await service.status()).schedulingFailed, isFalse);
+    });
+
+    test('a failed schedule is reported until the next success', () async {
+      final plugin = RecordingPlugin()..failAll = true;
+      final service = LocalNotificationService(plugin, now: () => now);
+      final boundaries = [
+        PhaseBoundary(
+          at: now.add(const Duration(minutes: 25)),
+          kind: BoundaryKind.phaseEnd,
+          ending: TimerPhase.work,
+          next: TimerPhase.shortBreak,
+        ),
+      ];
+      await service.scheduleTimer(
+        boundaries,
+        skillName: 'Gitar',
+        sound: true,
+        vibration: true,
+      );
+      var s = await service.status();
+      expect(s.schedulingFailed, isTrue);
+      expect(s.needsFix, isTrue);
+
+      plugin.failAll = false;
+      await service.scheduleTimer(
+        boundaries,
+        skillName: 'Gitar',
+        sound: true,
+        vibration: true,
+      );
+      s = await service.status();
+      expect(s.schedulingFailed, isFalse);
+    });
+
+    test('habit reminders retry inexact and report failure', () async {
+      final plugin = RecordingPlugin()..failExact = true;
+      final service = LocalNotificationService(
+        plugin,
+        now: () => DateTime.utc(2026, 11, 23, 5),
+      );
+      final h = habit('Su', const DailySchedule());
+      await service.scheduleHabitReminders([h], today, data());
+      expect(plugin.scheduled, isNotEmpty);
+      expect(plugin.exactFlags, everyElement(isFalse));
+      expect((await service.status()).schedulingFailed, isFalse);
+
+      plugin.failAll = true;
+      await service.scheduleHabitReminders([h], today, data());
+      expect((await service.status()).schedulingFailed, isTrue);
+    });
+
+    test('test notification fails when notifications are off', () async {
+      final plugin = RecordingPlugin()..enabled = false;
+      final service = LocalNotificationService(plugin, now: () => now);
+      expect(await service.scheduleTest(sound: true, vibration: true), isFalse);
+      expect(plugin.scheduled, isEmpty);
+    });
+
+    test('test notification retries inexact and reports failure', () async {
+      final plugin = RecordingPlugin()..failExact = true;
+      final service = LocalNotificationService(plugin, now: () => now);
+      expect(await service.scheduleTest(sound: true, vibration: true), isTrue);
+      expect(plugin.exactFlags.single, isFalse);
+      plugin.failAll = true;
+      expect(await service.scheduleTest(sound: true, vibration: true), isFalse);
+      expect((await service.status()).schedulingFailed, isTrue);
     });
   });
 }

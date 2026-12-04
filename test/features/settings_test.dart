@@ -292,9 +292,31 @@ void main() {
       await _tap(t, find.byKey(const ValueKey('fix-notifications')));
       expect(n.calls, contains('requestPermission'));
 
+      // Denied: the system dialog will not show again, so the app's own
+      // notification settings page opens.
+      expect(n.calls, contains('openNotificationSettings'));
+
+      n.permissionGranted = true;
       n.currentStatus = NotificationStatus.healthy;
+      n.calls.clear();
       await _tap(t, find.byKey(const ValueKey('fix-notifications')));
       expect(find.text('Bildirimler açık'), findsOneWidget);
+      expect(n.calls, isNot(contains('openNotificationSettings')));
+    });
+
+    testWidgets('a failed schedule is shown with a way out', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: true,
+          schedulingFailed: true,
+        );
+      await _pump(t, db, notifications: n);
+      expect(find.text('Bildirim kurulamadı'), findsOneWidget);
+      await _tap(t, find.byKey(const ValueKey('fix-scheduling')));
+      expect(n.calls, contains('openNotificationSettings'));
     });
 
     testWidgets('inexact alarms: warning and a link to the settings', (
@@ -350,6 +372,19 @@ void main() {
       await _pump(t, db, notifications: n);
       expect(find.byKey(const ValueKey('fix-notifications')), findsNothing);
       expect(find.byKey(const ValueKey('test-notification')), findsNothing);
+    });
+
+    testWidgets('test notification failure says so', (t) async {
+      final db = await openTestDb(t);
+      final n = FakeNotificationService()..testResult = false;
+      await _pump(t, db, notifications: n);
+      await _tap(t, find.byKey(const ValueKey('test-notification')));
+      expect(
+        find.text(
+          'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan emin ol.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('test notification is scheduled and confirmed', (t) async {

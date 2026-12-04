@@ -72,6 +72,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   bool _checkInPending = false;
   bool _reconciling = false;
 
+  /// The timer state whose phase end already gave its haptic, so a failing
+  /// reconcile does not repeat it every second.
+  TimerState? _hapticFor;
+
   /// When the ticker last ran, to tell watched phase changes from the app
   /// coming back after a long time away.
   DateTime? _lastTick;
@@ -152,7 +156,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     // A phase ended: store it and reschedule notifications.
     if (!_reconciling && TimerMachine.advance(s, now) != s) {
       _reconciling = true;
-      if (watching) _phaseEndHaptic();
+      if (watching && _hapticFor != s) {
+        _hapticFor = s;
+        _phaseEndHaptic();
+      }
       _ctl.reconcile(attended: watching).catchError((Object _) {}).whenComplete(
         () {
           _reconciling = false;
@@ -227,15 +234,16 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   Future<void> _start(String skillId, String? presetId) => _run(() async {
     if (_active) throw const TimerBusyException();
     _haptic();
-    ref
-        .read(notificationStatusProvider.notifier)
-        .refresh()
-        .catchError((Object _) {});
     await _ctl.start(
       mode: _mode,
       skillId: skillId,
       presetId: _mode == TimerMode.pomodoro ? presetId : null,
     );
+    // Starting schedules the notifications; read back whether that worked.
+    ref
+        .read(notificationStatusProvider.notifier)
+        .refresh()
+        .catchError((Object _) {});
   });
 
   Future<void> _finish() async {
@@ -513,11 +521,14 @@ class _NotificationWarning extends ConsumerWidget {
               color: MeskColors.danger,
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'Süre bitince bildirim gelmeyebilir.',
+                  status.schedulingFailed
+                      ? 'Bildirim kurulamadı. Süre bitince bildirim '
+                            'gelmeyebilir.'
+                      : 'Süre bitince bildirim gelmeyebilir.',
                   style: MeskType.body14,
                 ),
               ),

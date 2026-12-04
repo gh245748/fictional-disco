@@ -10,6 +10,7 @@ class NotificationStatus {
     required this.available,
     required this.notificationsEnabled,
     required this.exactAlarmsAllowed,
+    this.schedulingFailed = false,
   });
 
   /// No notification support at all (the plugin could not start).
@@ -29,10 +30,15 @@ class NotificationStatus {
   final bool notificationsEnabled;
   final bool exactAlarmsAllowed;
 
+  /// The last attempt to schedule a notification failed even without exact
+  /// timing, so the next phase end may pass in silence.
+  final bool schedulingFailed;
+
   /// Something the user can fix is keeping notifications from arriving
   /// on time.
   bool get needsFix =>
-      available && !(notificationsEnabled && exactAlarmsAllowed);
+      available &&
+      !(notificationsEnabled && exactAlarmsAllowed && !schedulingFailed);
 }
 
 /// Local notifications.
@@ -44,6 +50,10 @@ abstract class NotificationService {
 
   /// Opens the system page where exact alarms are allowed (Android 12+).
   Future<void> openExactAlarmSettings();
+
+  /// Opens the app's notification page in the system settings, for when the
+  /// permission prompt can no longer be shown.
+  Future<void> openNotificationSettings();
 
   /// Schedules a test notification 10 seconds from now; false if it could
   /// not be scheduled.
@@ -79,6 +89,7 @@ class FakeNotificationService implements NotificationService {
   FakeNotificationService({this.permissionGranted = true});
 
   bool permissionGranted;
+  bool testResult = true;
   NotificationStatus currentStatus = NotificationStatus.healthy;
   final List<String> calls = [];
 
@@ -94,12 +105,17 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
+  Future<void> openNotificationSettings() async {
+    calls.add('openNotificationSettings');
+  }
+
+  @override
   Future<bool> scheduleTest({
     required bool sound,
     required bool vibration,
   }) async {
     calls.add('scheduleTest');
-    return true;
+    return testResult;
   }
 
   @override

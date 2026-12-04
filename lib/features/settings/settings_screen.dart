@@ -94,11 +94,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .read(notificationsProvider)
         .scheduleTest(sound: s?.sound ?? true, vibration: s?.vibration ?? true);
     _snack(
-      ok
-          ? 'Deneme bildirimi 10 saniye içinde gelecek.'
-          : 'Deneme bildirimi planlanamadı.',
+      ok ? 'Deneme bildirimi 10 saniye içinde gelecek.' : 'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan emin ol.',
     );
-  }, 'Deneme bildirimi planlanamadı.');
+  }, 'Deneme bildirimi kurulamadı. Bildirimlerin açık olduğundan emin ol.');
 
   Future<void> _export() async {
     if (_busy) return;
@@ -332,7 +330,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _updateAlerts((s) => s.copyWith(vibration: v)),
                       ),
                       const Divider(),
-                      const Divider(),
                       _NotificationHealth(
                         status: ref.watch(notificationStatusProvider).value,
                         onFix: _fixNotifications,
@@ -534,6 +531,14 @@ class _NotificationHealth extends StatelessWidget {
               : const ValueKey('fix-exact-alarms'),
           onFix: onFix,
         ),
+        if (s.schedulingFailed) ...[
+          const Divider(),
+          _StatusRow(
+            text: 'Bildirim kurulamadı',
+            fixKey: const ValueKey('fix-scheduling'),
+            onFix: onFix,
+          ),
+        ],
         const Divider(),
         Padding(
           padding: const EdgeInsets.only(top: 12),

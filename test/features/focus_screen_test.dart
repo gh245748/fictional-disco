@@ -305,6 +305,31 @@ void main() {
     expect(haptics, ['HapticFeedbackType.heavyImpact']);
   });
 
+  testWidgets('strong haptic fires once per phase even if reconcile fails', (
+    t,
+  ) async {
+    const quick = TimerPreset('kisa', 'Kısa', 1, 1, 15, 4, true, true, false);
+    final clock = demoClock();
+    final db = await _dbWithTimer(
+      t,
+      (now) => TimerMachine.start(
+        mode: TimerMode.pomodoro,
+        skillId: 'okuma',
+        preset: quick,
+        now: now,
+      ),
+    );
+    final haptics = recordHaptics(t);
+    await pumpMeskApp(t, db, '/odak', clock: clock);
+    // Reconcile keeps failing: the stored timer cannot be written.
+    await t.runAsync(db.close);
+    for (var i = 0; i < 75; i++) {
+      clock.advance(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(haptics.length, lessThanOrEqualTo(1));
+  });
+
   testWidgets('no strong haptic when vibration is off', (t) async {
     const quick = TimerPreset('kisa', 'Kısa', 1, 1, 15, 4, true, true, false);
     final clock = demoClock();
@@ -409,6 +434,19 @@ void main() {
       await tapVisible(t, find.text('Düzelt'));
       expect(n.calls, contains('openExactAlarmSettings'));
       expect(n.calls, isNot(contains('requestPermission')));
+    });
+
+    testWidgets('a failed schedule is named in the warning', (t) async {
+      await pumpRunning(
+        t,
+        const NotificationStatus(
+          available: true,
+          notificationsEnabled: true,
+          exactAlarmsAllowed: true,
+          schedulingFailed: true,
+        ),
+      );
+      expect(find.textContaining('Bildirim kurulamadı.'), findsOneWidget);
     });
 
     testWidgets('goes away once the status is healthy again', (t) async {

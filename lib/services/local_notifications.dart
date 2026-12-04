@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -10,7 +12,6 @@ import '../domain/day.dart';
 import '../domain/habits.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
-import '../ui/theme.dart';
 import 'notifications.dart';
 
 /// Route the Odak screen lives at; tapping any timer notification opens it.
@@ -25,6 +26,9 @@ const freeWarningId = 1200;
 const testNotificationId = 1300;
 const testNotificationDelay = Duration(seconds: 10);
 const habitReminderIdBase = 2000;
+
+/// The gold accent of the app, used to tint the status-bar icon.
+const _notificationColor = Color(0xFFC9A86A);
 
 /// A notification the service wants the OS to deliver at [atUtc].
 class PlannedNotification {
@@ -147,6 +151,12 @@ abstract class NotificationsPlugin {
 
   Future<void> openExactAlarmSettings();
 
+  /// The app's notification page in the system settings.
+  Future<void> openNotificationSettings();
+
+  /// A timer channel exists and the user has switched it off (Android).
+  Future<bool> isTimerChannelMuted();
+
   Future<void> schedule(
     PlannedNotification n, {
     required NotificationChannel channel,
@@ -190,12 +200,54 @@ class LocalNotificationService implements NotificationService {
   @override
   Future<bool> requestPermission() => _safe(_plugin.requestPermission, false);
 
+  /// Set when a notification could not be scheduled even inexactly; cleared
+  /// by the next timer schedule.
+  bool _scheduleFailed = false;
+
   @override
-  Future<NotificationStatus> status() async => NotificationStatus(
-    available: true,
-    notificationsEnabled: await _safe(_plugin.areNotificationsEnabled, false),
-    exactAlarmsAllowed: await _safe(_plugin.canScheduleExact, false),
-  );
+  Future<NotificationStatus> status() async {
+    final enabled = await _safe(_plugin.areNotificationsEnabled, false);
+    // A switched-off timer channel silences the notification as well.
+    final muted = await _safe(_plugin.isTimerChannelMuted, false);
+    return NotificationStatus(
+      available: true,
+      notificationsEnabled: enabled && !muted,
+      exactAlarmsAllowed: await _safe(_plugin.canScheduleExact, false),
+      schedulingFailed: _scheduleFailed,
+    );
+  }
+
+  @override
+  Future<void> openNotificationSettings() =>
+      _safe(_plugin.openNotificationSettings, null);
+
+  /// Schedules with the wanted timing; if that throws (for instance the exact
+  /// alarm permission was withdrawn after the check), retries once inexactly.
+  /// Returns false when nothing could be scheduled.
+  Future<bool> _scheduleWithFallback(
+    PlannedNotification n, {
+    required NotificationChannel channel,
+    required bool exact,
+    required bool sound,
+    required bool vibration,
+  }) async {
+    for (final mode in exact ? const [true, false] : const [false]) {
+      try {
+        await _plugin.schedule(
+          n,
+          channel: channel,
+          exact: mode,
+          sound: sound,
+          vibration: vibration,
+        );
+        return true;
+      } on Object catch (e) {
+        debugPrint('Scheduling ${n.id} (exact: $mode) failed: $e');
+      }
+    }
+    _scheduleFailed = true;
+    return false;
+  }
 
   @override
   Future<void> openExactAlarmSettings() =>
@@ -206,25 +258,21 @@ class LocalNotificationService implements NotificationService {
     required bool sound,
     required bool vibration,
   }) async {
+    // Nothing would show; report it instead of promising a notification.
+    if (!(await status()).notificationsEnabled) return false;
     final exact = await _safe(_plugin.canScheduleExact, false);
-    try {
-      await _plugin.schedule(
-        PlannedNotification(
-          id: testNotificationId,
-          atUtc: _now().toUtc().add(testNotificationDelay),
-          title: 'Deneme bildirimi',
-          body: 'Bildirimler çalışıyor.',
-        ),
-        channel: NotificationChannel.timer,
-        exact: exact,
-        sound: sound,
-        vibration: vibration,
-      );
-      return true;
-    } on Object catch (e) {
-      debugPrint('Test notification failed: $e');
-      return false;
-    }
+    return _scheduleWithFallback(
+      PlannedNotification(
+        id: testNotificationId,
+        atUtc: _now().toUtc().add(testNotificationDelay),
+        title: 'Deneme bildirimi',
+        body: 'Bildirimler çalışıyor.',
+      ),
+      channel: NotificationChannel.timer,
+      exact: exact,
+      sound: sound,
+      vibration: vibration,
+    );
   }
 
   @override
@@ -239,17 +287,15 @@ class LocalNotificationService implements NotificationService {
     await _cancelRange(freeWarningId, freeWarningId + 1);
     final exact = await _safe(_plugin.canScheduleExact, false);
     final now = _now().toUtc();
+    _scheduleFailed = false;
     for (final n in planTimerNotifications(boundaries, skillName)) {
       if (!n.atUtc.isAfter(now)) continue;
-      await _safe(
-        () => _plugin.schedule(
-          n,
-          channel: NotificationChannel.timer,
-          exact: exact,
-          sound: sound,
-          vibration: vibration,
-        ),
-        null,
+      await _scheduleWithFallback(
+        n,
+        channel: NotificationChannel.timer,
+        exact: exact,
+        sound: sound,
+        vibration: vibration,
       );
     }
   }
@@ -293,15 +339,12 @@ class LocalNotificationService implements NotificationService {
     final days = habitReminderDays(withReminder);
     for (final n in planHabitReminders(habits, today, data, days: days)) {
       if (!n.atUtc.isAfter(now)) continue;
-      await _safe(
-        () => _plugin.schedule(
-          n,
-          channel: NotificationChannel.habits,
-          exact: exact,
-          sound: sound,
-          vibration: vibration,
-        ),
-        null,
+      await _scheduleWithFallback(
+        n,
+        channel: NotificationChannel.habits,
+        exact: exact,
+        sound: sound,
+        vibration: vibration,
       );
     }
   }
@@ -328,6 +371,9 @@ class NoopNotificationService implements NotificationService {
 
   @override
   Future<void> openExactAlarmSettings() async {}
+
+  @override
+  Future<void> openNotificationSettings() async {}
 
   @override
   Future<bool> scheduleTest({
@@ -456,6 +502,25 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
     await _android?.requestExactAlarmsPermission();
   }
 
+  static const _settingsChannel = MethodChannel('mesk/settings');
+
+  @override
+  Future<void> openNotificationSettings() async {
+    await _settingsChannel.invokeMethod<void>('openNotificationSettings');
+  }
+
+  @override
+  Future<bool> isTimerChannelMuted() async {
+    final channels = await _android?.getNotificationChannels();
+    return channels?.any(
+          (c) =>
+              c.id.startsWith('timer_') &&
+              c.id != 'timer_ongoing' &&
+              c.importance == Importance.none,
+        ) ??
+        false;
+  }
+
   // Android 8+ fixes sound and vibration per channel, so each on/off
   // combination of the timer and habit channels is its own channel.
   AndroidNotificationDetails _androidDetails(
@@ -484,7 +549,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
               : null,
           enableVibration: vibration,
           category: AndroidNotificationCategory.alarm,
-          color: MeskColors.accent,
+          color: _notificationColor,
         );
       case NotificationChannel.ongoing:
         return const AndroidNotificationDetails(
@@ -500,7 +565,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           onlyAlertOnce: true,
           showWhen: true,
           usesChronometer: true,
-          color: MeskColors.accent,
+          color: _notificationColor,
         );
       case NotificationChannel.habits:
         final suffix = '${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
@@ -518,7 +583,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           priority: Priority.defaultPriority,
           playSound: sound,
           enableVibration: vibration,
-          color: MeskColors.accent,
+          color: _notificationColor,
         );
     }
   }
@@ -588,7 +653,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           showWhen: true,
           usesChronometer: true,
           chronometerCountDown: countdown,
-          color: MeskColors.accent,
+          color: _notificationColor,
           when:
               (countdown ? phaseEndsAt : phaseStartedAt).millisecondsSinceEpoch,
         ),

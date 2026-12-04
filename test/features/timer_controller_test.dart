@@ -56,6 +56,9 @@ class _BrokenNotifications implements NotificationService {
   Future<void> openExactAlarmSettings() async {}
 
   @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
   Future<bool> scheduleTest({
     required bool sound,
     required bool vibration,

@@ -40,15 +40,27 @@ class NotificationStatusController extends AsyncNotifier<NotificationStatus> {
     state = AsyncData(await ref.read(notificationsProvider).status());
   }
 
-  /// Asks for the notification permission if it is missing, otherwise opens
-  /// the exact-alarm settings, then reads the status again.
+  /// Fixes what the status complains about: asks for the notification
+  /// permission, and when that does not turn notifications on (the system
+  /// dialog no longer shows, or a channel is muted) opens the app's
+  /// notification settings; opens the exact-alarm settings when only that is
+  /// missing. The page the user is sent to may still show the old state here;
+  /// the refresh on app resume picks up the change.
   Future<void> fix() async {
     final service = ref.read(notificationsProvider);
     final status = state.value ?? await service.status();
     if (!status.notificationsEnabled) {
-      await service.requestPermission();
-    } else if (!status.exactAlarmsAllowed) {
+      final granted = await service.requestPermission();
+      await refresh();
+      if (!granted || state.value?.notificationsEnabled == false) {
+        await service.openNotificationSettings();
+      }
+      return;
+    }
+    if (!status.exactAlarmsAllowed) {
       await service.openExactAlarmSettings();
+    } else if (status.schedulingFailed) {
+      await service.openNotificationSettings();
     }
     await refresh();
   }
