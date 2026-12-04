@@ -75,14 +75,35 @@ void main() {
     expect(shifted, {const LocalDay(2026, 11, 20): 600});
   });
 
-  test('weekAverageSeconds averages the 15 complete weeks', () {
+  test('weeklyAverageSeconds averages the 15 complete weeks', () {
     final tracked = {
       today: 1000, // this week, not in the average
       const LocalDay(2026, 11, 10): 1500, // previous week
       const LocalDay(2026, 8, 4): 1500, // oldest complete week (Aug 3)
       const LocalDay(2026, 8, 2): 9999, // before the window
     };
-    expect(thisWeekSeconds(tracked, today), 1000);
     expect(weeklyAverageSeconds(tracked, today), 3000 ~/ 15);
+  });
+
+  test('a newer skill averages over its weeks since the first day', () {
+    // First tracked day last week: one complete week.
+    expect(
+      weeklyAverageSeconds({
+        const LocalDay(2026, 11, 10): 36000,
+        today: 1000,
+      }, today),
+      36000,
+    );
+    // First tracked day on a Wednesday two weeks back: two weeks.
+    expect(
+      weeklyAverageSeconds({
+        const LocalDay(2026, 11, 4): 3600,
+        const LocalDay(2026, 11, 10): 3600,
+      }, today),
+      3600,
+    );
+    // Only this week so far: no complete week yet.
+    expect(weeklyAverageSeconds({today: 1000}, today), 0);
+    expect(weeklyAverageSeconds({}, today), 0);
   });
 }

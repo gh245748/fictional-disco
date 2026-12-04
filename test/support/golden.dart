@@ -26,10 +26,11 @@ List<Override> appOverrides(
   pipelineProvider.overrideWithValue(pipeline ?? LogPipeline(db, clock)),
 ];
 
-/// Sets a 390x844 logical phone at DPR 2 for the rest of the test.
-void setPhoneView(WidgetTester t) {
+/// Sets a 390x844 logical phone at DPR 2 for the rest of the test; a larger
+/// [height] shows a long screen whole.
+void setPhoneView(WidgetTester t, {double height = 844}) {
   t.view
-    ..physicalSize = const Size(780, 1688)
+    ..physicalSize = Size(780, height * 2)
     ..devicePixelRatio = 2;
   addTearDown(t.view.reset);
 }
@@ -39,8 +40,9 @@ Future<void> pumpPhone(
   WidgetTester t,
   Widget child, {
   List<Override> overrides = const [],
+  double height = 844,
 }) async {
-  setPhoneView(t);
+  setPhoneView(t, height: height);
   await t.pumpWidget(
     ProviderScope(
       overrides: overrides,

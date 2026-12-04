@@ -444,7 +444,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Geçen hafta bu saatte: 26\u00A0sa 46\u00A0dk'),
+        find.text('Geçen hafta bu güne kadar: 26\u00A0sa 46\u00A0dk'),
         findsOneWidget,
       );
     });
@@ -471,10 +471,20 @@ void main() {
     testWidgets('behind or equal: neutral line, no percentage', (t) async {
       await pumpLine(t, 5000, 10000);
       expect(
-        find.text('Geçen hafta bu saatte: 2\u00A0sa 46\u00A0dk'),
+        find.text('Geçen hafta bu güne kadar: 2\u00A0sa 46\u00A0dk'),
         findsOneWidget,
       );
       expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('far ahead: no huge percentage', (t) async {
+      // 1 min last week, 59 min this week would read "%5800 fazla".
+      await pumpLine(t, 3540, 60);
+      expect(find.text('geçen haftanın iki katından fazla'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      // Exactly double still reads as a percentage.
+      await pumpLine(t, 7200, 3600);
+      expect(find.text('geçen haftadan %100 fazla'), findsOneWidget);
     });
 
     testWidgets('no work last week: no comparison', (t) async {

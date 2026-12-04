@@ -77,5 +77,8 @@ String formatDayMonth(DateTime local) =>
 /// "21 Kasım 2026". Requires `initializeDateFormatting('tr')`.
 String formatDate(DateTime local) => DateFormat('d MMMM y', 'tr').format(local);
 
+/// Short weekday names, Monday first (index = `weekday - 1`).
+const weekdayShortNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
 /// "Cumartesi". Requires `initializeDateFormatting('tr')`.
 String formatWeekday(DateTime local) => DateFormat('EEEE', 'tr').format(local);

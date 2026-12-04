@@ -4,9 +4,6 @@ import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
 import '../../ui/theme.dart';
 
-/// Short Turkish weekday names, Monday first.
-const weekdayShortNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-
 /// Planned time: lighter than the card track so it reads on a surface.
 const Color _ghost = Color(0x66A39C91);
 

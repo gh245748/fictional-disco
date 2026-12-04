@@ -216,14 +216,7 @@ final todayHabitsProvider = FutureProvider<List<TodayHabit>>((ref) async {
   final habits = await ref.watch(habitsProvider.future);
   final dayData = await ref.watch(habitDayDataProvider.future);
   final today = await ref.watch(todayProvider.future);
-  final active =
-      [
-        for (final h in habits)
-          if (h.archivedAt == null) h,
-      ]..sort((a, b) {
-        final c = a.createdAt.compareTo(b.createdAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
+  final active = habitsInOrder(habits.where((h) => h.archivedAt == null));
   return todayHabits(active, today, dayData);
 });
 

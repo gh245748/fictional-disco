@@ -65,18 +65,9 @@ int activeDays(
   return n;
 }
 
-/// Tracked seconds in the week of [today] so far.
-int thisWeekSeconds(Map<LocalDay, int> trackedByDay, LocalDay today) {
-  final start = today.weekStart;
-  var sum = 0;
-  trackedByDay.forEach((day, seconds) {
-    if (day.compareTo(start) >= 0 && day.compareTo(today) <= 0) sum += seconds;
-  });
-  return sum;
-}
-
-/// Average tracked seconds per week over the complete weeks of the window
-/// (the [weeks] - 1 weeks before the current one).
+/// Average tracked seconds per complete week: the weeks from the one of the
+/// first tracked day up to last week, at most the [weeks] - 1 complete weeks
+/// of the window. 0 before the first complete week.
 int weeklyAverageSeconds(
   Map<LocalDay, int> trackedByDay,
   LocalDay today, {
@@ -84,9 +75,18 @@ int weeklyAverageSeconds(
 }) {
   final first = _firstDay(today, weeks);
   final end = today.weekStart; // exclusive
+  LocalDay? firstTracked;
   var sum = 0;
   trackedByDay.forEach((day, seconds) {
+    if (seconds <= 0) return;
+    if (firstTracked == null || day.compareTo(firstTracked!) < 0) {
+      firstTracked = day;
+    }
     if (day.compareTo(first) >= 0 && day.compareTo(end) < 0) sum += seconds;
   });
-  return sum ~/ (weeks - 1);
+  final start = firstTracked;
+  if (start == null) return 0;
+  final complete = start.weekStart.daysUntil(end) ~/ 7;
+  if (complete <= 0) return 0;
+  return sum ~/ (complete < weeks - 1 ? complete : weeks - 1);
 }

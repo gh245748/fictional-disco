@@ -15,8 +15,6 @@ import '../celebrations/celebration_host.dart';
 import 'habit_calendar.dart';
 import 'habits_controller.dart';
 
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-
 enum _Program {
   daily('Her gün'),
   weekdays('Haftanın belirli günleri'),
@@ -364,7 +362,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
               for (var d = 1; d <= 7; d++)
                 FilterChip(
                   key: ValueKey('weekday-$d'),
-                  label: Text(_weekdayNames[d - 1]),
+                  label: Text(weekdayShortNames[d - 1]),
                   selected: _weekdays.contains(d),
                   side: _weekdays.contains(d) ? meskSelectedChipSide : null,
                   onSelected: (v) => setState(

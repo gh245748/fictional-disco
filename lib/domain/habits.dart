@@ -1,4 +1,5 @@
 import 'day.dart';
+import 'heatmap.dart';
 import 'models.dart';
 
 /// Per-day aggregates the habit rules read from.
@@ -19,13 +20,14 @@ HabitDayData buildHabitDayData(
   Iterable<HabitCheck> checks,
   int dayStartHour,
 ) {
-  final tracked = <String, Map<LocalDay, int>>{};
+  final bySkill = <String, List<TimeEntry>>{};
   for (final e in entries) {
-    if (e.source == EntrySource.prior) continue;
-    final day = dayOfInstant(e.startedAt, e.offsetMinutes, dayStartHour);
-    final perDay = tracked.putIfAbsent(e.skillId, () => <LocalDay, int>{});
-    perDay[day] = (perDay[day] ?? 0) + e.seconds;
+    bySkill.putIfAbsent(e.skillId, () => []).add(e);
   }
+  final tracked = {
+    for (final MapEntry(:key, :value) in bySkill.entries)
+      key: trackedByDay(value, dayStartHour),
+  };
   final byHabit = <String, Set<LocalDay>>{};
   for (final c in checks) {
     byHabit.putIfAbsent(c.habitId, () => <LocalDay>{}).add(c.day);
@@ -240,6 +242,32 @@ class TodayHabit {
   final int streak;
 }
 
+/// Habits in the order every list shows them: oldest first.
+List<Habit> habitsInOrder(Iterable<Habit> habits) => [...habits]
+  ..sort((a, b) {
+    final c = a.createdAt.compareTo(b.createdAt);
+    return c != 0 ? c : a.id.compareTo(b.id);
+  });
+
+/// The row of [h] on [today]: done, timed progress, the week count of a
+/// times-per-week habit and the streak.
+TodayHabit habitView(Habit h, LocalDay today, HabitDayData data) {
+  final schedule = h.schedule;
+  final weekly = schedule is TimesPerWeekSchedule;
+  return TodayHabit(
+    habit: h,
+    done: isCompletedOn(h, today, data),
+    progressSeconds: h.kind == HabitKind.timed
+        ? timedSecondsOn(h, today, data)
+        : null,
+    weekDone: weekly ? weekCompletions(h, today, data) : null,
+    weekTarget: weekly ? schedule.times : null,
+    streak: currentStreak(h, today, data),
+  );
+}
+
+/// The habits due on [today], in the given order: scheduled ones, and
+/// times-per-week ones until their week is met (and the one done today).
 List<TodayHabit> todayHabits(
   Iterable<Habit> habits,
   LocalDay today,
@@ -247,29 +275,13 @@ List<TodayHabit> todayHabits(
 ) {
   final out = <TodayHabit>[];
   for (final h in habits) {
-    final done = isCompletedOn(h, today, data);
-    final schedule = h.schedule;
-    int? weekDone;
-    int? weekTarget;
-    if (schedule is TimesPerWeekSchedule) {
-      weekDone = weekCompletions(h, today, data);
-      weekTarget = schedule.times;
-      if (weekDone >= weekTarget && !done) continue;
-    } else if (!isScheduledOn(h, today)) {
+    if (h.schedule is! TimesPerWeekSchedule && !isScheduledOn(h, today)) {
       continue;
     }
-    out.add(
-      TodayHabit(
-        habit: h,
-        done: done,
-        progressSeconds: h.kind == HabitKind.timed
-            ? timedSecondsOn(h, today, data)
-            : null,
-        weekDone: weekDone,
-        weekTarget: weekTarget,
-        streak: currentStreak(h, today, data),
-      ),
-    );
+    final view = habitView(h, today, data);
+    final target = view.weekTarget;
+    if (target != null && view.weekDone! >= target && !view.done) continue;
+    out.add(view);
   }
   return out;
 }

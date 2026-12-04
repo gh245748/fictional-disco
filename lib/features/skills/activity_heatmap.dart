@@ -10,8 +10,8 @@ const List<String> _monthLabels = [
   'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara', //
 ];
 
-/// Day labels shown on the left (Monday, Wednesday, Friday), by row.
-const Map<int, String> _dayLabels = {0: 'Pzt', 2: 'Çar', 4: 'Cum'};
+/// Rows that carry a weekday label: Monday, Wednesday, Friday.
+const _labelledRows = {0, 2, 4};
 
 Color _heatColor(int level) => switch (level) {
   1 => MeskColors.heat1,
@@ -104,7 +104,12 @@ class ActivityHeatmap extends StatelessWidget {
                         height: pitch,
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Text(_dayLabels[r] ?? '', style: label),
+                          child: Text(
+                            _labelledRows.contains(r)
+                                ? weekdayShortNames[r]
+                                : '',
+                            style: label,
+                          ),
                         ),
                       ),
                   ],

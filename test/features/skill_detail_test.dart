@@ -213,6 +213,8 @@ void main() {
       t,
       const SkillDetailScreen(skillId: 'ingilizce'),
       overrides: appOverrides(db, demoClock()),
+      // Tall enough to show the 16-week heatmap under the goal card.
+      height: 1500,
     );
     await expectGolden(t, 'skill_detail');
   }, tags: 'golden');
@@ -246,10 +248,10 @@ void main() {
 
     expect(find.text('Son 16 hafta'), findsOneWidget);
     expect(find.text('Son 12 hafta'), findsNothing);
-    // Week of 16 Nov: 15 + 10 min; average over 15 complete weeks:
-    // (80 + 0...) min -> 5 dk (4800 / 15 = 320 s).
+    // Week of 16 Nov: 15 + 10 min. The first tracked day (12 Nov, prior
+    // experience aside) leaves one complete week: an 80 min average.
     expect(
-      find.text('Bu hafta 25 dk · haftalık ortalama 5 dk'),
+      find.text('Bu hafta 25 dk · haftalık ortalama 1 sa 20 dk'),
       findsOneWidget,
     );
     for (final l in ['Pzt', 'Çar', 'Cum', 'Kas', 'Eki']) {

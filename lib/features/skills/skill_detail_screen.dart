@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/views.dart';
 import '../../domain/day.dart';
 import '../../domain/format.dart';
+import '../../domain/goal_plan.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
@@ -195,7 +196,8 @@ class _Activity extends StatelessWidget {
         style: MeskType.body14,
       ),
       Text(
-        'Bu hafta ${formatDuration(thisWeekSeconds(tracked, today))} · '
+        'Bu hafta '
+        '${formatDuration(weekComparison(tracked, today).thisWeek)} · '
         'haftalık ortalama '
         '${formatDuration(weeklyAverageSeconds(tracked, today))}',
         style: MeskType.caption,

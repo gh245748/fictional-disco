@@ -4,12 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../domain/day.dart';
+import '../../domain/format.dart';
 import '../../domain/habits.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import 'habit_row.dart';
-
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /// The accent opacity of a day completed to [ratio] (0..1): none, then three
 /// steps, then solid.
@@ -152,7 +151,7 @@ class _HabitCalendarState extends ConsumerState<HabitCalendar> {
         const SizedBox(height: 8),
         Row(
           children: [
-            for (final name in _weekdayNames)
+            for (final name in weekdayShortNames)
               Expanded(
                 child: Center(child: Text(name, style: MeskType.caption)),
               ),

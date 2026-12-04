@@ -11,7 +11,6 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
 import 'goals_controller.dart';
-import 'week_strip.dart';
 
 /// Sets the goal of a skill, or edits its active goal: target hours and an
 /// optional deadline that is not in the past.

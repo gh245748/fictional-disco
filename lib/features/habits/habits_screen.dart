@@ -3,15 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../domain/day.dart';
+import '../../domain/format.dart';
 import '../../domain/habits.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/section_header.dart';
 import 'habit_row.dart';
-
-const _weekdayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /// Every habit, grouped by when it is due. Opens from "Tümü" on Today.
 class HabitsScreen extends ConsumerWidget {
@@ -66,12 +64,13 @@ class HabitsScreen extends ConsumerWidget {
     final thisWeek = <TodayHabit>[];
     final otherDays = <Habit>[];
     final archived = <Habit>[];
-    for (final h in habits) {
+    // The same order as Today's list.
+    for (final h in habitsInOrder(habits)) {
       if (h.archivedAt != null) {
         archived.add(h);
         continue;
       }
-      final view = _view(h, today, data);
+      final view = habitView(h, today, data);
       if (h.schedule is TimesPerWeekSchedule) {
         (view.done ? dueToday : thisWeek).add(view);
       } else if (isScheduledOn(h, today)) {
@@ -92,7 +91,8 @@ class HabitsScreen extends ConsumerWidget {
           ],
           if (thisWeek.isNotEmpty) ...[
             const _Heading('Bu hafta'),
-            for (final v in thisWeek) HabitRow(v, subtitle: _weekSubtitle(v)),
+            for (final v in thisWeek)
+              HabitRow(v, subtitle: habitWeekSubtitle(v)),
           ],
           if (otherDays.isNotEmpty) ...[
             const _Heading('Başka günler'),
@@ -106,28 +106,22 @@ class HabitsScreen extends ConsumerWidget {
   }
 }
 
-TodayHabit _view(Habit h, LocalDay today, HabitDayData data) {
-  final schedule = h.schedule;
-  final weekly = schedule is TimesPerWeekSchedule;
-  return TodayHabit(
-    habit: h,
-    done: isCompletedOn(h, today, data),
-    progressSeconds: h.kind == HabitKind.timed
-        ? timedSecondsOn(h, today, data)
-        : null,
-    weekDone: weekly ? weekCompletions(h, today, data) : null,
-    weekTarget: weekly ? schedule.times : null,
-    streak: currentStreak(h, today, data),
-  );
-}
-
-String _weekSubtitle(TodayHabit v) {
-  final left = v.weekTarget! - v.weekDone!;
-  return '${habitSubtitle(v)} · ${left > 0 ? '$left kalan' : 'tamam'}';
+/// "Haftada 3 gün · 2 kalan" (timed habits add "· 20 / 30 dk"): the
+/// "Bu hafta" group's subtitle, without the "bu hafta 1/3" it would repeat.
+String habitWeekSubtitle(TodayHabit v) {
+  final target = v.weekTarget!;
+  final left = target - v.weekDone!;
+  final h = v.habit;
+  return [
+    'Haftada $target gün',
+    if (left > 0) '$left kalan' else 'tamam',
+    if (h.kind == HabitKind.timed)
+      '${(v.progressSeconds ?? 0) ~/ 60} / ${h.targetMinutes ?? 0} dk',
+  ].join(' · ');
 }
 
 String _daysLabel(WeekdaysSchedule s) =>
-    ([...s.weekdays]..sort()).map((d) => _weekdayNames[d - 1]).join(' · ');
+    ([...s.weekdays]..sort()).map((d) => weekdayShortNames[d - 1]).join(' · ');
 
 class _Heading extends StatelessWidget {
   const _Heading(this.title);

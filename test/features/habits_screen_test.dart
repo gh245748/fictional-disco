@@ -84,10 +84,63 @@ void main() {
     expect(find.text('Haftada 2 gün · bu hafta 1/2'), findsOneWidget);
     // This week: not done today, with the remaining count.
     expect(find.text('Yüzme'), findsOneWidget);
-    expect(find.text('Haftada 3 gün · bu hafta 1/3 · 2 kalan'), findsOneWidget);
+    expect(find.text('Haftada 3 gün · 2 kalan'), findsOneWidget);
     // Other days: the weekdays.
     expect(find.text('Spor'), findsOneWidget);
     expect(find.text('Pzt · Çar'), findsOneWidget);
+  });
+
+  test('a timed weekly habit in "Bu hafta" keeps its minutes', () {
+    final habit = Habit(
+      id: 'h',
+      name: 'Yüzme',
+      kind: HabitKind.timed,
+      targetMinutes: 30,
+      schedule: const TimesPerWeekSchedule(3),
+      createdAt: DateTime.utc(2026, 11, 2),
+    );
+    final t = TodayHabit(
+      habit: habit,
+      done: false,
+      progressSeconds: 1200,
+      weekDone: 1,
+      weekTarget: 3,
+      streak: 0,
+    );
+    expect(habitWeekSubtitle(t), 'Haftada 3 gün · 2 kalan · 20 / 30 dk');
+  });
+
+  testWidgets('habits are listed in creation order, like on Today', (t) async {
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        final repo = HabitsRepo(db);
+        await repo.put(
+          Habit(
+            id: 'h-a',
+            name: 'Sonra eklenen',
+            kind: HabitKind.simple,
+            schedule: const WeekdaysSchedule({1}),
+            createdAt: DateTime.utc(2026, 11, 5),
+          ),
+        );
+        await repo.put(
+          Habit(
+            id: 'h-b',
+            name: 'Önce eklenen',
+            kind: HabitKind.simple,
+            schedule: const WeekdaysSchedule({1}),
+            createdAt: DateTime.utc(2026, 11, 3),
+          ),
+        );
+      },
+    );
+    await pumpMeskApp(t, db, '/aliskanliklar');
+    expect(
+      t.getTopLeft(find.text('Önce eklenen')).dy,
+      lessThan(t.getTopLeft(find.text('Sonra eklenen')).dy),
+    );
   });
 
   testWidgets('archive is collapsed and shows its count', (t) async {
