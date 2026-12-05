@@ -7,7 +7,8 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Yetenekler ve seviyeler:** Her yetenek 1–99 arasında seviye atlar. 99. seviye 1000 saat demektir. 99'dan sonra, ancak oraya varınca ortaya çıkan gizli kademeler gelir.
 - **Unvanlar ve başarımlar:** 99 seviyenin her birinin kendine ait bir unvanı vardır. Ayrıca genel başarımlar açılır.
 - **Bağlı yetenekler:** İki yeteneği birbirine bağlarsan birine harcadığın süre, diğerine küçük bir bonus olarak da yazılır.
-- **Yetenek ağı:** Bütün yeteneklerini ve bağlantılarını bir ağ görünümünde görürsün.
+- **Yetenek ağı:** Bütün yeteneklerini ve bağlantılarını bir ağ görünümünde görürsün. Ağ artık ayrı bir sekme değil; Yetenekler ekranında "Liste / Ağ" anahtarıyla açılır.
+- **Hesapla:** Üç bölümü var: "Ne zaman varırım" (şu hızla hedefe ne zaman ulaşırsın), "Ne kadar gerekir" (belli bir tarihe yetişmek için günde ne kadar çalışmalısın) ve "Yeni bir şey" (henüz başlamadığın bir şeyi denemek için hesap). İstersen sonucu hedefine ya da yeni bir yeteneğe dönüştürürsün.
 - **Karakter ve statlar:** Zihin, Beden, Yaratıcılık, Karizma, Denge ve İrade statların radar grafiğinde görünür.
 - **Zamanlayıcı:** Pomodoro ya da serbest kronometre; süreleri istediğin gibi ayarlayabilir, hazır setleri kullanabilir ya da kendi setini kaydedebilirsin.
 - **Alışkanlıklar:** "Süreli" (zamanlayıcıya bağlı, örneğin günde 30 dakika) ya da "Tik atmalı" alışkanlıklar, seri takibi ve takvimle. Alışkanlıklar ekranı (Bugün'deki "Tümü" ile açılır) alışkanlıkları Bugün, Bu hafta, Başka günler ve Arşiv diye gruplar; program adları "Her gün", "Haftanın belirli günleri" ve "Haftada N gün"dür.
@@ -28,7 +29,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 3. Telefonda dosyaya dokun. İstenirse "bilinmeyen kaynaklardan yüklemeye izin ver" ayarını aç.
 4. Kur ve uygulamayı aç.
 
-Yeni sürümü (0.2.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
+Yeni sürümü (0.3.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
 
 ## iPhone'a kurulum (TestFlight)
 
