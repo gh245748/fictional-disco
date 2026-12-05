@@ -10,6 +10,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/stat_dot.dart';
+import '../rust/rust_providers.dart';
+import '../rust/rust_ring.dart';
 
 enum SkillSort {
   recent('Son çalışılan'),
@@ -218,14 +220,15 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   ];
 }
 
-class _SkillRow extends StatelessWidget {
+class _SkillRow extends ConsumerWidget {
   const _SkillRow({required this.view});
 
   final SkillView view;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final skill = view.skill;
+    final rust = ref.watch(rustProvider).value?[skill.id];
     final row = InkWell(
       onTap: () => context.push('/yetenekler/${skill.id}'),
       child: ConstrainedBox(
@@ -239,7 +242,29 @@ class _SkillRow extends StatelessWidget {
               Row(
                 spacing: 10,
                 children: [
-                  StatDot(skill.primary, size: 10),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      StatDot(skill.primary, size: 10),
+                      if (rust != null)
+                        Positioned(
+                          key: const ValueKey('rust-ring'),
+                          left: -3,
+                          top: -3,
+                          child: Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: rustRingColor(rust.shade),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   Expanded(
                     child: Text(
                       skill.name,

@@ -22,6 +22,7 @@ import '../skills/skills_screen.dart';
 import 'backup_reminder.dart';
 import 'focus_card.dart';
 import 'today_providers.dart';
+import 'rust_nudge.dart';
 import 'week_goal_card.dart';
 import 'week_summary_line.dart';
 
@@ -91,6 +92,7 @@ class TodayScreen extends ConsumerWidget {
                       ? null
                       : recent.first.skill.name,
                 ),
+                const RustNudge(),
                 MosaicCard(panel: mosaic.last),
                 _HabitsSection(habits),
                 _RecentSection(

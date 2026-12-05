@@ -22,6 +22,8 @@ import '../../ui/widgets/stat_dot.dart';
 import '../celebrations/celebration_host.dart';
 import '../entries/entry_form_screen.dart';
 import '../goals/goal_card.dart';
+import '../rust/rust_providers.dart';
+import '../rust/rust_ring.dart';
 import 'activity_heatmap.dart';
 
 /// The skill screen (§5.12): level and progress, real and experience time,
@@ -123,6 +125,15 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           children: [
             _Header(skill: skill),
+            if (ref.watch(rustProvider).value?[skill.id] case final rust?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${restingText(rust.daysResting)} · bir oturum pası siler',
+                  key: const ValueKey('rust-caption'),
+                  style: MeskType.caption.copyWith(color: MeskColors.rust),
+                ),
+              ),
             const SizedBox(height: 16),
             _LevelCard(view: view, color: color),
             const SizedBox(height: 12),

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/views.dart';
 import '../../domain/level_curve.dart';
+import '../../domain/rust.dart';
 import '../../ui/theme.dart';
+import '../rust/rust_ring.dart';
 import 'graph_controller.dart';
 
 /// Laid-out node labels (11 px Manrope), reused across frames.
@@ -79,6 +81,7 @@ class GraphPainter extends CustomPainter {
     required this.textScaler,
     required this.onNodeTap,
     required this.onNodeLongPress,
+    this.rust = const {},
   }) : super(repaint: Listenable.merge([controller, pulse]));
 
   final GraphController controller;
@@ -89,6 +92,9 @@ class GraphPainter extends CustomPainter {
   final TextScaler textScaler;
   final ValueChanged<String> onNodeTap;
   final ValueChanged<String> onNodeLongPress;
+
+  /// The rust on each skill that has any, by skill id.
+  final Map<String, SkillRust> rust;
 
   static final double _selectionGlowSigma = Shadow.convertRadiusToSigma(24);
 
@@ -152,6 +158,18 @@ class GraphPainter extends CustomPainter {
       r,
       Paint()..color = statColor(v.skill.primary).withValues(alpha: opacity),
     );
+    if (rust[id] case final rusty?) {
+      // The patina: a rust ring hugging the node.
+      canvas.drawCircle(
+        c,
+        r + 1.5,
+        Paint()
+          ..color = rustRingColor(rusty.shade)
+              .withValues(alpha: rustRingColor(rusty.shade).a * opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+    }
 
     final label = labels.label(
       v.skill.name,

@@ -15,6 +15,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/stat_dot.dart';
+import '../rust/rust_providers.dart';
 import 'graph_controller.dart';
 import 'graph_painter.dart';
 
@@ -278,6 +279,7 @@ class GraphScreenState extends ConsumerState<GraphScreen>
                         textScaler: textScaler,
                         onNodeTap: _select,
                         onNodeLongPress: _openActions,
+                        rust: ref.watch(rustProvider).value ?? const {},
                       ),
                       size: size,
                     ),
