@@ -192,10 +192,51 @@ void main() {
         lastSkillId: 's',
         lastPresetBySkill: const {'s': 'klasik'},
         onboarded: true,
+        rustSnoozedUntil: const {'s': day},
+        seenCertificates: const {'s:cirak'},
       ),
       AppSettings.fromJson,
       (x) => x.toJson(),
     );
+  });
+
+  test('AppSettings v1.1 json without new fields parses', () {
+    final j = AppSettings.defaults.toJson()
+      ..remove('rustSnoozedUntil')
+      ..remove('seenCertificates');
+    final s = AppSettings.fromJson(j);
+    expect(s.rustSnoozedUntil, isEmpty);
+    expect(s.seenCertificates, isEmpty);
+    expect(s, AppSettings.defaults);
+  });
+
+  test('AppSettings serializes snooze as ISO days and seen as a list', () {
+    final j = const AppSettings(
+      rustSnoozedUntil: {'s': day},
+      seenCertificates: {'s:cirak'},
+    ).toJson();
+    expect(j['rustSnoozedUntil'], {'s': '2026-11-23'});
+    expect(j['seenCertificates'], ['s:cirak']);
+  });
+
+  test('AppSettings equality and copyWith cover the new fields', () {
+    const a = AppSettings(rustSnoozedUntil: {'s': day});
+    expect(a, const AppSettings(rustSnoozedUntil: {'s': day}));
+    expect(
+      a.hashCode,
+      const AppSettings(rustSnoozedUntil: {'s': day}).hashCode,
+    );
+    expect(a == AppSettings.defaults, isFalse);
+    expect(
+      AppSettings.defaults.copyWith(seenCertificates: {'x'}).seenCertificates,
+      {'x'},
+    );
+    expect(
+      AppSettings.defaults.copyWith(seenCertificates: {'x'}) ==
+          AppSettings.defaults,
+      isFalse,
+    );
+    expect(a.copyWith(sound: false).rustSnoozedUntil, {'s': day});
   });
 
   test('link is normalized', () {

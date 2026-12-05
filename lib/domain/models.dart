@@ -903,6 +903,8 @@ class AppSettings {
     this.lastSkillId,
     this.lastPresetBySkill = const {},
     this.onboarded = false,
+    this.rustSnoozedUntil = const {},
+    this.seenCertificates = const {},
   });
 
   factory AppSettings.fromJson(Map<String, Object?> j) => AppSettings(
@@ -918,6 +920,13 @@ class AppSettings {
         e.key as String: e.value as String,
     },
     onboarded: j['onboarded']! as bool,
+    rustSnoozedUntil: {
+      for (final e in ((j['rustSnoozedUntil'] as Map?) ?? const {}).entries)
+        e.key as String: LocalDay.parse(e.value as String),
+    },
+    seenCertificates: {
+      for (final k in (j['seenCertificates'] as List?) ?? const []) k as String,
+    },
   );
 
   static const AppSettings defaults = AppSettings();
@@ -934,6 +943,12 @@ class AppSettings {
   final Map<String, String> lastPresetBySkill;
   final bool onboarded;
 
+  /// Per skill, the day until which its rust nudge on Today is snoozed.
+  final Map<String, LocalDay> rustSnoozedUntil;
+
+  /// Keys of the certificates (and seals) the user has been told about.
+  final Set<String> seenCertificates;
+
   AppSettings copyWith({
     int? bonusRateBp,
     int? dayStartHour,
@@ -944,6 +959,8 @@ class AppSettings {
     Object? lastSkillId = _keep,
     Map<String, String>? lastPresetBySkill,
     bool? onboarded,
+    Map<String, LocalDay>? rustSnoozedUntil,
+    Set<String>? seenCertificates,
   }) => AppSettings(
     bonusRateBp: bonusRateBp ?? this.bonusRateBp,
     dayStartHour: dayStartHour ?? this.dayStartHour,
@@ -957,6 +974,8 @@ class AppSettings {
     lastSkillId: _pick<String>(lastSkillId, this.lastSkillId),
     lastPresetBySkill: lastPresetBySkill ?? this.lastPresetBySkill,
     onboarded: onboarded ?? this.onboarded,
+    rustSnoozedUntil: rustSnoozedUntil ?? this.rustSnoozedUntil,
+    seenCertificates: seenCertificates ?? this.seenCertificates,
   );
 
   Map<String, Object?> toJson() => {
@@ -969,6 +988,10 @@ class AppSettings {
     'lastSkillId': lastSkillId,
     'lastPresetBySkill': lastPresetBySkill,
     'onboarded': onboarded,
+    'rustSnoozedUntil': {
+      for (final e in rustSnoozedUntil.entries) e.key: e.value.toIso(),
+    },
+    'seenCertificates': seenCertificates.toList(),
   };
 
   @override
@@ -985,7 +1008,15 @@ class AppSettings {
         other.lastPresetBySkill,
         lastPresetBySkill,
       ) &&
-      other.onboarded == onboarded;
+      other.onboarded == onboarded &&
+      const MapEquality<String, LocalDay>().equals(
+        other.rustSnoozedUntil,
+        rustSnoozedUntil,
+      ) &&
+      const SetEquality<String>().equals(
+        other.seenCertificates,
+        seenCertificates,
+      );
 
   @override
   int get hashCode => Object.hash(
@@ -998,5 +1029,7 @@ class AppSettings {
     lastSkillId,
     const MapEquality<String, String>().hash(lastPresetBySkill),
     onboarded,
+    const MapEquality<String, LocalDay>().hash(rustSnoozedUntil),
+    const SetEquality<String>().hash(seenCertificates),
   );
 }
