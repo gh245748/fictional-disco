@@ -15,6 +15,8 @@ import '../../ui/widgets/stat_dot.dart';
 import '../goals/goal_card.dart';
 import '../goals/goal_plan_providers.dart';
 import '../habits/habit_row.dart';
+import '../mosaic/mosaic_card.dart';
+import '../mosaic/mosaic_providers.dart';
 import '../settings/testflight_reminder.dart';
 import '../skills/skills_screen.dart';
 import 'backup_reminder.dart';
@@ -28,8 +30,8 @@ String todayLabel(DateTime local) =>
     trUpper('${formatDayMonth(local)} · ${formatWeekday(local)}');
 
 /// The Bugün tab: the week of the active goals (or an invite to set one), a
-/// week summary line, today's focus, today's habits and the skills worked on
-/// last.
+/// week summary line, today's focus, the mosaic panel being filled, today's
+/// habits and the skills worked on last.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -41,12 +43,14 @@ class TodayScreen extends ConsumerWidget {
     final focus = ref.watch(todayFocusProvider).value;
     final habits = ref.watch(todayHabitsProvider).value;
     final views = ref.watch(skillViewsProvider).value;
+    final mosaic = ref.watch(mosaicProvider).value;
     if (today == null ||
         plans == null ||
         summary == null ||
         focus == null ||
         habits == null ||
-        views == null) {
+        views == null ||
+        mosaic == null) {
       return const Scaffold(body: SizedBox.shrink());
     }
     final recent = [
@@ -87,6 +91,7 @@ class TodayScreen extends ConsumerWidget {
                       ? null
                       : recent.first.skill.name,
                 ),
+                MosaicCard(panel: mosaic.last),
                 _HabitsSection(habits),
                 _RecentSection(
                   recent.take(3).toList(),

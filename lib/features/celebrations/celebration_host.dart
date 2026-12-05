@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../data/log_pipeline.dart';
 import '../../domain/level_events.dart';
 import '../habits/habits_controller.dart';
+import '../mosaic/mosaic_providers.dart';
 import 'cards.dart';
 
 /// Runs a pipeline [action] and queues the celebrations it returns. Every
@@ -75,6 +76,8 @@ class _CelebrationHostState extends ConsumerState<CelebrationHost> {
     final serial = _shown;
     final skills = ref.watch(skillsProvider).value ?? const [];
     final goals = ref.watch(goalsProvider).value ?? const [];
+    final panels = ref.watch(mosaicProvider).value ?? const [];
+    final panelIndex = (head?.panel ?? 0) - 1;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -92,6 +95,9 @@ class _CelebrationHostState extends ConsumerState<CelebrationHost> {
                   .where((g) => g.id == head.goalId)
                   .firstOrNull
                   ?.targetSeconds,
+              mosaicPanel: panelIndex >= 0 && panelIndex < panels.length
+                  ? panels[panelIndex]
+                  : null,
             ),
           ),
       ],

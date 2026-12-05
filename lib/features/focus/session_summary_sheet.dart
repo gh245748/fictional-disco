@@ -5,10 +5,13 @@ import '../../app/providers.dart';
 import '../../data/log_pipeline.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../../domain/mosaic.dart';
+import '../../domain/stats.dart';
 import '../../domain/timer_machine.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
+import '../mosaic/mosaic_providers.dart';
 import 'timer_controller.dart';
 
 enum SummaryOutcome { saved, tooShort, discarded }
@@ -135,6 +138,9 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
       for (final s in skills)
         if (!s.archived || s.id == _summary.skillId) s,
     ]..sort((a, b) => trCompare(a.name, b.name));
+    final tracked = ref.watch(trackedSecondsProvider).value;
+    final tiles = tracked == null ? 0 : tilesGained(tracked, _seconds);
+    final skill = skills.where((s) => s.id == _skillId).firstOrNull;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -187,6 +193,7 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
                 onChanged: (v) => setState(() => _minutes = v.round()),
               ),
             ),
+          if (tiles > 0) _TileGain(tiles: tiles, stat: skill?.primary),
           if (_mode == TimerMode.pomodoro) ...[
             const SizedBox(height: 8),
             _Row(
@@ -216,6 +223,47 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
                 onPressed: _busy ? null : _save,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "+2 karo" with a small tile in the color the new tiles will take.
+class _TileGain extends StatelessWidget {
+  const _TileGain({required this.tiles, this.stat});
+
+  final int tiles;
+
+  /// Primary stat of the chosen skill: the color of the new tiles.
+  final Stat? stat;
+
+  @override
+  Widget build(BuildContext context) {
+    final stat = this.stat;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        spacing: 6,
+        children: [
+          if (stat != null)
+            SizedBox.square(
+              dimension: 10,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: MeskColors.statTile(stat),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          Text(
+            '+$tiles karo',
+            style: MeskType.caption.copyWith(
+              color: MeskColors.accent,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

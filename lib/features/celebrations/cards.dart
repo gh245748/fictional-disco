@@ -4,9 +4,11 @@ import '../../domain/achievements.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/level_events.dart';
+import '../../domain/mosaic.dart';
 import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../mosaic/mosaic_painter.dart';
 
 /// "Sv. 5 → 8" for a jump of several levels, "Sv. 8" for one.
 String levelChangeText(int? from, int to) =>
@@ -21,6 +23,7 @@ class CelebrationOverlay extends StatelessWidget {
     required this.onDismiss,
     this.skillName = '',
     this.goalTargetSeconds,
+    this.mosaicPanel,
   });
 
   final Celebration celebration;
@@ -29,6 +32,9 @@ class CelebrationOverlay extends StatelessWidget {
 
   /// Target of the completed goal, for [CelebrationKind.goalCompleted].
   final int? goalTargetSeconds;
+
+  /// The finished panel, for [CelebrationKind.panelComplete].
+  final MosaicPanel? mosaicPanel;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +74,11 @@ class CelebrationOverlay extends StatelessWidget {
             skillName: skillName,
             targetSeconds: goalTargetSeconds ?? 0,
           ),
+        ),
+        CelebrationKind.panelComplete => _ModalCard(
+          onDismiss: onDismiss,
+          semanticsLabel: 'Pano tamamlandı, ${c.panel ?? 1}. pano',
+          child: _PanelBody(number: c.panel ?? 1, panel: mosaicPanel),
         ),
         CelebrationKind.achievement => _AchievementToast(
           def: generalAchievements
@@ -477,6 +488,38 @@ class _GoalBody extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// A finished mosaic panel: the panel itself, then its name and its hours.
+class _PanelBody extends StatelessWidget {
+  const _PanelBody({required this.number, required this.panel});
+
+  /// 1-based.
+  final int number;
+  final MosaicPanel? panel;
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = this.panel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 10,
+      children: [
+        const MeskLabel('Çini mozaiği'),
+        if (panel != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: SizedBox(width: 170, child: MosaicPanelView(panel: panel)),
+          ),
+        Text('Pano tamamlandı', style: _cardTitle),
+        Text(
+          '$number. pano · 50 saat emek',
+          textAlign: TextAlign.center,
+          style: _cardText,
+        ),
+      ],
+    );
+  }
 }
 
 /// A small card above the navigation bar that leaves after four seconds

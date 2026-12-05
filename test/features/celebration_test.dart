@@ -11,13 +11,16 @@ import 'package:mesk/domain/level_events.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/celebrations/cards.dart';
 import 'package:mesk/features/celebrations/celebration_host.dart';
+import 'package:mesk/features/mosaic/mosaic_painter.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
+import 'package:mesk/features/today/today_screen.dart';
 import 'package:mesk/services/notifications.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
 import '../support/haptics.dart';
+import '../support/mosaic_data.dart';
 
 void _push(WidgetTester t, List<Celebration> cards) =>
     t.container().read(celebrationQueueProvider.notifier).push(cards);
@@ -332,5 +335,42 @@ void main() {
     ]);
     await t.pumpAndSettle();
     await expectGolden(t, 'celebration_level_up');
+  }, tags: 'golden');
+  testWidgets('panelComplete card shows Pano tamamlandı', (t) async {
+    final db = await openTestDb(t, seed: seedMosaic(130));
+    await pumpMeskApp(t, db, '/bugun');
+    _push(t, [
+      const Celebration(kind: CelebrationKind.panelComplete, panel: 1),
+    ]);
+    await t.pumpAndSettle();
+
+    expect(find.text('Pano tamamlandı'), findsOneWidget);
+    expect(find.text('1. pano · 50 saat emek'), findsOneWidget);
+    final view = t.widget<MosaicPanelView>(
+      find.descendant(
+        of: find.byType(CelebrationOverlay),
+        matching: find.byType(MosaicPanelView),
+      ),
+    );
+    expect(view.panel.index, 0);
+    expect(view.panel.complete, isTrue);
+
+    await t.tap(find.text('Devam'));
+    await t.pumpAndSettle();
+    expect(find.text('Pano tamamlandı'), findsNothing);
+  });
+
+  testWidgets('celebration panel', (t) async {
+    final db = await openTestDb(t, seed: seedMosaic(130));
+    await pumpPhone(
+      t,
+      const CelebrationHost(child: TodayScreen()),
+      overrides: appOverrides(db, demoClock()),
+    );
+    _push(t, [
+      const Celebration(kind: CelebrationKind.panelComplete, panel: 1),
+    ]);
+    await t.pumpAndSettle();
+    await expectGolden(t, 'celebration_panel');
   }, tags: 'golden');
 }

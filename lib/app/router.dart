@@ -11,6 +11,7 @@ import '../features/goals/goal_plan_screen.dart';
 import '../features/graph/graph_screen.dart';
 import '../features/habits/habit_edit_screen.dart';
 import '../features/habits/habits_screen.dart';
+import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -141,6 +142,7 @@ GoRouter buildRouter(Ref ref) {
         builder: (_, state) =>
             GoalPlanScreen(goalId: state.pathParameters['goalId']!),
       ),
+      GoRoute(path: '/mozaik', builder: (_, _) => const MosaicScreen()),
       GoRoute(
         path: '/basarimlar',
         builder: (_, _) => const AchievementsScreen(),
