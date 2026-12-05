@@ -82,3 +82,7 @@ const weekdayShortNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /// "Cumartesi". Requires `initializeDateFormatting('tr')`.
 String formatWeekday(DateTime local) => DateFormat('EEEE', 'tr').format(local);
+
+/// "Mart 2029". Requires `initializeDateFormatting('tr')`.
+String formatMonthYear(DateTime local) =>
+    DateFormat('MMMM y', 'tr').format(local);
