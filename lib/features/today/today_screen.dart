@@ -12,6 +12,7 @@ import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
+import '../certificates/certificate_providers.dart';
 import '../goals/goal_card.dart';
 import '../goals/goal_plan_providers.dart';
 import '../habits/habit_row.dart';
@@ -21,6 +22,7 @@ import '../settings/testflight_reminder.dart';
 import '../skills/skills_screen.dart';
 import 'backup_reminder.dart';
 import 'focus_card.dart';
+import 'new_certificate_card.dart';
 import 'today_providers.dart';
 import '../rust/rust_providers.dart';
 import 'rust_nudge.dart';
@@ -31,9 +33,9 @@ import 'week_summary_line.dart';
 String todayLabel(DateTime local) =>
     trUpper('${formatDayMonth(local)} · ${formatWeekday(local)}');
 
-/// The Bugün tab: the week of the active goals (or an invite to set one), a
-/// week summary line, today's focus, the mosaic panel being filled, today's
-/// habits and the skills worked on last.
+/// The Bugün tab: a note on new certificates, the week of the active goals
+/// (or an invite to set one), a week summary line, today's focus, the mosaic
+/// panel being filled, today's habits and the skills worked on last.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -76,6 +78,9 @@ class TodayScreen extends ConsumerWidget {
                 if (ref.watch(testflightLeftProvider) != null)
                   const TestflightReminder(),
                 const BackupReminder(),
+                if (ref.watch(unseenCertificatesProvider).value?.isNotEmpty ??
+                    false)
+                  const NewCertificateCard(),
                 if (plans.isEmpty)
                   WeekGoalInvite(
                     skills: [

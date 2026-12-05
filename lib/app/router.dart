@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/achievements/achievements_screen.dart';
+import '../features/certificates/certificate_screen.dart';
 import '../features/character/character_screen.dart';
 import '../features/entries/entry_form_screen.dart';
 import '../features/focus/focus_screen.dart';
@@ -143,6 +144,14 @@ GoRouter buildRouter(Ref ref) {
             GoalPlanScreen(goalId: state.pathParameters['goalId']!),
       ),
       GoRoute(path: '/mozaik', builder: (_, _) => const MosaicScreen()),
+      // `:kind` is a CertificateKind name: cirak, kalfa or usta.
+      GoRoute(
+        path: '/belge/:skillId/:kind',
+        builder: (_, state) => CertificateScreen(
+          skillId: state.pathParameters['skillId']!,
+          kind: state.pathParameters['kind']!,
+        ),
+      ),
       GoRoute(
         path: '/basarimlar',
         builder: (_, _) => const AchievementsScreen(),

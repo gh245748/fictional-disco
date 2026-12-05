@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/views.dart';
+import '../../domain/certificates.dart';
 import '../../domain/day.dart';
 import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
@@ -20,6 +21,8 @@ import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
 import '../celebrations/celebration_host.dart';
+import '../certificates/certificate_providers.dart';
+import '../certificates/certificate_screen.dart';
 import '../entries/entry_form_screen.dart';
 import '../goals/goal_card.dart';
 import '../rust/rust_providers.dart';
@@ -139,6 +142,7 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
             const SizedBox(height: 12),
             _GoalArea(view: view),
             _CompletedGoals(skillId: skill.id),
+            _Certificates(skillId: skill.id),
             const SizedBox(height: 24),
             _Links(skill: skill),
             const SizedBox(height: 20),
@@ -411,6 +415,42 @@ class _CompletedGoals extends ConsumerWidget {
               style: MeskType.body14,
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The skill's certificates, highest first. Hidden while there are none.
+class _Certificates extends ConsumerWidget {
+  const _Certificates({required this.skillId});
+
+  final String skillId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = [
+      for (final c
+          in ref.watch(certificatesProvider).value ?? const <Certificate>[])
+        if (c.skillId == skillId) c,
+    ]..sort((a, b) => b.kind.level.compareTo(a.kind.level));
+    if (mine.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        const SectionHeader(title: 'Belgeler'),
+        const SizedBox(height: 8),
+        MeskCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final (i, c) in mine.indexed) ...[
+                if (i > 0) const Divider(),
+                CertificateRow(certificate: c, title: c.kind.title),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

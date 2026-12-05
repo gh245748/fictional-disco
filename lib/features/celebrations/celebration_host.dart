@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../data/log_pipeline.dart';
 import '../../domain/level_events.dart';
+import '../certificates/certificate_providers.dart';
 import '../habits/habits_controller.dart';
 import '../mosaic/mosaic_providers.dart';
 import 'cards.dart';
@@ -98,6 +100,13 @@ class _CelebrationHostState extends ConsumerState<CelebrationHost> {
               mosaicPanel: panelIndex >= 0 && panelIndex < panels.length
                   ? panels[panelIndex]
                   : null,
+              onShowCertificate: (kind) {
+                // The host sits above the router's pages: navigate through
+                // the router itself.
+                final router = ref.read(routerProvider);
+                _dismiss(serial);
+                router.push(certificateRoute(head.skillId!, kind));
+              },
             ),
           ),
       ],

@@ -37,6 +37,14 @@ abstract final class MeskColors {
   /// Muted copper of a resting skill's patina.
   static const Color rust = Color(0xFFA4704C);
 
+  /// Ground of a certificate: a warm dark, a step above [bg].
+  static const Color parchment = Color(0xFF17140F);
+
+  /// Gold leaf of the certificate illumination: [accent] for the bright
+  /// lines, [giltDeep] for fills and fine rules, [giltShade] for the band.
+  static const Color giltDeep = Color(0xFF8C7648);
+  static const Color giltShade = Color(0xFF241F16);
+
   /// Glazed mosaic tile of a stat: muted İznik tones, all darker than
   /// [accent] so the gold ornament stays on top.
   static Color statTile(Stat s) => switch (s) {

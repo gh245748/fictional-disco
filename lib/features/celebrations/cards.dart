@@ -1,14 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/achievements.dart';
+import '../../domain/certificates.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/level_events.dart';
 import '../../domain/mosaic.dart';
 import '../../domain/titles.dart';
 import '../../ui/theme.dart';
+import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../mosaic/mosaic_painter.dart';
+
+/// The highest certificate whose level lies in `(from, to]`, or null.
+CertificateKind? certificateKindIn(int? from, int to) => [
+  for (final k in CertificateKind.values)
+    if (k.level > (from ?? 0) && k.level <= to) k,
+].lastOrNull;
 
 /// "Sv. 5 → 8" for a jump of several levels, "Sv. 8" for one.
 String levelChangeText(int? from, int to) =>
@@ -24,6 +32,7 @@ class CelebrationOverlay extends StatelessWidget {
     this.skillName = '',
     this.goalTargetSeconds,
     this.mosaicPanel,
+    this.onShowCertificate,
   });
 
   final Celebration celebration;
@@ -36,10 +45,19 @@ class CelebrationOverlay extends StatelessWidget {
   /// The finished panel, for [CelebrationKind.panelComplete].
   final MosaicPanel? mosaicPanel;
 
+  /// Opens the certificate of [Celebration.skillId] of this kind; when set,
+  /// a level card that reaches Sv. 25, 50 or 99 offers "Belgeyi gör".
+  final ValueChanged<CertificateKind>? onShowCertificate;
+
   @override
   Widget build(BuildContext context) {
     final c = celebration;
     final to = c.toLevel ?? 1;
+    final open = onShowCertificate;
+    final kind = open == null || c.skillId == null
+        ? null
+        : certificateKindIn(c.fromLevel, to);
+    final showCertificate = kind == null ? null : () => open!(kind);
     return Material(
       type: MaterialType.transparency,
       child: switch (c.kind) {
@@ -48,6 +66,9 @@ class CelebrationOverlay extends StatelessWidget {
           semanticsLabel:
               '$skillName ${levelChangeText(c.fromLevel, to)}, '
               '${titleForLevel(to)}',
+          action: showCertificate == null
+              ? null
+              : _CertificateButton(showCertificate),
           child: _LevelUpBody(
             skillName: skillName,
             fromLevel: c.fromLevel,
@@ -61,6 +82,7 @@ class CelebrationOverlay extends StatelessWidget {
           toLevel: to,
           viaBonus: c.viaBonus,
           onDismiss: onDismiss,
+          onShowCertificate: showCertificate,
         ),
         CelebrationKind.hiddenTier => _ModalCard(
           onDismiss: onDismiss,
@@ -97,11 +119,15 @@ class _ModalCard extends StatelessWidget {
     required this.onDismiss,
     required this.semanticsLabel,
     required this.child,
+    this.action,
   });
 
   final VoidCallback onDismiss;
   final String semanticsLabel;
   final Widget child;
+
+  /// A button above "Devam".
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => BlockSemantics(
@@ -126,6 +152,10 @@ class _ModalCard extends StatelessWidget {
                       children: [
                         child,
                         const SizedBox(height: 12),
+                        if (action case final action?) ...[
+                          action,
+                          const SizedBox(height: 4),
+                        ],
                         _ContinueButton(onDismiss),
                       ],
                     ),
@@ -209,6 +239,20 @@ class _ContinueButton extends StatelessWidget {
   );
 }
 
+/// "Belgeyi gör": opens the certificate this level earned.
+class _CertificateButton extends StatelessWidget {
+  const _CertificateButton(this.onPressed);
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => MeskPrimaryButton(
+    label: 'Belgeyi gör',
+    icon: Icons.workspace_premium_outlined,
+    onPressed: onPressed,
+  );
+}
+
 final TextStyle _cardTitle = MeskType.titleItalic.copyWith(
   fontSize: 28,
   height: 1.15,
@@ -264,6 +308,7 @@ class _MilestoneScreen extends StatelessWidget {
     required this.toLevel,
     required this.viaBonus,
     required this.onDismiss,
+    this.onShowCertificate,
   });
 
   final String skillName;
@@ -271,10 +316,12 @@ class _MilestoneScreen extends StatelessWidget {
   final int toLevel;
   final bool viaBonus;
   final VoidCallback onDismiss;
+  final VoidCallback? onShowCertificate;
 
   @override
   Widget build(BuildContext context) {
     final from = fromLevel;
+    final showCertificate = onShowCertificate;
     final newBand = bandForLevel(toLevel);
     final bandChanged = from != null && bandForLevel(from) != newBand;
     return BlockSemantics(
@@ -322,6 +369,8 @@ class _MilestoneScreen extends StatelessWidget {
                           ),
                         if (viaBonus)
                           const Text('(bağ bonusu)', style: MeskType.caption),
+                        if (showCertificate != null)
+                          _CertificateButton(showCertificate),
                         _ContinueButton(onDismiss),
                       ],
                     ),

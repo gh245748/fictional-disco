@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/views.dart';
+import '../../domain/certificates.dart';
 import '../../domain/format.dart';
 import '../../domain/stats.dart';
 import '../../domain/titles.dart';
@@ -13,7 +14,10 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/radar_chart.dart';
+import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
+import '../certificates/certificate_providers.dart';
+import '../certificates/certificate_screen.dart';
 import 'character_controller.dart';
 import 'stat_detail_sheet.dart';
 
@@ -48,7 +52,9 @@ class CharacterScreen extends ConsumerWidget {
                   ),
                   _LabeledRadar(view.stats),
                   _StatList(view.stats),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 24),
+                  const _Certificates(),
+                  const SizedBox(height: 24),
                   const _HowItWorks(),
                   const SizedBox(height: 12),
                   MeskCard(
@@ -436,6 +442,55 @@ class _StatList extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Belgelerim: every certificate, newest first (skill · short name, date),
+/// or where the first one comes.
+class _Certificates extends ConsumerWidget {
+  const _Certificates();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(certificatesProvider).value ?? const <Certificate>[];
+    final names = {
+      for (final s in ref.watch(skillsProvider).value ?? const []) s.id: s.name,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        const SectionHeader(title: 'Belgelerim'),
+        if (all.isEmpty)
+          MeskCard(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                const Expanded(
+                  child: Text("İlk belgen Sv. 25'te.", style: MeskType.caption),
+                ),
+                MeskTextButton('Odaklan', onPressed: () => context.go('/odak')),
+              ],
+            ),
+          )
+        else
+          MeskCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (i, c) in all.indexed) ...[
+                  if (i > 0) const Divider(),
+                  CertificateRow(
+                    certificate: c,
+                    title: '${names[c.skillId] ?? ''} · ${c.kind.shortName}',
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// "Statlar nasıl hesaplanır?": three plain sentences from §5.6.

@@ -130,6 +130,8 @@ void main() {
       t,
       const CharacterScreen(),
       overrides: appOverrides(db, demoClock()),
+      // Tall enough to show Belgelerim under the stats.
+      height: 1320,
     );
     await expectGolden(t, 'character');
   }, tags: 'golden');
