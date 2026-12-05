@@ -360,6 +360,65 @@ void main() {
     expect(find.text('Pano tamamlandı'), findsNothing);
   });
 
+  testWidgets('Yastık mertebe card shows its title and detail', (t) async {
+    var dismissed = 0;
+    await pumpPhone(
+      t,
+      CelebrationOverlay(
+        celebration: const Celebration(
+          kind: CelebrationKind.yastikMertebe,
+          title: 'Yastık: Sandık',
+          detail: '3,2 aylık zorunlu giderin kenarda.',
+        ),
+        onDismiss: () => dismissed++,
+      ),
+    );
+    expect(find.text('Yastık: Sandık'), findsOneWidget);
+    expect(find.text('3,2 aylık zorunlu giderin kenarda.'), findsOneWidget);
+    expect(find.text('Paylaş'), findsNothing);
+    await t.tap(find.text('Devam'));
+    expect(dismissed, 1);
+  });
+
+  testWidgets('money goal card offers Paylaş for its goal', (t) async {
+    final shared = <String>[];
+    await pumpPhone(
+      t,
+      CelebrationOverlay(
+        celebration: const Celebration(
+          kind: CelebrationKind.moneyGoal,
+          goalId: 'pc',
+          title: 'Muradına erdin',
+          detail: 'Bilgisayar · 40.000 ₺',
+        ),
+        onDismiss: () {},
+        onShareGoal: shared.add,
+      ),
+    );
+    expect(find.text('Muradına erdin'), findsOneWidget);
+    expect(find.text('Bilgisayar · 40.000 ₺'), findsOneWidget);
+    await t.tap(find.text('Paylaş'));
+    expect(shared, ['pc']);
+  });
+
+  testWidgets('Paylaş on a money goal card opens its Murat page', (t) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/bugun');
+    _push(t, [
+      const Celebration(
+        kind: CelebrationKind.moneyGoal,
+        goalId: 'pc',
+        title: 'Muradına erdin',
+        detail: 'Bilgisayar · 40.000 ₺',
+      ),
+    ]);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Paylaş'));
+    await t.pumpAndSettle();
+    expect(find.text('Muradına erdin'), findsNothing);
+    expect(currentLocation(t), '/kese/murat/pc');
+  });
+
   testWidgets('celebration panel', (t) async {
     final db = await openTestDb(t, seed: seedMosaic(130));
     await pumpPhone(
@@ -372,5 +431,42 @@ void main() {
     ]);
     await t.pumpAndSettle();
     await expectGolden(t, 'celebration_panel');
+  }, tags: 'golden');
+
+  testWidgets('celebration yastık', (t) async {
+    final db = await openTestDb(t);
+    await pumpPhone(
+      t,
+      const CelebrationHost(child: TodayScreen()),
+      overrides: appOverrides(db, demoClock()),
+    );
+    _push(t, [
+      const Celebration(
+        kind: CelebrationKind.yastikMertebe,
+        title: 'Yastık: Sandık',
+        detail: '3,2 aylık zorunlu giderin kenarda.',
+      ),
+    ]);
+    await t.pumpAndSettle();
+    await expectGolden(t, 'celebration_yastik');
+  }, tags: 'golden');
+
+  testWidgets('celebration murat', (t) async {
+    final db = await openTestDb(t);
+    await pumpPhone(
+      t,
+      const CelebrationHost(child: TodayScreen()),
+      overrides: appOverrides(db, demoClock()),
+    );
+    _push(t, [
+      const Celebration(
+        kind: CelebrationKind.moneyGoal,
+        goalId: 'pc',
+        title: 'Muradına erdin',
+        detail: 'Bilgisayar · 40.000 ₺',
+      ),
+    ]);
+    await t.pumpAndSettle();
+    await expectGolden(t, 'celebration_murat');
   }, tags: 'golden');
 }

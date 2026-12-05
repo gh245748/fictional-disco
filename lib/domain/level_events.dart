@@ -58,6 +58,12 @@ enum CelebrationKind {
   achievement,
   goalCompleted,
   panelComplete,
+
+  /// Kese: the Yastık reached a mertebe ([Celebration.title] names it).
+  yastikMertebe,
+
+  /// Kese: a savings goal reached its target ([Celebration.goalId]).
+  moneyGoal,
 }
 
 class Celebration {
@@ -71,6 +77,8 @@ class Celebration {
     this.goalId,
     this.panel,
     this.viaBonus = false,
+    this.title,
+    this.detail,
   });
 
   final CelebrationKind kind;
@@ -84,6 +92,11 @@ class Celebration {
   /// The completed mosaic panel, 1-based, for [CelebrationKind.panelComplete].
   final int? panel;
   final bool viaBonus;
+
+  /// The headline and the line under it of a Kese card, written when the
+  /// card is queued.
+  final String? title;
+  final String? detail;
 }
 
 /// Cards for level increases only. One level card per skill (a milestone if

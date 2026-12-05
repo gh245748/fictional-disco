@@ -33,6 +33,7 @@ class CelebrationOverlay extends StatelessWidget {
     this.goalTargetSeconds,
     this.mosaicPanel,
     this.onShowCertificate,
+    this.onShareGoal,
   });
 
   final Celebration celebration;
@@ -48,6 +49,10 @@ class CelebrationOverlay extends StatelessWidget {
   /// Opens the certificate of [Celebration.skillId] of this kind; when set,
   /// a level card that reaches Sv. 25, 50 or 99 offers "Belgeyi gör".
   final ValueChanged<CertificateKind>? onShowCertificate;
+
+  /// Opens the shareable "Muradına erdin" card of a goal id; when set, a
+  /// [CelebrationKind.moneyGoal] card offers "Paylaş".
+  final ValueChanged<String>? onShareGoal;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +106,24 @@ class CelebrationOverlay extends StatelessWidget {
           onDismiss: onDismiss,
           semanticsLabel: 'Pano tamamlandı, ${c.panel ?? 1}. pano',
           child: _PanelBody(number: c.panel ?? 1, panel: mosaicPanel),
+        ),
+        CelebrationKind.yastikMertebe => _ModalCard(
+          onDismiss: onDismiss,
+          semanticsLabel: '${c.title ?? ''}, ${c.detail ?? ''}',
+          child: _MoneyBody(title: c.title ?? '', detail: c.detail ?? ''),
+        ),
+        CelebrationKind.moneyGoal => _ModalCard(
+          onDismiss: onDismiss,
+          semanticsLabel: '${c.title ?? ''}, ${c.detail ?? ''}',
+          action: switch ((onShareGoal, c.goalId)) {
+            (final share?, final id?) => MeskPrimaryButton(
+              label: 'Paylaş',
+              icon: Icons.ios_share,
+              onPressed: () => share(id),
+            ),
+            _ => null,
+          },
+          child: _MoneyBody(title: c.title ?? '', detail: c.detail ?? ''),
         ),
         CelebrationKind.achievement => _AchievementToast(
           def: generalAchievements
@@ -535,6 +558,25 @@ class _GoalBody extends StatelessWidget {
         textAlign: TextAlign.center,
         style: _cardText,
       ),
+    ],
+  );
+}
+
+/// A Kese card: "Yastık: Sandık" or "Muradına erdin", and the line under it.
+class _MoneyBody extends StatelessWidget {
+  const _MoneyBody({required this.title, required this.detail});
+
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 10,
+    children: [
+      const MeskLabel('Kese'),
+      Text(title, textAlign: TextAlign.center, style: _cardTitle),
+      Text(detail, textAlign: TextAlign.center, style: _cardText),
     ],
   );
 }

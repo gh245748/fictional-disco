@@ -7,9 +7,11 @@ import '../data/goals_repo.dart';
 import '../data/habits_repo.dart';
 import '../data/kv_repo.dart';
 import '../data/log_pipeline.dart';
+import '../data/money_repos.dart';
 import '../data/presets_repo.dart';
 import '../data/skills_repo.dart';
 import '../domain/day.dart';
+import '../domain/finance/money.dart';
 import '../domain/habits.dart';
 import '../domain/level_events.dart';
 import '../domain/models.dart';
@@ -142,6 +144,33 @@ final settingsProvider = StreamProvider<AppSettings>(
 
 final characterProvider = StreamProvider<Character?>(
   (ref) => KvRepo(ref.watch(dbProvider)).watchCharacter(),
+);
+
+// Kese.
+
+final moneyRecordsProvider = StreamProvider<List<MoneyRecord>>(
+  (ref) => MoneyRecordsRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+final recurringProvider = StreamProvider<List<RecurringPayment>>(
+  (ref) => RecurringRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+final moneyGoalsProvider = StreamProvider<List<MoneyGoal>>(
+  (ref) => MoneyGoalsRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+final teraziItemsProvider = StreamProvider<List<TeraziItem>>(
+  (ref) => TeraziRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+/// Null until the Kese setup is done.
+final keseSettingsProvider = StreamProvider<KeseSettings?>(
+  (ref) => MoneyMetaRepo(ref.watch(dbProvider)).watchSettings(),
+);
+
+final keseMetaProvider = StreamProvider<KeseMeta>(
+  (ref) => MoneyMetaRepo(ref.watch(dbProvider)).watchMeta(),
 );
 
 // ---------------------------------------------------------------------------

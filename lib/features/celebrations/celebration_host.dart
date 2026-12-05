@@ -8,6 +8,7 @@ import '../../data/log_pipeline.dart';
 import '../../domain/level_events.dart';
 import '../certificates/certificate_providers.dart';
 import '../habits/habits_controller.dart';
+import '../kese/kese_providers.dart';
 import '../mosaic/mosaic_providers.dart';
 import 'cards.dart';
 
@@ -106,6 +107,11 @@ class _CelebrationHostState extends ConsumerState<CelebrationHost> {
                 final router = ref.read(routerProvider);
                 _dismiss(serial);
                 router.push(certificateRoute(head.skillId!, kind));
+              },
+              onShareGoal: (goalId) {
+                final router = ref.read(routerProvider);
+                _dismiss(serial);
+                router.push(muratRoute(goalId));
               },
             ),
           ),

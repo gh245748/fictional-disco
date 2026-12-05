@@ -22,6 +22,15 @@ class MeskDb {
   static final goals = stringMapStoreFactory.store('goals');
   static final presets = stringMapStoreFactory.store('presets');
 
+  // Kese (personal finance).
+  static final moneyRecords = stringMapStoreFactory.store('moneyRecords');
+  static final recurring = stringMapStoreFactory.store('recurring');
+  static final moneyGoals = stringMapStoreFactory.store('moneyGoals');
+  static final teraziItems = stringMapStoreFactory.store('teraziItems');
+
+  /// Keys: `settings` (KeseSettings) and `meta` (KeseMeta).
+  static final moneyMeta = stringMapStoreFactory.store('moneyMeta');
+
   /// Keys: `settings`, `character`, `timer`; values are JSON maps.
   static final kv = StoreRef<String, Object?>('kv');
 

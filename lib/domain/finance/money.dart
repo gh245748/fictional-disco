@@ -611,11 +611,16 @@ class KeseSettings {
 }
 
 class KeseMeta {
-  const KeseMeta({this.seenKarnes = const {}, this.celebrated = const {}});
+  const KeseMeta({
+    this.seenKarnes = const {},
+    this.celebrated = const {},
+    this.salarySnoozedUntil,
+  });
 
   factory KeseMeta.fromJson(Map<String, Object?> j) => KeseMeta(
     seenKarnes: _strings(j['seenKarnes']),
     celebrated: _strings(j['celebrated']),
+    salarySnoozedUntil: _dayN(j['salarySnoozedUntil']),
   );
 
   /// Period start ISO dates whose Karne the user has seen.
@@ -624,24 +629,39 @@ class KeseMeta {
   /// Once-ever celebration markers.
   final Set<String> celebrated;
 
-  KeseMeta copyWith({Set<String>? seenKarnes, Set<String>? celebrated}) =>
-      KeseMeta(
-        seenKarnes: seenKarnes ?? this.seenKarnes,
-        celebrated: celebrated ?? this.celebrated,
-      );
+  /// "Henüz değil": the salary card stays hidden before this day.
+  final LocalDay? salarySnoozedUntil;
+
+  KeseMeta copyWith({
+    Set<String>? seenKarnes,
+    Set<String>? celebrated,
+    Object? salarySnoozedUntil = _keep,
+  }) => KeseMeta(
+    seenKarnes: seenKarnes ?? this.seenKarnes,
+    celebrated: celebrated ?? this.celebrated,
+    salarySnoozedUntil: _pick<LocalDay>(
+      salarySnoozedUntil,
+      this.salarySnoozedUntil,
+    ),
+  );
 
   Map<String, Object?> toJson() => {
     'seenKarnes': _sorted(seenKarnes),
     'celebrated': _sorted(celebrated),
+    'salarySnoozedUntil': salarySnoozedUntil?.toIso(),
   };
 
   @override
   bool operator ==(Object other) =>
       other is KeseMeta &&
       _stringSet.equals(other.seenKarnes, seenKarnes) &&
-      _stringSet.equals(other.celebrated, celebrated);
+      _stringSet.equals(other.celebrated, celebrated) &&
+      other.salarySnoozedUntil == salarySnoozedUntil;
 
   @override
-  int get hashCode =>
-      Object.hash(_stringSet.hash(seenKarnes), _stringSet.hash(celebrated));
+  int get hashCode => Object.hash(
+    _stringSet.hash(seenKarnes),
+    _stringSet.hash(celebrated),
+    salarySnoozedUntil,
+  );
 }

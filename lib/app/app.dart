@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/celebrations/celebration_host.dart';
 import '../features/focus/timer_controller.dart';
 import '../features/habits/habits_controller.dart';
+import '../features/kese/kese_controller.dart';
 import '../ui/theme.dart';
 import 'providers.dart';
 import 'router.dart';
@@ -28,6 +29,7 @@ class _MeskAppState extends ConsumerState<MeskApp> {
     // Habit reminders are re-planned at launch; the plan only covers a few
     // days ahead.
     _rescheduleHabits();
+    _materializeRecurring();
   }
 
   @override
@@ -38,6 +40,7 @@ class _MeskAppState extends ConsumerState<MeskApp> {
 
   Future<void> _resumed() async {
     _rescheduleHabits();
+    _materializeRecurring();
     _refreshNotificationStatus();
     await _timerResumed();
   }
@@ -54,6 +57,15 @@ class _MeskAppState extends ConsumerState<MeskApp> {
   /// notification errors).
   void _rescheduleHabits() {
     ref.read(habitsControllerProvider).rescheduleReminders();
+  }
+
+  /// Creates the recurring Kese payments that fell due while the app was
+  /// closed (best effort; the next start or resume retries).
+  void _materializeRecurring() {
+    ref
+        .read(keseControllerProvider)
+        .materializeRecurring()
+        .catchError((Object _) => 0);
   }
 
   /// Whatever tab is open: close the phases that ended while away (which

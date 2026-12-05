@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sembast/sembast.dart';
 
 import '../domain/day.dart';
+import '../domain/finance/money.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
 import 'db.dart';
@@ -37,7 +38,25 @@ final Map<String, StoreRef<String, Object?>> _stores = {
   'goals': MeskDb.goals.cast<String, Object?>(),
   'presets': MeskDb.presets.cast<String, Object?>(),
   'kv': MeskDb.kv,
+  'moneyRecords': MeskDb.moneyRecords.cast<String, Object?>(),
+  'recurring': MeskDb.recurring.cast<String, Object?>(),
+  'moneyGoals': MeskDb.moneyGoals.cast<String, Object?>(),
+  'teraziItems': MeskDb.teraziItems.cast<String, Object?>(),
+  'moneyMeta': MeskDb.moneyMeta.cast<String, Object?>(),
 };
+
+/// The Kese stores. A backup holding none of them (one made before Kese)
+/// keeps the current ones; a backup holding any of them replaces all five.
+const Set<String> _moneyStores = {
+  'moneyRecords',
+  'recurring',
+  'moneyGoals',
+  'teraziItems',
+  'moneyMeta',
+};
+
+/// Stores whose records are validated per key; unknown keys are skipped.
+const Set<String> _keyedStores = {'kv', 'moneyMeta'};
 
 typedef _Validator = void Function(Map<String, Object?> json);
 
@@ -53,12 +72,21 @@ final Map<String, _Validator> _validators = {
   'habitChecks': HabitCheck.fromJson,
   'goals': Goal.fromJson,
   'presets': TimerPreset.fromJson,
+  'moneyRecords': MoneyRecord.fromJson,
+  'recurring': RecurringPayment.fromJson,
+  'moneyGoals': MoneyGoal.fromJson,
+  'teraziItems': TeraziItem.fromJson,
 };
 
 final Map<String, _Validator> _kvValidators = {
   'settings': AppSettings.fromJson,
   'character': Character.fromJson,
   'timer': TimerState.fromJson,
+};
+
+final Map<String, _Validator> _moneyMetaValidators = {
+  'settings': KeseSettings.fromJson,
+  'meta': KeseMeta.fromJson,
 };
 
 /// Serialises every store to the JSON backup format.
@@ -127,11 +155,17 @@ DateTime? _exportedAt(String jsonText) {
 ///
 /// A running session never moves across a restore: the stored timer is
 /// reset to idle, whatever the file says.
+///
+/// A file without any Kese store (made before Kese existed) keeps the
+/// current Kese data, settings included; a file with any of them replaces
+/// all five.
 Future<void> importBackup(MeskDb db, String jsonText) async {
   final parsed = _parse(jsonText);
+  final keepMoney = !_moneyStores.any(parsed.containsKey);
 
   await db.database.transaction((txn) async {
     for (final e in _stores.entries) {
+      if (keepMoney && _moneyStores.contains(e.key)) continue;
       await e.value.delete(txn);
       for (final r in parsed[e.key] ?? const <MapEntry<String, Object?>>[]) {
         await e.value.record(r.key).put(txn, r.value);
@@ -173,11 +207,15 @@ Map<String, List<MapEntry<String, Object?>>> _parse(String jsonText) {
         final rec = item! as Map<String, Object?>;
         final key = rec['key']! as String;
         final value = rec['value'];
-        final validate = name == 'kv' ? _kvValidators[key] : _validators[name];
+        final validate = switch (name) {
+          'kv' => _kvValidators[key],
+          'moneyMeta' => _moneyMetaValidators[key],
+          _ => _validators[name],
+        };
         if (validate != null) {
           validate(Map<String, Object?>.from(value! as Map));
-        } else if (name == 'kv') {
-          // Unknown kv key: not ours to restore.
+        } else if (_keyedStores.contains(name)) {
+          // Unknown key: not ours to restore.
           continue;
         }
         records.add(
