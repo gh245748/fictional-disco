@@ -249,16 +249,20 @@ class _SkillRow extends ConsumerWidget {
                       if (rust != null)
                         Positioned(
                           key: const ValueKey('rust-ring'),
-                          left: -3,
-                          top: -3,
+                          left: -(rustRingGap + rustRingWidth(rust.shade)),
+                          top: -(rustRingGap + rustRingWidth(rust.shade)),
                           child: Container(
-                            width: 16,
-                            height: 16,
+                            width:
+                                10 +
+                                2 * (rustRingGap + rustRingWidth(rust.shade)),
+                            height:
+                                10 +
+                                2 * (rustRingGap + rustRingWidth(rust.shade)),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: rustRingColor(rust.shade),
-                                width: 2,
+                                width: rustRingWidth(rust.shade),
                               ),
                             ),
                           ),

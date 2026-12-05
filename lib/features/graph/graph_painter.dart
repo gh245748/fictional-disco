@@ -160,14 +160,15 @@ class GraphPainter extends CustomPainter {
     );
     if (rust[id] case final rusty?) {
       // The patina: a rust ring hugging the node.
+      final width = rustRingWidth(rusty.shade);
+      final ring = rustRingColor(rusty.shade);
       canvas.drawCircle(
         c,
-        r + 1.5,
+        r + rustRingGap + width / 2,
         Paint()
-          ..color = rustRingColor(rusty.shade)
-              .withValues(alpha: rustRingColor(rusty.shade).a * opacity)
+          ..color = ring.withValues(alpha: ring.a * opacity)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5,
+          ..strokeWidth = width,
       );
     }
 

@@ -7,7 +7,10 @@ import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
+import 'package:mesk/domain/rust.dart';
+import 'package:mesk/features/rust/rust_ring.dart';
 import 'package:mesk/features/skills/skills_screen.dart';
+import 'package:mesk/ui/theme.dart';
 import 'package:mesk/features/today/rust_nudge.dart';
 
 import '../support/app_harness.dart';
@@ -51,6 +54,18 @@ Future<void> _entry(MeskDb db, String skill, String id, int daysAgo) async {
 }
 
 void main() {
+  test('ring: alpha and width step with the shade', () {
+    expect(
+      [for (final s in RustShade.values) rustRingColor(s).a],
+      [closeTo(0.5, 0.005), closeTo(0.75, 0.005), closeTo(1, 0.005)],
+    );
+    expect([for (final s in RustShade.values) rustRingWidth(s)], [2, 2.5, 3]);
+    expect(
+      rustRingColor(RustShade.deep).toARGB32(),
+      MeskColors.rust.toARGB32(),
+    );
+  });
+
   testWidgets('rusty skill shows the nudge on Today', (t) async {
     final db = await openTestDb(t, seed: _seedRust(20));
     await pumpMeskApp(t, db, '/bugun');
@@ -94,7 +109,7 @@ void main() {
   testWidgets('fresh skill shows no nudge', (t) async {
     final db = await openTestDb(t, seed: _seedRust(3));
     await pumpMeskApp(t, db, '/bugun');
-    expect(find.byType(RustNudge), findsOneWidget);
+    expect(find.byType(RustNudge), findsNothing);
     expect(find.textContaining('dinleniyor'), findsNothing);
     await pushRoute(t, '/yetenekler/gitar');
     expect(find.textContaining('dinleniyor'), findsNothing);
