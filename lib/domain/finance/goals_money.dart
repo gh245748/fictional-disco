@@ -31,13 +31,15 @@ bool isActiveGoal(MoneyGoal g, int balanceKurus) {
 }
 
 /// "Ayda X ₺ gerekir" for a dated goal: the remaining amount ÷ the expected
-/// paydays from [today] through the deadline (at least 1), rounded up to
-/// 10 ₺. Null for an undated goal or one without a target.
+/// paydays from [nextPayday] (the open period's expected next payday)
+/// through the deadline, at least 1, rounded up to 10 ₺. Later paydays
+/// repeat [nextPayday]'s day of month, clamped. Null for an undated goal or
+/// one without a target. [today] is unused (kept for call-site symmetry).
 int? monthlyNeedKurus(
   MoneyGoal g,
   int balanceKurus,
   LocalDay today,
-  int payday,
+  LocalDay nextPayday,
 ) {
   final deadline = g.deadline;
   final target = g.targetKurus;
@@ -45,19 +47,26 @@ int? monthlyNeedKurus(
   final remaining = target - balanceKurus;
   if (remaining <= 0) return 0;
   var months = 0;
-  for (var i = 0; ; i++) {
-    final d = clampedDay(today.year, today.month + i, payday);
-    if (d.compareTo(deadline) > 0) break;
-    if (d.compareTo(today) >= 0) months++;
+  while (clampedDay(
+        nextPayday.year,
+        nextPayday.month + months,
+        nextPayday.day,
+      ).compareTo(deadline) <=
+      0) {
+    months++;
   }
   if (months < 1) months = 1;
   final unit = months * 1000;
   return (remaining + unit - 1) ~/ unit * 1000;
 }
 
+/// Beyond this many months (100 years) a projected date is not shown.
+const int maxProjectedMonths = 1200;
+
 /// The day [remainingKurus] is reached at [monthlyKurus] a month: whole
 /// months rounded up, added to [today] (clamped to the month's end). Null
-/// when [monthlyKurus] ≤ 0.
+/// when [monthlyKurus] ≤ 0 or the date is more than [maxProjectedMonths]
+/// away.
 LocalDay? projectedGoalDate(
   int remainingKurus,
   int monthlyKurus,
@@ -66,14 +75,16 @@ LocalDay? projectedGoalDate(
   if (monthlyKurus <= 0) return null;
   if (remainingKurus <= 0) return today;
   final months = (remainingKurus + monthlyKurus - 1) ~/ monthlyKurus;
+  if (months > maxProjectedMonths) return null;
   return clampedDay(today.year, today.month + months, today.day);
 }
 
 /// Average monthly essentials (Sabit + İhtiyaç Giden) over the last up to 3
-/// closed periods. Without closed periods, or when they hold no essentials,
-/// it falls back to the setup estimate, then to 60 % of the net salary.
+/// closed periods that started with a Maaş (a setup stub is not a month of
+/// real data). Without such periods, or when they hold no essentials, it
+/// falls back to the setup estimate, then to 60 % of the net salary.
 int averageEssentialsKurus(List<Period> periods, KeseSettings s) {
-  final closed = periods.where((p) => !p.isOpen).toList();
+  final closed = periods.where((p) => !p.isOpen && p.startedBySalary).toList();
   final recent = closed.skip(closed.length > 3 ? closed.length - 3 : 0);
   if (recent.isNotEmpty) {
     var sum = 0;
@@ -105,8 +116,11 @@ enum YastikMertebe {
   final int minMonths;
 }
 
-YastikMertebe yastikMertebe(double months) =>
-    YastikMertebe.values.lastWhere((m) => months >= m.minMonths);
+/// The mertebe for [months]; below 1 (negative or NaN included) is Boş kese.
+YastikMertebe yastikMertebe(double months) => YastikMertebe.values.lastWhere(
+  (m) => months >= m.minMonths,
+  orElse: () => YastikMertebe.bos,
+);
 
 /// The next mertebe above [balanceKurus] and the amount left to it; null at
 /// Hazine (or when [essentialsKurus] ≤ 0). Integer thresholds, so a balance

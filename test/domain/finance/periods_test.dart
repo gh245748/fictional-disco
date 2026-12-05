@@ -296,6 +296,74 @@ void main() {
       expect(ps.single.kalanKurus, 0);
     });
 
+    group('a setup period without a Maaş expects the first payday after '
+        'the setup day', () {
+      LocalDay expectedEndFor(LocalDay setup) => derivePeriods(
+        const [],
+        settings(setup: setup),
+        setup,
+      ).single.expectedEnd;
+
+      test('setup 1 Dec, payday 15 → 15 Dec (not 15 Jan)', () {
+        expect(
+          expectedEndFor(const LocalDay(2026, 12, 1)),
+          const LocalDay(2026, 12, 14),
+        );
+      });
+
+      test('setup 30 Nov, payday 15 → 15 Dec', () {
+        expect(
+          expectedEndFor(const LocalDay(2026, 11, 30)),
+          const LocalDay(2026, 12, 14),
+        );
+      });
+
+      test('setup 16 Dec, payday 15 → 15 Jan', () {
+        expect(
+          expectedEndFor(const LocalDay(2026, 12, 16)),
+          const LocalDay(2027, 1, 14),
+        );
+      });
+
+      test('setup on payday itself → the next month; payday 31 clamps', () {
+        expect(
+          expectedEndFor(const LocalDay(2026, 12, 15)),
+          const LocalDay(2027, 1, 14),
+        );
+        final feb = derivePeriods(
+          const [],
+          settings(setup: const LocalDay(2027, 2, 1), payday: 31),
+          const LocalDay(2027, 2, 1),
+        ).single;
+        expect(feb.expectedEnd, const LocalDay(2027, 2, 27));
+      });
+
+      test('a Maaş on the setup day keeps the nearest-payday rule', () {
+        final p = derivePeriods(
+          [maas(45000 * tl, dec13)],
+          settings(setup: dec13),
+          dec13,
+        ).single;
+        expect(p.expectedEnd, const LocalDay(2027, 1, 14));
+      });
+    });
+
+    test('a Maaş dated before the setup day does not start a period; it '
+        'belongs to the first period', () {
+      const nov20 = LocalDay(2026, 11, 20);
+      final early = maas(45000 * tl, nov15);
+      final ps = derivePeriods(
+        [early, devir(10000 * tl, nov20)],
+        settings(setup: nov20),
+        today,
+      );
+      expect(ps, hasLength(1));
+      expect(ps.single.start, nov20);
+      expect(ps.single.carryInKurus, 0);
+      expect(ps.single.records, contains(early));
+      expect(ps.single.gelenKurus, 55000 * tl);
+    });
+
     test('a Maaş dated after today does not start a period yet', () {
       final future = maas(45000 * tl, const LocalDay(2026, 12, 22));
       final ps = derivePeriods(
@@ -334,10 +402,15 @@ void main() {
       expect(dailyFreeKurus(over, twelveLeft), isNull);
     });
 
-    test('past the expected end the remaining Kalan counts as one day', () {
+    test('on the expected end → the whole Kalan; past it (salary late) → '
+        'null', () {
       expect(
-        dailyFreeKurus(openWith(5000 * tl), const LocalDay(2027, 1, 20)),
+        dailyFreeKurus(openWith(5000 * tl), const LocalDay(2027, 1, 14)),
         5000 * tl,
+      );
+      expect(
+        dailyFreeKurus(openWith(5000 * tl), const LocalDay(2027, 1, 15)),
+        isNull,
       );
     });
   });
@@ -353,6 +426,17 @@ void main() {
 
     test('payday 15, today 11 Dec → false', () {
       expect(salaryCardDue(open, s, const LocalDay(2026, 12, 11)), isFalse);
+    });
+
+    test('setup 1 Dec without a Maaş, payday 15 → true on 12 Dec', () {
+      const dec1 = LocalDay(2026, 12, 1);
+      final setup = settings(setup: dec1);
+      final first = derivePeriods(const [], setup, dec1).single;
+      expect(
+        salaryCardDue(first, setup, const LocalDay(2026, 12, 11)),
+        isFalse,
+      );
+      expect(salaryCardDue(first, setup, const LocalDay(2026, 12, 12)), isTrue);
     });
   });
 }

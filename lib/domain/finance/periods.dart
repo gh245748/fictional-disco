@@ -85,15 +85,30 @@ class Period {
   int get birikenKurus => gelenKurus - gidenKurus;
 
   bool get isOpen => end == null;
+
+  /// Whether a Maaş record dated on [start] opened this period. False for
+  /// the setup period unless a salary arrived on the setup day.
+  bool get startedBySalary => records.any((r) => _isMaas(r) && r.day == start);
+}
+
+/// The payday that ends a period opened at [start]: the nearest-nominal
+/// rule after a salary; after a setup day without one, the first payday
+/// strictly after it (clamped), since the setup day is not a payday.
+LocalDay _periodNextPayday(LocalDay start, bool startedBySalary, int payday) {
+  if (startedBySalary) return expectedNextPayday(start, payday);
+  final sameMonth = clampedDay(start.year, start.month, payday);
+  return sameMonth.compareTo(start) > 0
+      ? sameMonth
+      : clampedDay(start.year, start.month + 1, payday);
 }
 
 bool _isMaas(MoneyRecord r) =>
     r.kind == MoneyKind.income && r.incomeCategory == IncomeCategory.maas;
 
-/// Periods oldest first; the last one is open. A period starts at the setup
-/// day and at every distinct day with a Maaş record up to [today] (a
-/// future-dated Maaş starts its period only once that day comes). Records
-/// before the first start belong to the first period.
+/// Periods oldest first; the last one is open. The setup day is the first
+/// start; every later distinct day with a Maaş record, up to [today], starts
+/// another (a future-dated Maaş starts its period only once that day comes).
+/// Records before the setup day, Maaş included, belong to the first period.
 List<Period> derivePeriods(
   List<MoneyRecord> records,
   KeseSettings s,
@@ -102,7 +117,10 @@ List<Period> derivePeriods(
   final starts = {
     s.setupDay,
     for (final r in records)
-      if (_isMaas(r) && r.day.compareTo(today) <= 0) r.day,
+      if (_isMaas(r) &&
+          r.day.compareTo(s.setupDay) > 0 &&
+          r.day.compareTo(today) <= 0)
+        r.day,
   }.toList()..sort();
 
   final buckets = List.generate(starts.length, (_) => <MoneyRecord>[]);
@@ -149,7 +167,13 @@ List<Period> derivePeriods(
     final period = Period(
       start: start,
       end: end,
-      expectedEnd: end ?? expectedNextPayday(start, s.payday).addDays(-1),
+      expectedEnd:
+          end ??
+          _periodNextPayday(
+            start,
+            buckets[i].any((r) => _isMaas(r) && r.day == start),
+            s.payday,
+          ).addDays(-1),
       carryInKurus: carryIn,
       gelenKurus: gelen,
       gidenKurus: giden,
@@ -164,19 +188,24 @@ List<Period> derivePeriods(
 }
 
 /// "günlük ~X ₺ serbest": Kalan ÷ days left including [today], rounded
-/// down to 10 ₺. Null when Kalan ≤ 0. Past the expected end (a late
-/// salary) the whole Kalan counts as one day.
+/// down to 10 ₺. Null when Kalan ≤ 0, and past the expected end (the
+/// salary is late, so there is no day count to split by).
 int? dailyFreeKurus(Period open, LocalDay today) {
   final kalan = open.kalanKurus;
   if (kalan <= 0) return null;
   final daysLeft = today.daysUntil(open.expectedEnd) + 1;
-  final perDay = kalan ~/ (daysLeft < 1 ? 1 : daysLeft);
+  if (daysLeft < 1) return null;
+  final perDay = kalan ~/ daysLeft;
   return perDay ~/ 1000 * 1000;
 }
 
 /// Whether "Maaş yattı mı?" is due: from 3 days before the expected next
 /// payday. Any Maaş record starts a new period, which answers the card.
 bool salaryCardDue(Period open, KeseSettings s, LocalDay today) {
-  final due = expectedNextPayday(open.start, s.payday).addDays(-3);
+  final due = _periodNextPayday(
+    open.start,
+    open.startedBySalary,
+    s.payday,
+  ).addDays(-3);
   return open.isOpen && today.compareTo(due) >= 0;
 }

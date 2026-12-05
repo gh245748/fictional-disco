@@ -80,33 +80,48 @@ void main() {
   });
 
   group('monthlyNeedKurus', () {
+    const dec15 = LocalDay(2026, 12, 15); // the open period's next payday
+
     test('target 40.000 ₺, balance 18.000 ₺, deadline five paydays away → '
         '4.400 ₺', () {
       // Paydays 15 Dec, 15 Jan, 15 Feb, 15 Mar, 15 Apr.
       final g = goal(deadline: const LocalDay(2027, 4, 30));
-      expect(monthlyNeedKurus(g, 18000 * tl, dec5, 15), 4400 * tl);
+      expect(monthlyNeedKurus(g, 18000 * tl, dec5, dec15), 4400 * tl);
     });
 
     test('rounds up to 10 ₺', () {
       // 10.001 ₺ over 3 paydays = 3.333,67 ₺ → 3.340 ₺.
       final g = goal(target: 10001 * tl, deadline: const LocalDay(2027, 2, 15));
-      expect(monthlyNeedKurus(g, 0, dec5, 15), 3340 * tl);
+      expect(monthlyNeedKurus(g, 0, dec5, dec15), 3340 * tl);
     });
 
-    test('a payday on today counts; a past deadline counts as one month', () {
-      final g = goal(deadline: const LocalDay(2026, 12, 15));
+    test('counts from the expected next payday, not the calendar: after an '
+        'early salary on 13 Dec, 15 Dec is not another payday', () {
+      final g = goal(target: 20000 * tl, deadline: const LocalDay(2027, 2, 15));
+      // Paydays 15 Jan and 15 Feb → 10.000 ₺ (not 3 months).
       expect(
-        monthlyNeedKurus(g, 0, const LocalDay(2026, 12, 15), 15),
-        40000 * tl,
+        monthlyNeedKurus(
+          g,
+          0,
+          const LocalDay(2026, 12, 14),
+          const LocalDay(2027, 1, 15),
+        ),
+        10000 * tl,
       );
+    });
+
+    test('a payday on the deadline counts; a past deadline counts as one '
+        'month', () {
+      final g = goal(deadline: dec15);
+      expect(monthlyNeedKurus(g, 0, dec5, dec15), 40000 * tl);
       final late = goal(deadline: const LocalDay(2026, 11, 1));
-      expect(monthlyNeedKurus(late, 30000 * tl, dec5, 15), 10000 * tl);
+      expect(monthlyNeedKurus(late, 30000 * tl, dec5, dec15), 10000 * tl);
     });
 
     test('undated goals → null; a reached goal needs 0', () {
-      expect(monthlyNeedKurus(goal(), 0, dec5, 15), isNull);
+      expect(monthlyNeedKurus(goal(), 0, dec5, dec15), isNull);
       final g = goal(deadline: const LocalDay(2027, 4, 30));
-      expect(monthlyNeedKurus(g, 40000 * tl, dec5, 15), 0);
+      expect(monthlyNeedKurus(g, 40000 * tl, dec5, dec15), 0);
     });
   });
 
@@ -126,6 +141,14 @@ void main() {
         expect(projectedGoalDate(0, 3000 * tl, dec5), dec5);
       },
     );
+
+    test('null beyond 1200 months; 1200 months still has a date', () {
+      expect(projectedGoalDate(1201 * tl, 1 * tl, dec5), isNull);
+      expect(
+        projectedGoalDate(1200 * tl, 1 * tl, dec5),
+        const LocalDay(2126, 12, 5),
+      );
+    });
 
     test('clamps to the end of a shorter month', () {
       expect(
@@ -181,6 +204,36 @@ void main() {
       expect(averageEssentialsKurus(periods, s), 300 * tl);
     });
 
+    test('ignores a closed setup period that did not start with a Maaş', () {
+      const setup = KeseSettings(
+        netSalaryKurus: 45000 * tl,
+        payday: 15,
+        essentialsEstimateKurus: 25000 * tl,
+        setupDay: LocalDay(2026, 12, 10),
+      );
+      final periods = derivePeriods(
+        [
+          rec(
+            MoneyKind.expense,
+            900 * tl,
+            day: const LocalDay(2026, 12, 11),
+            expense: ExpenseCategory.ihtiyac,
+          ),
+          rec(
+            MoneyKind.income,
+            45000 * tl,
+            day: const LocalDay(2026, 12, 15),
+            income: IncomeCategory.maas,
+          ),
+        ],
+        setup,
+        const LocalDay(2026, 12, 20),
+      );
+      expect(periods.first.isOpen, isFalse);
+      expect(periods.first.end, const LocalDay(2026, 12, 14));
+      expect(averageEssentialsKurus(periods, setup), 25000 * tl);
+    });
+
     test('falls back to the estimate, then to 60 % of the salary', () {
       final open = derivePeriods(const [], s, const LocalDay(2026, 8, 20));
       expect(averageEssentialsKurus(open, s), 25000 * tl);
@@ -199,6 +252,8 @@ void main() {
     test(
       'yastikMertebe: 0.99 → bos, 1.0 → kese, 3.0 → sandik, 6.0 → hazine',
       () {
+        expect(yastikMertebe(-0.5), YastikMertebe.bos);
+        expect(yastikMertebe(double.nan), YastikMertebe.bos);
         expect(yastikMertebe(0), YastikMertebe.bos);
         expect(yastikMertebe(0.99), YastikMertebe.bos);
         expect(yastikMertebe(1.0), YastikMertebe.kese);
