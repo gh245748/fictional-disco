@@ -11,6 +11,7 @@ import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/entries/entry_form_screen.dart';
 import 'package:mesk/features/graph/graph_screen.dart';
 import 'package:mesk/features/hesapla/hesapla_screen.dart';
+import 'package:mesk/features/kese/kese_screen.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
 import 'package:mesk/ui/theme.dart';
 
@@ -68,19 +69,24 @@ void main() {
     await _pumpApp(t, db);
     expect(_location(t), '/bugun');
     expect(find.byType(MeskShell), findsOneWidget);
-    for (final label in [
-      'Bugün',
-      'Yetenekler',
-      'Odak',
-      'Hesapla',
-      'Karakter',
-    ]) {
+    for (final label in ['Bugün', 'Yetenekler', 'Odak', 'Hesapla', 'Kese']) {
       expect(
         find.descendant(of: find.byType(MeskShell), matching: find.text(label)),
         findsWidgets,
       );
     }
     expect(_labelColor(t, 'Yetenekler'), MeskColors.faint);
+    expect(
+      find.descendant(
+        of: find.byKey(MeskShell.navKey),
+        matching: find.text('Karakter'),
+      ),
+      findsNothing,
+    );
+    expect(
+      [for (final (label, _) in MeskShell.tabs) label],
+      ['Bugün', 'Yetenekler', 'Odak', 'Hesapla', 'Kese'],
+    );
 
     await t.tap(find.text('Hesapla'));
     await t.pumpAndSettle();
@@ -88,6 +94,16 @@ void main() {
     expect(find.byType(HesaplaScreen), findsOneWidget);
     final nav = t.getSize(find.byKey(MeskShell.navKey));
     expect(nav.height, 72);
+
+    await t.tap(
+      find.descendant(
+        of: find.byKey(MeskShell.navKey),
+        matching: find.text('Kese'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_location(t), '/kese');
+    expect(find.byType(KeseScreen), findsOneWidget);
   });
 
   testWidgets('/hesapla?skill= preselects the skill', (t) async {

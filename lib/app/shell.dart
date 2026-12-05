@@ -16,7 +16,7 @@ class MeskShell extends StatelessWidget {
     ('Yetenekler', NavGlyph.yetenekler),
     ('Odak', NavGlyph.odak),
     ('Hesapla', NavGlyph.hesapla),
-    ('Karakter', NavGlyph.karakter),
+    ('Kese', NavGlyph.kese),
   ];
 
   final StatefulNavigationShell navigationShell;

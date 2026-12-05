@@ -10,6 +10,7 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
+import 'package:mesk/features/character/character_screen.dart';
 import 'package:mesk/features/focus/focus_screen.dart';
 import 'package:mesk/features/goals/goal_plan_providers.dart';
 import 'package:mesk/features/settings/testflight_reminder.dart';
@@ -498,6 +499,58 @@ void main() {
       await pumpMeskApp(t, db, '/bugun');
       await tapVisible(t, find.text('Toplam Sv. 220'));
       expect(currentLocation(t), '/karakter');
+      // Pushed over Bugün: back returns there.
+      await t.tap(find.byTooltip('Geri'));
+      await t.pumpAndSettle();
+      expect(currentLocation(t), '/bugun');
+    });
+  });
+
+  group('character chip', () {
+    testWidgets('shows the name and total level; opens Karakter, and back '
+        'returns to Bugün', (t) async {
+      final db = await openTestDb(t);
+      await pumpMeskApp(t, db, '/bugun');
+      final chip = find.byKey(TodayScreen.characterChipKey);
+      expect(
+        find.descendant(of: chip, matching: find.text('Gezgin')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: chip, matching: find.text(' · Sv. 220')),
+        findsOneWidget,
+      );
+      expect(t.getSize(chip).height, greaterThanOrEqualTo(44));
+      expect(t.getSize(chip).width, greaterThanOrEqualTo(44));
+
+      await t.tap(chip);
+      await t.pumpAndSettle();
+      expect(currentLocation(t), '/karakter');
+      expect(find.byType(CharacterScreen), findsOneWidget);
+
+      await t.tap(find.byTooltip('Geri'));
+      await t.pumpAndSettle();
+      expect(currentLocation(t), '/bugun');
+      expect(find.byType(CharacterScreen), findsNothing);
+      expect(find.byType(TodayScreen), findsOneWidget);
+    });
+
+    testWidgets('a long name is shortened, the level stays, at text scale '
+        '1.3', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await seedDemo(db);
+          await KvRepo(db).saveCharacter(
+            const Character(name: 'Uzun İsimli Bir Gezgin Yolcu'),
+          );
+        },
+      );
+      await pumpMeskApp(t, db, '/bugun');
+      expect(t.takeException(), isNull);
+      expect(find.text(' · Sv. 220'), findsOneWidget);
     });
   });
 

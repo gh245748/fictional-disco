@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/app/providers.dart';
+import 'package:mesk/app/shell.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/character/character_screen.dart';
@@ -122,6 +123,22 @@ void main() {
 
     await _tap(t, find.text('Başarımlar'));
     expect(currentLocation(t), '/basarimlar');
+  });
+
+  testWidgets('a deep link to /karakter shows Karakter with a back control '
+      'that goes to Bugün', (t) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/karakter');
+    expect(find.byType(CharacterScreen), findsOneWidget);
+    // Karakter is a page above the tabs now.
+    expect(find.byType(MeskShell), findsNothing);
+    final back = find.byTooltip('Geri');
+    expect(back, findsOneWidget);
+    expect(t.getSize(back).height, greaterThanOrEqualTo(44));
+    await t.tap(back);
+    await t.pumpAndSettle();
+    expect(currentLocation(t), '/bugun');
+    expect(find.byType(CharacterScreen), findsNothing);
   });
 
   testWidgets('character', (t) async {

@@ -9,6 +9,7 @@ import '../../domain/habits.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/nav_icons.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
@@ -35,12 +36,17 @@ String todayLabel(DateTime local) =>
 
 /// The Bugün tab: a note on new certificates, the week of the active goals
 /// (or an invite to set one), a week summary line, today's focus, the mosaic
-/// panel being filled, today's habits and the skills worked on last.
+/// panel being filled, today's habits and the skills worked on last. The
+/// header's character chip opens Karakter.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
+  /// The header chip that opens Karakter.
+  static const characterChipKey = ValueKey('character-chip');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final character = ref.watch(characterProvider);
     final today = ref.watch(todayProvider).value;
     final plans = ref.watch(activeGoalPlansProvider).value;
     final summary = ref.watch(weekSummaryProvider).value;
@@ -48,7 +54,8 @@ class TodayScreen extends ConsumerWidget {
     final habits = ref.watch(todayHabitsProvider).value;
     final views = ref.watch(skillViewsProvider).value;
     final mosaic = ref.watch(mosaicProvider).value;
-    if (today == null ||
+    if (!character.hasValue ||
+        today == null ||
         plans == null ||
         summary == null ||
         focus == null ||
@@ -74,7 +81,11 @@ class TodayScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
-                _Header(today.toDateTime()),
+                _Header(
+                  today.toDateTime(),
+                  name: character.value?.name ?? '',
+                  totalLevel: summary.totalLevel,
+                ),
                 if (ref.watch(testflightLeftProvider) != null)
                   const TestflightReminder(),
                 const BackupReminder(),
@@ -116,38 +127,100 @@ class TodayScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.date);
+  const _Header(this.date, {required this.name, required this.totalLevel});
 
   final DateTime date;
+  final String name;
+  final int totalLevel;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 2,
     children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 2,
-          children: [
-            MeskLabel(todayLabel(date)),
-            const Text('Bugün', style: MeskType.screenTitle),
-          ],
-        ),
-      ),
-      IconButton(
-        tooltip: 'Ayarlar',
-        onPressed: () => context.push('/ayarlar'),
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(44),
-          backgroundColor: MeskColors.surface,
-          foregroundColor: MeskColors.muted,
-          shape: const CircleBorder(
-            side: BorderSide(color: MeskColors.surfaceBorder),
+      MeskLabel(todayLabel(date)),
+      Row(
+        spacing: 8,
+        children: [
+          const Text('Bugün', style: MeskType.screenTitle),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _CharacterChip(name: name, totalLevel: totalLevel),
+            ),
           ),
-        ),
-        icon: const Icon(Icons.tune, size: 20),
+          IconButton(
+            tooltip: 'Ayarlar',
+            onPressed: () => context.push('/ayarlar'),
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              backgroundColor: MeskColors.surface,
+              foregroundColor: MeskColors.muted,
+              shape: const CircleBorder(
+                side: BorderSide(color: MeskColors.surfaceBorder),
+              ),
+            ),
+            icon: const Icon(Icons.tune, size: 20),
+          ),
+        ],
       ),
     ],
+  );
+}
+
+/// "Gezgin · Sv. 220": opens Karakter. A long name is shortened; the level
+/// always shows.
+class _CharacterChip extends StatelessWidget {
+  const _CharacterChip({required this.name, required this.totalLevel});
+
+  final String name;
+  final int totalLevel;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Karakter',
+    child: Material(
+      key: TodayScreen.characterChipKey,
+      color: MeskColors.surface,
+      shape: const StadiumBorder(
+        side: BorderSide(color: MeskColors.surfaceBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/karakter'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const NavIcon(
+                  NavGlyph.karakter,
+                  color: MeskColors.accent,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    name.isEmpty ? 'İsimsiz' : name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MeskType.body14,
+                  ),
+                ),
+                Text(
+                  ' · Sv. $totalLevel',
+                  maxLines: 1,
+                  style: MeskType.body14.copyWith(color: MeskColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 

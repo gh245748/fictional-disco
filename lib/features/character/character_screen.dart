@@ -21,8 +21,8 @@ import '../certificates/certificate_screen.dart';
 import 'character_controller.dart';
 import 'stat_detail_sheet.dart';
 
-/// The Karakter tab (§5.6): name, display title, total level, radar and the
-/// six stats.
+/// Karakter (§5.6): name, display title, total level, radar and the six
+/// stats. A page above the tabs, opened from Bugün's character chip.
 class CharacterScreen extends ConsumerWidget {
   const CharacterScreen({super.key});
 
@@ -30,12 +30,23 @@ class CharacterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final view = ref.watch(characterViewProvider).value;
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          tooltip: 'Geri',
+          icon: const BackButtonIcon(),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          // A deep link (old `go('/karakter')`) has nothing to pop back to.
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/bugun'),
+        ),
+      ),
       body: SafeArea(
         bottom: false,
         child: view == null
             ? const SizedBox.shrink()
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                 children: [
                   const Text('Karakter', style: MeskType.screenTitle),
                   const SizedBox(height: 16),

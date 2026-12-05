@@ -40,7 +40,7 @@ class NewCertificateCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
       onTap: () {
         final saved = _markSeen(ref);
-        context.go('/karakter');
+        context.push('/karakter');
         saved.ignore();
       },
       child: Row(

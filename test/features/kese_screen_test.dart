@@ -1,0 +1,559 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mesk/app/router.dart';
+import 'package:mesk/data/db.dart';
+import 'package:mesk/data/money_repos.dart';
+import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/finance/money.dart';
+import 'package:mesk/features/kese/kese_controller.dart';
+import 'package:mesk/features/kese/kese_screen.dart';
+import 'package:mesk/features/kese/kese_setup.dart';
+import 'package:mesk/features/kese/money_entry_sheet.dart';
+
+import '../support/app_harness.dart';
+import '../support/demo_data.dart';
+import '../support/golden.dart';
+
+const _setupSave = ValueKey('kese-setup-save');
+
+/// Demo data, Kese set up today (21 Nov) with [spendable] ₺ as Devir.
+Future<void> Function(MeskDb) _setUp({int spendable = 1200000}) => (db) async {
+  await seedDemo(db);
+  await KeseController(db, demoClock(), onCelebrate: (_) {}).completeSetup(
+    netSalaryKurus: 4500000,
+    payday: 15,
+    spendableKurus: spendable,
+  );
+};
+
+MoneyRecord _rec(
+  String id,
+  MoneyKind kind,
+  int kurus,
+  LocalDay day, {
+  String? note,
+  IncomeCategory? income,
+  ExpenseCategory? expense,
+  String? goalId,
+}) => MoneyRecord(
+  id: id,
+  kind: kind,
+  amountKurus: kurus,
+  day: day,
+  note: note,
+  incomeCategory: income,
+  expenseCategory: expense,
+  goalId: goalId,
+  createdAt: DateTime.utc(day.year, day.month, day.day, 9),
+);
+
+/// A month of Kese: set up on 15 Oct with a 12.000 ₺ Devir, a closed first
+/// period that saved (Seri 1, 2.500 ₺ carried in), the salary on Fri 14 Nov
+/// and this period's records, a goal-funded purchase and a waiting item.
+Future<void> seedKeseMonth(MeskDb db) async {
+  await seedDemo(db);
+  await MoneyMetaRepo(db).putSettings(
+    const KeseSettings(
+      netSalaryKurus: 4500000,
+      payday: 15,
+      setupDay: LocalDay(2026, 10, 15),
+    ),
+  );
+  final goals = MoneyGoalsRepo(db);
+  await goals.put(
+    const MoneyGoal(
+      id: 'yastik',
+      name: 'Yastık',
+      isYastik: true,
+      createdDay: LocalDay(2026, 10, 15),
+    ),
+  );
+  await goals.put(
+    const MoneyGoal(
+      id: 'bilgisayar',
+      name: 'Bilgisayar',
+      targetKurus: 6000000,
+      monthlyKurus: 300000,
+      createdDay: LocalDay(2026, 10, 15),
+    ),
+  );
+  const oct15 = LocalDay(2026, 10, 15);
+  final records = MoneyRecordsRepo(db);
+  for (final r in [
+    _rec(
+      'devir',
+      MoneyKind.income,
+      1200000,
+      oct15,
+      income: IncomeCategory.devir,
+    ),
+    _rec(
+      'pc-open',
+      MoneyKind.goalOpening,
+      1000000,
+      oct15,
+      goalId: 'bilgisayar',
+    ),
+    _rec(
+      'ekim-kira',
+      MoneyKind.expense,
+      800000,
+      const LocalDay(2026, 10, 16),
+      note: 'Kira',
+      expense: ExpenseCategory.sabit,
+    ),
+    _rec(
+      'ekim-market',
+      MoneyKind.expense,
+      150000,
+      const LocalDay(2026, 10, 20),
+      note: 'Market',
+      expense: ExpenseCategory.ihtiyac,
+    ),
+    _rec(
+      'maas',
+      MoneyKind.income,
+      4500000,
+      const LocalDay(2026, 11, 14),
+      income: IncomeCategory.maas,
+    ),
+    _rec(
+      'kenara',
+      MoneyKind.toGoal,
+      200000,
+      const LocalDay(2026, 11, 14),
+      goalId: 'yastik',
+    ),
+    _rec(
+      'kira',
+      MoneyKind.expense,
+      1500000,
+      const LocalDay(2026, 11, 15),
+      note: 'Kira',
+      expense: ExpenseCategory.sabit,
+    ),
+    _rec(
+      'market',
+      MoneyKind.expense,
+      235000,
+      const LocalDay(2026, 11, 17),
+      note: 'Market',
+      expense: ExpenseCategory.ihtiyac,
+    ),
+    _rec(
+      'kulaklik',
+      MoneyKind.expense,
+      240000,
+      const LocalDay(2026, 11, 19),
+      note: 'Kulaklık',
+      expense: ExpenseCategory.keyif,
+      goalId: 'bilgisayar',
+    ),
+    _rec(
+      'kitap',
+      MoneyKind.expense,
+      64000,
+      const LocalDay(2026, 11, 20),
+      note: 'Kitap',
+      expense: ExpenseCategory.keyif,
+    ),
+    _rec(
+      'eczane',
+      MoneyKind.expense,
+      18550,
+      const LocalDay(2026, 11, 21),
+      note: 'Eczane',
+      expense: ExpenseCategory.ihtiyac,
+    ),
+  ]) {
+    await records.put(r);
+  }
+  await TeraziRepo(db).put(
+    TeraziItem(
+      id: 'kahve',
+      name: 'Kahve makinesi',
+      priceKurus: 450000,
+      need: TeraziNeed.isterim,
+      frequency: TeraziFrequency.herGun,
+      benefit: 4,
+      status: TeraziStatus.waiting,
+      decidedAt: DateTime.utc(2026, 11, 21, 9),
+      waitUntil: DateTime.utc(2026, 11, 23, 9),
+    ),
+  );
+}
+
+/// Lets the database's streams deliver (sembast yields on real timers).
+Future<void> _settleDb(WidgetTester t) async {
+  await t.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await t.pumpAndSettle();
+}
+
+String _text(WidgetTester t, String key) =>
+    t.widget<Text>(find.byKey(ValueKey(key))).data!;
+
+Future<void> _enter(WidgetTester t, String key, String text) async {
+  final f = find.byKey(ValueKey(key));
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.enterText(f, text);
+  await t.pump();
+}
+
+FilledButton _saveButton(WidgetTester t) => t.widget<FilledButton>(
+  find.descendant(
+    of: find.byKey(const ValueKey('money-save')),
+    matching: find.byType(FilledButton),
+  ),
+);
+
+void main() {
+  testWidgets('without settings Kese shows the setup; completing it shows '
+      'the main view with the Devir in Gelen', (t) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    expect(find.byType(KeseSetup), findsOneWidget);
+    expect(find.byKey(const ValueKey('kese-gelen')), findsNothing);
+
+    // Salary and payday are required.
+    await _enter(t, 'kese-setup-spendable', '12.000');
+    expect(
+      t
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byKey(_setupSave),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await _enter(t, 'kese-setup-salary', '45.000');
+    await _enter(t, 'kese-setup-payday', '15');
+    await tapVisible(t, find.byKey(_setupSave));
+
+    expect(find.byType(KeseSetup), findsNothing);
+    expect(_text(t, 'kese-gelen'), '12.000 ₺');
+    expect(_text(t, 'kese-giden'), '0 ₺');
+    expect(_text(t, 'kese-kalan'), '12.000 ₺');
+    expect(find.text('Devir'), findsOneWidget);
+    final settings = (await t.runAsync(() => MoneyMetaRepo(db).settings()))!;
+    expect(settings.netSalaryKurus, 4500000);
+    expect(settings.payday, 15);
+    expect(settings.monthlyHours, 225);
+    // Set up on 21 Nov: the period runs to the day before 15 Dec.
+    expect(find.text('21 Kas – 14 Ara'), findsOneWidget);
+    expect(find.text('24 gün kaldı'), findsOneWidget);
+  });
+
+  testWidgets('setup: an invalid optional amount keeps the button disabled', (
+    t,
+  ) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    await _enter(t, 'kese-setup-salary', '45.000');
+    await _enter(t, 'kese-setup-payday', '32');
+    FilledButton save() => t.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(_setupSave),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(save().onPressed, isNull, reason: 'payday 32');
+    await _enter(t, 'kese-setup-payday', '31');
+    expect(save().onPressed, isNotNull);
+    await _enter(t, 'kese-setup-cushion', '2,345');
+    expect(save().onPressed, isNull, reason: 'three decimals');
+    await _enter(t, 'kese-setup-cushion', '');
+    await _enter(t, 'kese-setup-hours', '0');
+    expect(save().onPressed, isNull, reason: 'zero hours');
+  });
+
+  testWidgets('setup at text scale 1.3 in a short view keeps its inputs '
+      'while scrolling', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    // A 390x600 view, as with the keyboard up.
+    setPhoneView(t, height: 600);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await _enter(t, 'kese-setup-salary', '45.000');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
+    expect(find.text('45.000'), findsOneWidget);
+  });
+
+  group('main view', () {
+    testWidgets('header, carry-in, Seri, records and links', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      expect(find.text('14 Kas – 14 Ara'), findsOneWidget);
+      expect(find.text('24 gün kaldı'), findsOneWidget);
+      expect(_text(t, 'kese-gelen'), '45.000 ₺');
+      // Kira + Market + Kitap + Eczane; Kulaklık was paid from a goal.
+      expect(_text(t, 'kese-giden'), '18.175,50 ₺');
+      // 2.500 + 45.000 − 18.175,50 − 2.000 put aside.
+      expect(_text(t, 'kese-kalan'), '27.324,50 ₺');
+      expect(find.text('Önceki dönemden'), findsOneWidget);
+      expect(_text(t, 'kese-carry-in'), '2.500 ₺');
+      // 27.324,50 ÷ 24 days = 1.138,52, rounded down to 10 ₺.
+      expect(find.text('günlük ~1.130 ₺ serbest'), findsOneWidget);
+      expect(find.text('1 aydır biriktiriyorsun'), findsOneWidget);
+      expect(find.text('hedeften'), findsOneWidget);
+
+      // Newest first.
+      final notes = [
+        for (final n in ['Eczane', 'Kitap', 'Kulaklık', 'Market', 'Kira'])
+          t.getTopLeft(find.text(n)).dy,
+      ];
+      expect([...notes]..sort(), notes);
+
+      await t.scrollUntilVisible(
+        find.text('Kahve makinesi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Bekleme listesi'), findsOneWidget);
+      expect(find.text('Hedefler'), findsOneWidget);
+      expect(find.text('Düzenli ödemeler'), findsOneWidget);
+      expect(find.text('Önceki dönemler'), findsOneWidget);
+
+      await tapVisible(t, find.text('Düzenli ödemeler'));
+      expect(currentLocation(t), '/kese/duzenli');
+    });
+
+    testWidgets('no carry-in line, no Seri and no waiting list when there '
+        'is none', (t) async {
+      final db = await openTestDb(t, seed: _setUp());
+      await pumpMeskApp(t, db, '/kese');
+      expect(find.text('Önceki dönemden'), findsNothing);
+      expect(find.textContaining('aydır biriktiriyorsun'), findsNothing);
+      expect(find.text('Bekleme listesi'), findsNothing);
+      // 12.000 ÷ 24 = 500.
+      expect(find.text('günlük ~500 ₺ serbest'), findsOneWidget);
+    });
+
+    testWidgets('an over-budget period says so calmly', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await _setUp(spendable: 100000)(db);
+          await MoneyRecordsRepo(db).put(
+            _rec(
+              'fazla',
+              MoneyKind.expense,
+              200000,
+              const LocalDay(2026, 11, 21),
+              expense: ExpenseCategory.ihtiyac,
+            ),
+          );
+        },
+      );
+      await pumpMeskApp(t, db, '/kese');
+      expect(_text(t, 'kese-kalan'), '−1.000 ₺');
+      expect(
+        find.text('Bu dönem bütçe aşıldı; yastık bunun için var.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('serbest'), findsNothing);
+    });
+
+    testWidgets('Terazi, Hedefler and Önceki dönemler open their pages', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      await tapVisible(t, find.byKey(const ValueKey('kese-terazi')));
+      expect(currentLocation(t), '/kese/terazi');
+      t.container().read(routerProvider).go('/kese');
+      await t.pumpAndSettle();
+      await tapVisible(t, find.text('Hedefler'));
+      expect(currentLocation(t), '/kese/hedefler');
+      t.container().read(routerProvider).go('/kese');
+      await t.pumpAndSettle();
+      await tapVisible(t, find.text('Önceki dönemler'));
+      expect(currentLocation(t), '/kese/donemler');
+      expect(find.text('15 Eki – 13 Kas'), findsOneWidget);
+    });
+  });
+
+  group('entry sheet', () {
+    testWidgets('"2.400" + Keyif + Kaydet adds 2.400 ₺ to Giden', (t) async {
+      final db = await openTestDb(t, seed: _setUp());
+      await pumpMeskApp(t, db, '/kese');
+      await tapVisible(t, find.byKey(const ValueKey('kese-add-expense')));
+      expect(find.byType(MoneyEntrySheet), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '2.400');
+      await t.pump();
+      await t.tap(find.widgetWithText(ChoiceChip, 'Keyif'));
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('money-save')));
+      await t.pumpAndSettle();
+
+      expect(find.byType(MoneyEntrySheet), findsNothing);
+      expect(_text(t, 'kese-giden'), '2.400 ₺');
+      expect(_text(t, 'kese-kalan'), '9.600 ₺');
+      final saved = (await t.runAsync(() => MoneyRecordsRepo(db).all()))!
+          .where((r) => r.kind == MoneyKind.expense)
+          .single;
+      expect(saved.amountKurus, 240000);
+      expect(saved.expenseCategory, ExpenseCategory.keyif);
+      expect(saved.day, const LocalDay(2026, 11, 21));
+      expect(saved.note, isNull);
+    });
+
+    testWidgets('Kaydet stays disabled until the amount parses', (t) async {
+      final db = await openTestDb(t, seed: _setUp());
+      await pumpMeskApp(t, db, '/kese');
+      await tapVisible(t, find.byKey(const ValueKey('kese-add-expense')));
+      expect(_saveButton(t).onPressed, isNull);
+      for (final bad in ['abc', '0', '2.4', '100.000.001']) {
+        await t.enterText(find.byKey(const ValueKey('money-amount')), bad);
+        await t.pump();
+        expect(_saveButton(t).onPressed, isNull, reason: bad);
+      }
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '2400,5');
+      await t.pump();
+      expect(_saveButton(t).onPressed, isNotNull);
+    });
+
+    testWidgets('+ Gelir offers Maaş and Ek gelir; a note is kept', (t) async {
+      final db = await openTestDb(t, seed: _setUp());
+      await pumpMeskApp(t, db, '/kese');
+      await tapVisible(t, find.byKey(const ValueKey('kese-add-income')));
+      expect(find.widgetWithText(ChoiceChip, 'Maaş'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Ek gelir'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Keyif'), findsNothing);
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '1.500');
+      await t.enterText(find.byKey(const ValueKey('money-note')), 'Çeviri');
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('money-save')));
+      await t.pumpAndSettle();
+      expect(_text(t, 'kese-gelen'), '13.500 ₺');
+      expect(find.text('Çeviri'), findsOneWidget);
+    });
+
+    testWidgets('tapping a record edits it; Sil deletes it', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      await tapVisible(t, find.text('Kitap'));
+      expect(find.byType(MoneyEntrySheet), findsOneWidget);
+      expect(find.text('640'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '740');
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('money-save')));
+      await t.pumpAndSettle();
+      expect(_text(t, 'kese-giden'), '18.275,50 ₺');
+
+      await tapVisible(t, find.text('Kitap'));
+      await t.tap(find.text('Sil'));
+      await t.pumpAndSettle();
+      expect(find.text('Kitap'), findsNothing);
+      expect(_text(t, 'kese-giden'), '17.535,50 ₺');
+    });
+  });
+
+  testWidgets('recurring payments: adding one lists it and books this '
+      "month's record", (t) async {
+    final db = await openTestDb(t, seed: _setUp());
+    await pumpMeskApp(t, db, '/kese');
+    await pushRoute(t, '/kese/duzenli');
+    expect(find.text('Henüz düzenli ödemen yok.'), findsOneWidget);
+    await tapVisible(t, find.byKey(const ValueKey('recurring-add')));
+    await t.enterText(find.byKey(const ValueKey('recurring-name')), 'İnternet');
+    await t.enterText(find.byKey(const ValueKey('recurring-amount')), '450');
+    // Due on the 21st: today, so it is booked at once.
+    await t.enterText(find.byKey(const ValueKey('recurring-day')), '21');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('recurring-save')));
+    await t.pumpAndSettle();
+    expect(find.text('İnternet'), findsOneWidget);
+    expect(find.text('Her ayın 21. günü · Sabit'), findsOneWidget);
+
+    t.container().read(routerProvider).go('/kese');
+    await t.pumpAndSettle();
+    expect(_text(t, 'kese-giden'), '450 ₺');
+  });
+
+  testWidgets('text scale 1.3 on 390 px: no overflow', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    expect(t.takeException(), isNull);
+
+    final month = await openTestDb(t, seed: seedKeseMonth);
+    await pumpMeskApp(t, month, '/kese');
+    expect(t.takeException(), isNull);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
+    await tapVisible(t, find.byKey(const ValueKey('kese-add-expense')));
+    expect(t.takeException(), isNull);
+    // The chips and buttons keep 44 px targets.
+    for (final label in ['Sabit', 'İhtiyaç', 'Keyif']) {
+      expect(
+        t.getSize(find.widgetWithText(ChoiceChip, label)).height,
+        greaterThanOrEqualTo(44),
+      );
+    }
+    Navigator.of(t.element(find.byType(MoneyEntrySheet))).pop();
+    await t.pumpAndSettle();
+
+    await pushRoute(t, '/kese/duzenli');
+    expect(t.takeException(), isNull);
+    await pushRoute(t, '/kese/donemler');
+    expect(t.takeException(), isNull);
+  });
+
+  group('goldens', () {
+    testWidgets('kese_setup', (t) async {
+      final db = await openTestDb(t);
+      await pumpPhone(
+        t,
+        const KeseScreen(),
+        overrides: appOverrides(db, demoClock()),
+      );
+      await _settleDb(t);
+      await expectGolden(t, 'kese_setup');
+    }, tags: 'golden');
+
+    testWidgets('kese_main', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpPhone(
+        t,
+        const KeseScreen(),
+        overrides: appOverrides(db, demoClock()),
+        height: 1500,
+      );
+      await _settleDb(t);
+      await expectGolden(t, 'kese_main');
+    }, tags: 'golden');
+
+    testWidgets('kese_entry_sheet', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpPhone(
+        t,
+        const KeseScreen(),
+        overrides: appOverrides(db, demoClock()),
+      );
+      await _settleDb(t);
+      await t.tap(find.byKey(const ValueKey('kese-add-expense')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '2.400');
+      await t.tap(find.widgetWithText(ChoiceChip, 'Keyif'));
+      await t.pumpAndSettle();
+      await expectGolden(t, 'kese_entry_sheet');
+    }, tags: 'golden');
+  });
+}

@@ -12,6 +12,9 @@ import '../features/goals/goal_plan_screen.dart';
 import '../features/habits/habit_edit_screen.dart';
 import '../features/habits/habits_screen.dart';
 import '../features/hesapla/hesapla_screen.dart';
+import '../features/kese/kese_screen.dart';
+import '../features/kese/periods_screen.dart';
+import '../features/kese/recurring_screen.dart';
 import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
@@ -106,8 +109,41 @@ GoRouter buildRouter(Ref ref) {
               ),
             ],
           ),
-          tab('/karakter', 'Karakter', screen: CharacterScreen.new),
+          tab('/kese', 'Kese', screen: KeseScreen.new),
         ],
+      ),
+      // Opened from Bugün's character chip; old `go('/karakter')` links land
+      // here too, with a way back.
+      GoRoute(path: '/karakter', builder: (_, _) => const CharacterScreen()),
+      GoRoute(
+        path: '/kese/duzenli',
+        builder: (_, _) => const RecurringScreen(),
+      ),
+      GoRoute(path: '/kese/donemler', builder: (_, _) => const PeriodsScreen()),
+      GoRoute(
+        path: '/kese/terazi',
+        builder: (_, _) => const PlaceholderScreen('Terazi'),
+      ),
+      GoRoute(
+        path: '/kese/hedefler',
+        builder: (_, _) => const PlaceholderScreen('Hedefler'),
+      ),
+      GoRoute(
+        path: '/kese/hedef/yeni',
+        builder: (_, _) => const PlaceholderScreen('Yeni hedef'),
+      ),
+      GoRoute(
+        path: '/kese/hedef/:id',
+        builder: (_, _) => const PlaceholderScreen('Hedef'),
+      ),
+      // `:start` is the period's first day, ISO (2026-11-14).
+      GoRoute(
+        path: '/kese/karne/:start',
+        builder: (_, _) => const PlaceholderScreen('Ay Karnesi'),
+      ),
+      GoRoute(
+        path: '/kese/murat/:goalId',
+        builder: (_, _) => const PlaceholderScreen('Murat kartı'),
       ),
       // Query parameters: `ad` (name to start with), `onceki=1` (enter
       // prior experience right after creating) and `saat` (its hours).

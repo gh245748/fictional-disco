@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The five tab icons of the Klasik mockup, drawn from its SVG paths
-/// (24-unit viewBox, 1.5 stroke).
-enum NavGlyph { bugun, yetenekler, odak, hesapla, karakter }
+/// The tab icons of the Klasik mockup, drawn from its SVG paths (24-unit
+/// viewBox, 1.5 stroke), plus the Kese purse. The Karakter shield left the
+/// bar; Bugün's character chip uses it.
+enum NavGlyph { bugun, yetenekler, odak, hesapla, kese, karakter }
 
 class NavIcon extends StatelessWidget {
   const NavIcon(this.glyph, {super.key, required this.color, this.size = 22});
@@ -101,6 +102,25 @@ class _NavIconPainter extends CustomPainter {
           ]),
           Offset.zero,
         ),
+    // Purse: a drawstring pouch, its gathered (scalloped) neck, the tie and
+    // its end.
+    NavGlyph.kese =>
+      Path()
+        ..moveTo(9.8, 9)
+        ..cubicTo(6, 10.8, 4.6, 14.6, 5.6, 17.4)
+        ..cubicTo(6.6, 20.6, 17.4, 20.6, 18.4, 17.4)
+        ..cubicTo(19.4, 14.6, 18, 10.8, 14.2, 9)
+        ..moveTo(9.8, 9)
+        ..cubicTo(9.4, 7.6, 8.6, 6.2, 7.8, 5)
+        ..quadraticBezierTo(8.9, 3.8, 10, 5)
+        ..quadraticBezierTo(11, 3.8, 12, 5)
+        ..quadraticBezierTo(13, 3.8, 14, 5)
+        ..quadraticBezierTo(15.1, 3.8, 16.2, 5)
+        ..cubicTo(15.4, 6.2, 14.6, 7.6, 14.2, 9)
+        ..moveTo(9, 9)
+        ..lineTo(15, 9)
+        ..moveTo(13.6, 9)
+        ..lineTo(14.8, 11.6),
     // Shield.
     NavGlyph.karakter =>
       Path()
