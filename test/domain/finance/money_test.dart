@@ -42,6 +42,15 @@ void main() {
       expect(parseMoney('1,2,3'), isNull);
       expect(parseMoney('100.000.001'), isNull);
     });
+
+    test('accepts "." only as a thousands separator', () {
+      for (final bad in ['2.4', '12.5', '2.40', '1.2.3', '.5', '2400.50']) {
+        expect(parseMoney(bad), isNull, reason: bad);
+      }
+      expect(parseMoney('5,'), isNull);
+      expect(parseMoney(',5'), isNull);
+      expect(parseMoney('1.234.567,89'), 123456789);
+    });
   });
 
   group('JSON', () {

@@ -40,22 +40,21 @@ String formatMoney(int kurus) {
   return '${kurus < 0 ? '−' : ''}$grouped$frac ₺';
 }
 
-/// Parses Turkish-style amount input into kuruş. `.` groups thousands and `,`
-/// starts up to two decimals. Returns null when invalid, `<= 0` or above
+/// Parses Turkish-style amount input into kuruş. `.` is accepted only as a
+/// thousands separator (groups of three) and `,` starts one or two decimals. Returns null when invalid, `<= 0` or above
 /// [maxMoneyKurus].
 int? parseMoney(String input) {
   final s = input.trim();
   final parts = s.split(',');
   if (parts.length > 2) return null;
+  if (!RegExp(r'^(\d+|\d{1,3}(\.\d{3})+)$').hasMatch(parts[0])) return null;
   final whole = parts[0].replaceAll('.', '');
   final frac = parts.length == 2 ? parts[1] : '';
-  if (whole.isEmpty && frac.isEmpty) return null;
   if (parts.length == 2 && frac.isEmpty) return null;
-  final digits = RegExp(r'^\d*$');
-  if (!digits.hasMatch(whole) || !digits.hasMatch(frac)) return null;
+  if (!RegExp(r'^\d*$').hasMatch(frac)) return null;
   if (frac.length > 2 || whole.length > 12) return null;
   final kurus =
-      (whole.isEmpty ? 0 : int.parse(whole)) * 100 +
+      int.parse(whole) * 100 +
       (frac.isEmpty ? 0 : int.parse(frac.padRight(2, '0')));
   if (kurus <= 0 || kurus > maxMoneyKurus) return null;
   return kurus;
