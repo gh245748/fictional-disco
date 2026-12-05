@@ -417,6 +417,122 @@ void main() {
     });
   });
 
+  group('double taps and links (Y14)', () {
+    TeraziItem draft() => TeraziItem(
+      id: 'item',
+      name: 'Kulaklık',
+      priceKurus: 2400 * tl,
+      need: TeraziNeed.isterim,
+      frequency: TeraziFrequency.haftada,
+      benefit: 4,
+      status: TeraziStatus.waiting,
+      decidedAt: DateTime.utc(2026, 12, 1),
+    );
+
+    Future<List<MoneyRecord>> expenses() async => [
+      for (final r in await records())
+        if (r.kind == MoneyKind.expense) r,
+    ];
+
+    test('confirmSalary twice on one day writes one Maaş', () async {
+      await setUpKese();
+      await kese.confirmSalary(50000 * tl);
+      await kese.confirmSalary(50000 * tl);
+      final maas = (await records()).where(
+        (r) => r.incomeCategory == IncomeCategory.maas,
+      );
+      expect(maas, hasLength(1));
+    });
+
+    test('confirmSalary the next day writes another Maaş', () async {
+      await setUpKese();
+      await kese.confirmSalary(50000 * tl);
+      clock.advance(const Duration(days: 1));
+      await kese.confirmSalary(50000 * tl);
+      final maas = (await records()).where(
+        (r) => r.incomeCategory == IncomeCategory.maas,
+      );
+      expect(maas, hasLength(2));
+    });
+
+    test('teraziBuy twice writes one expense', () async {
+      await setUpKese();
+      final first = await kese.teraziBuy(draft());
+      final second = await kese.teraziBuy(draft());
+      expect(await expenses(), hasLength(1));
+      expect(second, first);
+      expect(await TeraziRepo(db).all(), [first]);
+    });
+
+    test('buying a waiting item still works, once', () async {
+      await setUpKese();
+      final waiting = await kese.teraziWait(draft());
+      final bought = await kese.teraziBuy(waiting);
+      await kese.teraziBuy(waiting);
+      expect(bought.status, TeraziStatus.bought);
+      expect((await expenses()).single.id, bought.recordId);
+    });
+
+    test('teraziWait twice keeps the first wait', () async {
+      await setUpKese();
+      final first = await kese.teraziWait(draft());
+      clock.advance(const Duration(hours: 1));
+      final second = await kese.teraziWait(draft());
+      expect(second, first);
+      expect(await TeraziRepo(db).all(), [first]);
+    });
+
+    test('teraziGiveUp twice keeps the first decision', () async {
+      await setUpKese();
+      await kese.teraziGiveUp(draft());
+      final first = (await TeraziRepo(db).get('item'))!;
+      clock.advance(const Duration(hours: 1));
+      await kese.teraziGiveUp(draft());
+      expect(await TeraziRepo(db).all(), [first]);
+      expect(first.status, TeraziStatus.givenUp);
+    });
+
+    test('a bought item is not given up afterwards', () async {
+      await setUpKese();
+      final bought = await kese.teraziBuy(draft());
+      await kese.teraziGiveUp(draft());
+      expect(await TeraziRepo(db).get('item'), bought);
+    });
+
+    test('deleting a Terazi purchase deletes its item', () async {
+      await setUpKese();
+      final bought = await kese.teraziBuy(draft());
+      final record = (await expenses()).single;
+      expect(record.id, bought.recordId);
+
+      await kese.deleteRecord(record);
+
+      expect(await expenses(), isEmpty);
+      expect(await TeraziRepo(db).get('item'), isNull);
+    });
+
+    test('waitMore and archiveGoal still update', () async {
+      await setUpKese();
+      await kese.teraziWait(draft());
+      clock.advance(const Duration(hours: 50));
+      await kese.waitMore('item');
+      expect(
+        (await TeraziRepo(db).get('item'))!.waitUntil,
+        clock.nowUtc().add(const Duration(hours: 48)),
+      );
+      await kese.putGoal(
+        const MoneyGoal(
+          id: 'pc',
+          name: 'Bilgisayar',
+          targetKurus: 40000 * tl,
+          createdDay: _today,
+        ),
+      );
+      await kese.archiveGoal('pc');
+      expect((await MoneyGoalsRepo(db).get('pc'))!.archived, isTrue);
+    });
+  });
+
   test('formatMonths floors to one decimal with a comma', () {
     expect(formatMonths(3.2), '3,2');
     expect(formatMonths(2.97), '2,9');

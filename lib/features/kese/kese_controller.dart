@@ -143,10 +143,13 @@ class KeseController {
   Future<void> updateRecord(MoneyRecord r) => addRecord(r);
 
   /// Deletes [r]. A generated recurring record's month is remembered, so it
-  /// is not created again.
+  /// is not created again. A Terazi purchase takes its item along, so
+  /// "Geçen sefer X ödemiştin" and Kurtarılan never count a removed purchase.
   Future<void> deleteRecord(MoneyRecord r) async {
     await _db.transaction((txn) async {
       await _records.delete(r.id, txn: txn);
+      final itemId = r.teraziItemId;
+      if (itemId != null) await _terazi.delete(itemId, txn: txn);
       final recurringId = r.recurringId;
       if (recurringId == null) return;
       final def = await _recurring.get(recurringId, txn: txn);
@@ -162,16 +165,32 @@ class KeseController {
   }
 
   /// "Yattı": a Maaş income record dated today, which starts a period.
-  Future<void> confirmSalary(int amountKurus) => _addToday(
-    (id, today, now) => MoneyRecord(
-      id: id,
-      kind: MoneyKind.income,
-      amountKurus: amountKurus,
-      day: today,
-      incomeCategory: IncomeCategory.maas,
-      createdAt: now,
-    ),
-  );
+  /// Does nothing when a Maaş dated today exists (a double tap).
+  Future<void> confirmSalary(int amountKurus) async {
+    final added = await _db.transaction((txn) async {
+      final today = await _today(txn: txn);
+      final paid = (await _records.all(txn: txn)).any(
+        (r) =>
+            r.kind == MoneyKind.income &&
+            r.incomeCategory == IncomeCategory.maas &&
+            r.day == today,
+      );
+      if (paid) return false;
+      await _records.put(
+        MoneyRecord(
+          id: newId(),
+          kind: MoneyKind.income,
+          amountKurus: amountKurus,
+          day: today,
+          incomeCategory: IncomeCategory.maas,
+          createdAt: clock.nowUtc(),
+        ),
+        txn: txn,
+      );
+      return true;
+    });
+    if (added) await _celebrate();
+  }
 
   /// "Henüz değil": hides the salary card until tomorrow.
   Future<void> snoozeSalaryCard() => _db.transaction((txn) async {
@@ -246,12 +265,12 @@ class KeseController {
   }
 
   /// Throws [StateError] for Yastık, which is permanent.
-  Future<void> archiveGoal(String id) async {
-    final g = await _goals.get(id);
+  Future<void> archiveGoal(String id) => _db.transaction((txn) async {
+    final g = await _goals.get(id, txn: txn);
     if (g == null) return;
     if (g.isYastik) throw StateError('Yastık cannot be archived');
-    await _goals.put(g.copyWith(archived: true));
-  }
+    await _goals.put(g.copyWith(archived: true), txn: txn);
+  });
 
   /// Deletes a goal no record refers to. Throws [StateError] for Yastık and
   /// for a goal with records (archive it instead, so past karnes keep it).
@@ -300,10 +319,18 @@ class KeseController {
   // Terazi.
 
   /// "Al": records the expense (İhtiyaç for a need, else Keyif) and keeps
-  /// the item, linked both ways, for the regret check.
+  /// the item, linked both ways, for the regret check. An item already
+  /// bought or given up is returned as stored (a double tap writes one
+  /// expense); a waiting item can still be bought.
   Future<TeraziItem> teraziBuy(TeraziItem draft) async {
     final now = clock.nowUtc();
+    var bought = false;
     final item = await _db.transaction((txn) async {
+      final stored = await _terazi.get(draft.id, txn: txn);
+      if (stored != null && stored.status != TeraziStatus.waiting) {
+        return stored;
+      }
+      bought = true;
       final record = MoneyRecord(
         id: newId(),
         kind: MoneyKind.expense,
@@ -326,40 +353,52 @@ class KeseController {
       await _terazi.put(item, txn: txn);
       return item;
     });
-    await _celebrate();
+    if (bought) await _celebrate();
     return item;
   }
 
-  /// "Bekleme listesine koy": waits [teraziWaitDuration].
-  Future<TeraziItem> teraziWait(TeraziItem draft) async {
-    final now = clock.nowUtc();
-    final item = draft.copyWith(
-      status: TeraziStatus.waiting,
-      decidedAt: now,
-      waitUntil: now.add(teraziWaitDuration),
+  /// "Bekleme listesine koy": waits [teraziWaitDuration]. An item already
+  /// stored is returned unchanged (a double tap; [waitMore] extends a wait).
+  Future<TeraziItem> teraziWait(TeraziItem draft) =>
+      _db.transaction((txn) async {
+        final stored = await _terazi.get(draft.id, txn: txn);
+        if (stored != null) return stored;
+        final now = clock.nowUtc();
+        final item = draft.copyWith(
+          status: TeraziStatus.waiting,
+          decidedAt: now,
+          waitUntil: now.add(teraziWaitDuration),
+        );
+        await _terazi.put(item, txn: txn);
+        return item;
+      });
+
+  /// "Vazgeç": its price counts toward Kurtarılan of today's period. An item
+  /// already bought or given up is left as stored; a waiting one can still
+  /// be given up.
+  Future<void> teraziGiveUp(TeraziItem draft) => _db.transaction((txn) async {
+    final stored = await _terazi.get(draft.id, txn: txn);
+    if (stored != null && stored.status != TeraziStatus.waiting) return;
+    await _terazi.put(
+      draft.copyWith(
+        status: TeraziStatus.givenUp,
+        decidedAt: clock.nowUtc(),
+        waitUntil: null,
+      ),
+      txn: txn,
     );
-    await _terazi.put(item);
-    return item;
-  }
+  });
 
-  /// "Vazgeç": its price counts toward Kurtarılan of today's period.
-  Future<void> teraziGiveUp(TeraziItem draft) => _terazi.put(
-    draft.copyWith(
-      status: TeraziStatus.givenUp,
-      decidedAt: clock.nowUtc(),
-      waitUntil: null,
-    ),
-  );
-
-  /// "Biraz daha bekle": another [teraziWaitDuration] from now. The item keeps its
-  /// place in the queue (ordered by decision time).
-  Future<void> waitMore(String itemId) async {
-    final item = await _terazi.get(itemId);
+  /// "Biraz daha bekle": another [teraziWaitDuration] from now. The item
+  /// keeps its place in the queue (ordered by decision time).
+  Future<void> waitMore(String itemId) => _db.transaction((txn) async {
+    final item = await _terazi.get(itemId, txn: txn);
     if (item == null || item.status != TeraziStatus.waiting) return;
     await _terazi.put(
       item.copyWith(waitUntil: clock.nowUtc().add(teraziWaitDuration)),
+      txn: txn,
     );
-  }
+  });
 
   // -------------------------------------------------------------------------
   // Bugün cards.
