@@ -109,9 +109,14 @@ GoRouter buildRouter(Ref ref) {
           tab('/karakter', 'Karakter', screen: CharacterScreen.new),
         ],
       ),
+      // Query parameters: `ad` (name to start with) and `onceki=1` (enter
+      // prior experience right after creating).
       GoRoute(
         path: '/yetenekler/yeni',
-        builder: (_, _) => const SkillEditScreen(),
+        builder: (_, state) => SkillEditScreen(
+          initialName: state.uri.queryParameters['ad'],
+          thenPrior: state.uri.queryParameters['onceki'] == '1',
+        ),
       ),
       GoRoute(
         path: '/yetenekler/:id',

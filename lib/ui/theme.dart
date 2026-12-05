@@ -80,6 +80,20 @@ const ChipThemeData meskChipTheme = ChipThemeData(
   padding: EdgeInsets.symmetric(horizontal: 6),
 );
 
+/// The gold slider of the Hesapla tab: a thin track, no tick marks.
+final SliderThemeData meskSliderTheme = SliderThemeData(
+  trackHeight: 3,
+  activeTrackColor: MeskColors.accent,
+  inactiveTrackColor: MeskColors.track,
+  thumbColor: MeskColors.accent,
+  overlayColor: const Color(0x22C9A86A),
+  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+  tickMarkShape: SliderTickMarkShape.noTickMark,
+  showValueIndicator: ShowValueIndicator.never,
+  // The thumb's edge lines up with the content; 18 + 2 x 15 = 48 px tall.
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 15),
+);
+
 /// Type scale (spec §5.13).
 abstract final class MeskType {
   static const String serif = 'CormorantGaramond';

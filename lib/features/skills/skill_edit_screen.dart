@@ -13,9 +13,21 @@ import 'skills_controller.dart';
 
 /// Creates a skill, or edits the one with [skillId].
 class SkillEditScreen extends ConsumerWidget {
-  const SkillEditScreen({super.key, this.skillId});
+  const SkillEditScreen({
+    super.key,
+    this.skillId,
+    this.initialName,
+    this.thenPrior = false,
+  });
 
   final String? skillId;
+
+  /// The name a new skill starts with (the `ad` query parameter).
+  final String? initialName;
+
+  /// After creating, open the prior-experience entry form for the new skill
+  /// instead of going back (the `onceki=1` query parameter).
+  final bool thenPrior;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,6 +58,8 @@ class SkillEditScreen extends ConsumerWidget {
         child: _SkillForm(
           key: ValueKey(id),
           skill: skill,
+          initialName: initialName,
+          thenPrior: thenPrior,
           others: [
             for (final s in skills)
               if (s.id != id) s,
@@ -68,10 +82,16 @@ class _SkillForm extends ConsumerStatefulWidget {
     required this.skill,
     required this.others,
     required this.initialLinks,
+    this.initialName,
+    this.thenPrior = false,
   });
 
   /// Null when creating.
   final Skill? skill;
+
+  /// See [SkillEditScreen.initialName] and [SkillEditScreen.thenPrior].
+  final String? initialName;
+  final bool thenPrior;
 
   /// Every other skill, by name.
   final List<Skill> others;
@@ -82,7 +102,9 @@ class _SkillForm extends ConsumerStatefulWidget {
 }
 
 class _SkillFormState extends ConsumerState<_SkillForm> {
-  late final _name = TextEditingController(text: widget.skill?.name);
+  late final _name = TextEditingController(
+    text: widget.skill?.name ?? widget.initialName,
+  );
   late final _description = TextEditingController(
     text: widget.skill?.description,
   );
@@ -140,13 +162,19 @@ class _SkillFormState extends ConsumerState<_SkillForm> {
     final description = _description.text.trim();
     final skill = widget.skill;
     if (skill == null) {
-      await controller.create(
+      final id = await controller.create(
         name: _trimmed,
         primary: _primary!,
         secondary: _secondary,
         description: description.isEmpty ? null : description,
         links: _links,
       );
+      if (widget.thenPrior) {
+        // The new skill's prior experience goes in the entry form, which
+        // takes this page's place.
+        if (mounted) context.pushReplacement('/kayit/yeni?skill=$id&prior=1');
+        return;
+      }
     } else {
       await controller.update(
         skill.copyWith(
