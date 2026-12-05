@@ -82,8 +82,9 @@ class GoalWeekPlan {
   /// today; 0 unless [pace] is behind.
   final int behindSeconds;
 
-  /// Today's suggestion is more than a full working day
-  /// ([fullWorkDaySeconds]): catching up this week is not realistic.
+  /// Each study day left this week (today included when it is one) would
+  /// need more than a full working day ([fullWorkDaySeconds]): catching up
+  /// this week is not realistic. Also set on an off day.
   final bool catchUpHard;
   final bool hasDeadline;
   final int streakWeeks;
@@ -280,14 +281,17 @@ GoalWeekPlan goalWeekPlan(
   // What the goal still needs overall caps today's share: the minute
   // rounding of the week target can ask for more than is left.
   final goalLeft = goal.targetSeconds - realSeconds;
-  int? suggestion;
-  if (todayIsPlanDay && weekTarget > 0 && done < weekTarget && goalLeft > 0) {
+  // The share each study day left this week (today included when it is
+  // one) still needs; it decides a hard catch-up even on an off day.
+  int? catchUpShare;
+  if (weekTarget > 0 && done < weekTarget && goalLeft > 0) {
     final left = layout.planDaysInWeek(from: today);
     if (left > 0) {
       final share = _ceilToMinute(_ceilDiv(weekTarget - done, left));
-      suggestion = share < goalLeft ? share : goalLeft;
+      catchUpShare = share < goalLeft ? share : goalLeft;
     }
   }
+  final suggestion = todayIsPlanDay ? catchUpShare : null;
 
   var behind = 0;
   final WeekPace pace;
@@ -357,7 +361,7 @@ GoalWeekPlan goalWeekPlan(
     todayIsPlanDay: todayIsPlanDay,
     pace: pace,
     behindSeconds: behind,
-    catchUpHard: suggestion != null && suggestion > fullWorkDaySeconds,
+    catchUpHard: catchUpShare != null && catchUpShare > fullWorkDaySeconds,
     hasDeadline: deadline != null,
     streakWeeks: streak,
     pastWeeks: pastWeeks,

@@ -303,6 +303,32 @@ void main() {
       expect(p.hasDeadline, isTrue);
     });
 
+    test('an off day still sees a hard catch-up on the study days left', () {
+      // Study days Mon/Wed/Fri, deadline Friday, today Tuesday, nothing
+      // done this week: 40 h over Wed and Fri is 20 h a day.
+      final gFri = Goal(
+        id: 'g1',
+        skillId: 's1',
+        targetSeconds: 100 * h,
+        deadline: mon.addDays(4),
+        createdAt: DateTime.utc(2026, 11, 1),
+      );
+      for (final day in [mon.addDays(1), mon.addDays(3)]) {
+        final p = plan(
+          gFri,
+          real: 60 * h,
+          tracked: {mon.addDays(-7): 60 * h},
+          today: day,
+          created: mon.addDays(-7),
+          weekdays: const {1, 3, 5},
+        );
+        expect(p.todayIsPlanDay, isFalse);
+        expect(p.todaySuggestionSeconds, isNull);
+        expect(p.pace, WeekPace.behind);
+        expect(p.catchUpHard, isTrue, reason: '$day');
+      }
+    });
+
     test('a working day or less is not hard', () {
       final p = plan(
         g,
