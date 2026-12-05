@@ -15,6 +15,9 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **"Bu hafta" kartı ve haftalık plan:** Bugün ekranındaki kart, hedefin için bu haftanın payını, günlere dağılımını ve bugün ne kadarının yeteceğini gösterir. Çalışma günlerini istersen seçersin; seçmezsen plan her güne yayılır. Kart kıyaslarken suçlamaz: biraz geride kalırsan "toparlamak kolay" der; son tarihe yetişmek gerçekçi değilse bunu sakin bir dille söyler ve tarihi uzatmayı önerir.
 - **Hedef planı:** Bugün'deki "Bu hafta" kartına ya da yetenek sayfasındaki "Haftalık plan" düğmesine dokununca açılan ekranda haftalık ilerlemeni, geçen haftaları, gelecek haftaları ve üst üste kaç hafta hedefi tamamladığını görürsün.
 - **16 haftalık ısı haritası:** Her yeteneğin sayfasında son 16 haftanın hangi günlerinde çalıştığını gösteren bir ısı haritası ve bu haftanın haftalık ortalamayla karşılaştırması bulunur.
+- **Çini mozaiği:** Çalıştığın her süre, yeteneğinin statına göre renkli bir çini karosu olarak panoya eklenir. Pano dolunca bir kutlama görürsün; tamamlanan panolar Mozaik ekranında saklanır.
+- **Pas göstergesi:** Uzun süredir dokunmadığın yeteneklerin yanında listede bir pas halkası belirir; Bugün ekranı da "dinleniyor" diyerek nazikçe hatırlatır. Biraz çalışınca işaret kaybolur; hiçbir şey kaybetmezsin.
+- **Belgeler:** Belli seviyelere varınca belge kazanırsın: Çıraklık Belgesi (Sv. 25), Kalfalık Belgesi (Sv. 50) ve İcazetname (Sv. 99). Belgeyi ekranda görür, istersen paylaşabilirsin.
 - **Bildirimler:** Ayarlar → Bildirimler'de izin durumunu görür, bir deneme bildirimi gönderebilirsin. Android'de zamanlayıcı bildirimleri alarm saati gibi kurulur (zamanlayıcı çalışırken durum çubuğunda alarm simgesi görünür); Samsung telefonlarda zamanında gelmesi için pil ayarlarıyla ilgili ipucu da burada.
 - **Yedekleme:** Verini tek bir dosyaya yedekler, istediğinde geri yüklersin. Geri yüklemeyi bir kez geri alabilirsin.
 
@@ -25,7 +28,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 3. Telefonda dosyaya dokun. İstenirse "bilinmeyen kaynaklardan yüklemeye izin ver" ayarını aç.
 4. Kur ve uygulamayı aç.
 
-Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
+Yeni sürümü (0.2.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
 
 ## iPhone'a kurulum (TestFlight)
 
