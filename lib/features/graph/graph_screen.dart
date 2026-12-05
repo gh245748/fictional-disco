@@ -23,11 +23,15 @@ import 'graph_painter.dart';
 String _remaining(int seconds) =>
     seconds < 3600 ? formatDuration(seconds) : formatHours(seconds);
 
-/// The Ağ tab (§5.11): every active skill as a node, links as edges, with
+/// The Ağ view (§5.11): every active skill as a node, links as edges, with
 /// pan and pinch-zoom, stat filter chips, a tap-to-select info card, node
 /// dragging and long-press quick actions.
 class GraphScreen extends ConsumerStatefulWidget {
-  const GraphScreen({super.key});
+  const GraphScreen({super.key, this.embedded = false});
+
+  /// Inside Yetenekler: no scaffold of its own, and no title (the host
+  /// screen has one).
+  final bool embedded;
 
   /// The canvas inside the [InteractiveViewer] (canvas coordinates).
   static const canvasKey = ValueKey('graph-canvas');
@@ -175,7 +179,9 @@ class GraphScreenState extends ConsumerState<GraphScreen>
     final links = ref.watch(linksProvider).value;
     final settings = ref.watch(settingsProvider).value;
     if (views == null || links == null || settings == null) {
-      return const Scaffold(body: SizedBox.shrink());
+      return widget.embedded
+          ? const SizedBox.shrink()
+          : const Scaffold(body: SizedBox.shrink());
     }
     _controller.setData(views, links);
     final nodes = _controller.nodes;
@@ -183,26 +189,24 @@ class GraphScreenState extends ConsumerState<GraphScreen>
     if (hasGraph) _ensureTicking();
     _syncPulse(hasGraph: hasGraph);
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              skills: nodes.length,
-              links: _controller.edges.length,
-              rate: settings.bonusRateBp / 10000,
-            ),
-            if (hasGraph) ...[
-              _FilterChips(selected: _controller.filter, onSelect: _setFilter),
-              Expanded(child: _canvas(settings.bonusRateBp)),
-            ] else
-              const _EmptyState(),
-          ],
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(
+          skills: nodes.length,
+          links: _controller.edges.length,
+          rate: settings.bonusRateBp / 10000,
+          embedded: widget.embedded,
         ),
-      ),
+        if (hasGraph) ...[
+          _FilterChips(selected: _controller.filter, onSelect: _setFilter),
+          Expanded(child: _canvas(settings.bonusRateBp)),
+        ] else
+          const _EmptyState(),
+      ],
     );
+    if (widget.embedded) return body;
+    return Scaffold(body: SafeArea(bottom: false, child: body));
   }
 
   Widget _canvas(int bonusRateBp) => LayoutBuilder(
@@ -343,20 +347,22 @@ class _Header extends StatelessWidget {
     required this.skills,
     required this.links,
     required this.rate,
+    required this.embedded,
   });
 
   final int skills;
   final int links;
   final double rate;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+    padding: EdgeInsets.fromLTRB(20, embedded ? 8 : 20, 20, 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        const Text('Yetenek Ağı', style: MeskType.screenTitle),
+        if (!embedded) const Text('Yetenek Ağı', style: MeskType.screenTitle),
         Text(
           '$skills yetenek · $links bağlantı · '
           'bağ bonusu ${formatPercent(rate)}',

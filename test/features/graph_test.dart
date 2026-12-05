@@ -82,7 +82,7 @@ Offset _nodeCenter(WidgetTester t, String id) =>
 /// Opens the Ağ tab and waits until the settled layout is saved, so no
 /// save is left to run while the test tears the database down.
 Future<void> _openGraph(WidgetTester t, MeskDb db) async {
-  await pumpMeskApp(t, db, '/ag');
+  await pumpMeskApp(t, db, '/yetenekler?gorunum=ag');
   await t.pump(const Duration(seconds: 1));
 }
 
@@ -436,7 +436,7 @@ void main() {
     testWidgets('tap selects and shows card', (t) async {
       final db = await openTestDb(t);
       await _openGraph(t, db);
-      expect(find.text('Yetenek Ağı'), findsOneWidget);
+      expect(find.text('Yetenek Ağı'), findsNothing);
       expect(
         find.text('13 yetenek · 14 bağlantı · bağ bonusu %10'),
         findsOneWidget,
@@ -551,7 +551,7 @@ void main() {
       await t.pumpAndSettle();
       expect(currentLocation(t), '/yetenekler/gitar');
 
-      t.container().read(routerProvider).go('/ag');
+      t.container().read(routerProvider).go('/yetenekler?gorunum=ag');
       await t.pumpAndSettle();
       await t.longPressAt(_nodeCenter(t, 'gitar'));
       await t.pumpAndSettle();
@@ -654,7 +654,7 @@ void main() {
 
       final db = await openTestDb(t, seed: withLegend);
       await pumpMeskApp(t, db, '/bugun');
-      t.container().read(routerProvider).go('/ag');
+      t.container().read(routerProvider).go('/yetenekler?gorunum=ag');
       for (var i = 0; i < 300; i++) {
         await t.pump(const Duration(milliseconds: 16));
       }

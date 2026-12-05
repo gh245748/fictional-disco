@@ -905,6 +905,7 @@ class AppSettings {
     this.onboarded = false,
     this.rustSnoozedUntil = const {},
     this.seenCertificates = const {},
+    this.skillsView = 'liste',
   });
 
   factory AppSettings.fromJson(Map<String, Object?> j) => AppSettings(
@@ -927,6 +928,7 @@ class AppSettings {
     seenCertificates: {
       for (final k in (j['seenCertificates'] as List?) ?? const []) k as String,
     },
+    skillsView: (j['skillsView'] as String?) ?? 'liste',
   );
 
   static const AppSettings defaults = AppSettings();
@@ -949,6 +951,9 @@ class AppSettings {
   /// Keys of the certificates (and seals) the user has been told about.
   final Set<String> seenCertificates;
 
+  /// The Yetenekler view last chosen: 'liste' or 'ag'.
+  final String skillsView;
+
   AppSettings copyWith({
     int? bonusRateBp,
     int? dayStartHour,
@@ -961,6 +966,7 @@ class AppSettings {
     bool? onboarded,
     Map<String, LocalDay>? rustSnoozedUntil,
     Set<String>? seenCertificates,
+    String? skillsView,
   }) => AppSettings(
     bonusRateBp: bonusRateBp ?? this.bonusRateBp,
     dayStartHour: dayStartHour ?? this.dayStartHour,
@@ -976,6 +982,7 @@ class AppSettings {
     onboarded: onboarded ?? this.onboarded,
     rustSnoozedUntil: rustSnoozedUntil ?? this.rustSnoozedUntil,
     seenCertificates: seenCertificates ?? this.seenCertificates,
+    skillsView: skillsView ?? this.skillsView,
   );
 
   Map<String, Object?> toJson() => {
@@ -992,6 +999,7 @@ class AppSettings {
       for (final e in rustSnoozedUntil.entries) e.key: e.value.toIso(),
     },
     'seenCertificates': seenCertificates.toList(),
+    'skillsView': skillsView,
   };
 
   @override
@@ -1016,7 +1024,8 @@ class AppSettings {
       const SetEquality<String>().equals(
         other.seenCertificates,
         seenCertificates,
-      );
+      ) &&
+      other.skillsView == skillsView;
 
   @override
   int get hashCode => Object.hash(
@@ -1031,5 +1040,6 @@ class AppSettings {
     onboarded,
     const MapEquality<String, LocalDay>().hash(rustSnoozedUntil),
     const SetEquality<String>().hash(seenCertificates),
+    skillsView,
   );
 }

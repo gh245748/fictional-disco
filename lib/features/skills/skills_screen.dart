@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/views.dart';
+import '../../data/kv_repo.dart';
 import '../../domain/format.dart';
 import '../../domain/stats.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/stat_dot.dart';
+import '../graph/graph_screen.dart';
 import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
 
@@ -50,9 +52,17 @@ List<SkillView> sortSkillViews(Iterable<SkillView> views, SkillSort sort) {
 }
 
 /// The Yetenekler tab: every skill, sorted or grouped by stat, with archived
-/// skills in a collapsible section.
+/// skills in a collapsible section; a Liste / Ağ switch shows the skill graph
+/// instead.
 class SkillsScreen extends ConsumerStatefulWidget {
-  const SkillsScreen({super.key});
+  const SkillsScreen({super.key, this.view});
+
+  /// The segmented control under the header.
+  static const switchKey = ValueKey('skills-view-switch');
+
+  /// 'liste' or 'ag' (the `gorunum` query parameter); null keeps the view
+  /// remembered in the settings.
+  final String? view;
 
   @override
   ConsumerState<SkillsScreen> createState() => _SkillsScreenState();
@@ -63,11 +73,41 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   bool _group = false;
   bool _archiveOpen = false;
 
+  /// The view picked here or by a link; until then the saved one is used.
+  String? _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _picked = _valid(widget.view);
+  }
+
+  @override
+  void didUpdateWidget(SkillsScreen old) {
+    super.didUpdateWidget(old);
+    final link = _valid(widget.view);
+    if (link != null && link != _valid(old.view)) _picked = link;
+  }
+
+  static String? _valid(String? v) => v == 'liste' || v == 'ag' ? v : null;
+
+  bool get _graph =>
+      (_picked ?? ref.watch(settingsProvider).value?.skillsView) == 'ag';
+
+  Future<void> _setView(String view) async {
+    setState(() => _picked = view);
+    final settings = ref.read(settingsProvider).value;
+    if (settings == null || settings.skillsView == view) return;
+    await KvRepo(ref.read(dbProvider))
+        .saveSettings(settings.copyWith(skillsView: view));
+  }
+
   void _create() => context.push('/yetenekler/yeni');
 
   @override
   Widget build(BuildContext context) {
     final views = ref.watch(skillViewsProvider);
+    final graph = _graph;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -76,7 +116,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
           error: (_, _) => const Center(
             child: Text('Yetenekler yüklenemedi.', style: MeskType.caption),
           ),
-          data: _content,
+          data: (all) => graph ? _graphView(all) : _content(all),
         ),
       ),
     );
@@ -95,21 +135,8 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            const Text('Yetenekler', style: MeskType.screenTitle),
-            if (all.isNotEmpty)
-              MeskPrimaryButton(
-                label: 'Yeni yetenek',
-                icon: Icons.add,
-                onPressed: _create,
-              ),
-          ],
-        ),
+        _header(all),
+        if (all.isNotEmpty) ...[const SizedBox(height: 16), _viewSwitch()],
         if (all.isEmpty)
           _empty()
         else ...[
@@ -133,6 +160,43 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
       ],
     );
   }
+
+  /// The graph under the header and the switch.
+  Widget _graphView(List<SkillView> all) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_header(all), const SizedBox(height: 16), _viewSwitch()],
+        ),
+      ),
+      const Expanded(child: GraphScreen(embedded: true)),
+    ],
+  );
+
+  Widget _header(List<SkillView> all) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 12,
+    runSpacing: 12,
+    children: [
+      const Text('Yetenekler', style: MeskType.screenTitle),
+      if (all.isNotEmpty)
+        MeskPrimaryButton(
+          label: 'Yeni yetenek',
+          icon: Icons.add,
+          onPressed: _create,
+        ),
+    ],
+  );
+
+  Widget _viewSwitch() => _ViewSwitch(
+    key: SkillsScreen.switchKey,
+    graph: _graph,
+    onChanged: (graph) => _setView(graph ? 'ag' : 'liste'),
+  );
 
   Widget _empty() => Padding(
     padding: const EdgeInsets.only(top: 48),
@@ -218,6 +282,62 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
     if (_archiveOpen)
       for (final v in archived) _SkillRow(view: v),
   ];
+}
+
+/// The Liste / Ağ segmented control; each segment is 44 px tall.
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({super.key, required this.graph, required this.onChanged});
+
+  final bool graph;
+  final ValueChanged<bool> onChanged;
+
+  Widget _segment(String label, {required bool on, required bool value}) =>
+      Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onChanged(value),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? MeskColors.chipSelected : null,
+                borderRadius: BorderRadius.circular(8),
+                border: on ? Border.all(color: MeskColors.accent) : null,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                style: MeskType.body14.copyWith(
+                  color: on ? MeskColors.accent : MeskColors.muted,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: MeskColors.surface,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: MeskColors.surfaceBorder),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        spacing: 2,
+        children: [
+          _segment('Liste', on: !graph, value: false),
+          _segment('Ağ', on: graph, value: true),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SkillRow extends ConsumerWidget {

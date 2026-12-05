@@ -8,6 +8,8 @@ import 'package:mesk/app/providers.dart';
 import 'package:mesk/app/router.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/habits_repo.dart';
+import 'package:mesk/data/kv_repo.dart';
+import 'package:mesk/features/graph/graph_screen.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/models.dart';
@@ -340,6 +342,63 @@ void main() {
     );
     expect((await t.runAsync(() => habits.get('h-erken')))!.archivedAt, isNull);
   });
+
+  testWidgets('Liste / Ağ switch shows the graph and remembers it', (t) async {
+    final db = await _demoDb(t);
+    await _pumpApp(t, db, '/yetenekler');
+    expect(find.byType(GraphScreen), findsNothing);
+    final switchRect = t.getRect(find.byKey(SkillsScreen.switchKey));
+    expect(switchRect.height, greaterThanOrEqualTo(44));
+    expect(t.getSize(find.text('Ağ')).height, greaterThan(0));
+
+    await t.tap(
+      find.descendant(
+        of: find.byKey(SkillsScreen.switchKey),
+        matching: find.text('Ağ'),
+      ),
+    );
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(find.byType(GraphScreen), findsOneWidget);
+    expect((await t.runAsync(() => KvRepo(db).settings()))!.skillsView, 'ag');
+    // The graph starts below the switch.
+    expect(
+      t.getRect(find.byKey(GraphScreen.canvasKey)).top,
+      greaterThanOrEqualTo(switchRect.bottom),
+    );
+
+    // Next open: the remembered view comes back.
+    t.container().read(routerProvider).go('/bugun');
+    await t.pumpAndSettle();
+    t.container().read(routerProvider).go('/yetenekler');
+    await t.pumpAndSettle();
+    expect(find.byType(GraphScreen), findsOneWidget);
+
+    await t.tap(
+      find.descendant(
+        of: find.byKey(SkillsScreen.switchKey),
+        matching: find.text('Liste'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(GraphScreen), findsNothing);
+    expect(find.text('Son çalışılan'), findsOneWidget);
+    expect(
+      (await t.runAsync(() => KvRepo(db).settings()))!.skillsView,
+      'liste',
+    );
+  });
+
+  testWidgets('skills graph', (t) async {
+    final db = await _demoDb(t);
+    await pumpPhone(
+      t,
+      const SkillsScreen(view: 'ag'),
+      overrides: appOverrides(db, demoClock()),
+    );
+    await t.pump(const Duration(seconds: 1));
+    await expectGolden(t, 'skills_graph');
+  }, tags: 'golden');
 
   testWidgets('skills list', (t) async {
     final db = await _demoDb(t);

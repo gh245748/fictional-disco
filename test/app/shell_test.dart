@@ -10,9 +10,11 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/entries/entry_form_screen.dart';
 import 'package:mesk/features/graph/graph_screen.dart';
+import 'package:mesk/features/hesapla/hesapla_screen.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
 import 'package:mesk/ui/theme.dart';
 
+import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
 
@@ -66,7 +68,13 @@ void main() {
     await _pumpApp(t, db);
     expect(_location(t), '/bugun');
     expect(find.byType(MeskShell), findsOneWidget);
-    for (final label in ['Bugün', 'Yetenekler', 'Odak', 'Ağ', 'Karakter']) {
+    for (final label in [
+      'Bugün',
+      'Yetenekler',
+      'Odak',
+      'Hesapla',
+      'Karakter',
+    ]) {
       expect(
         find.descendant(of: find.byType(MeskShell), matching: find.text(label)),
         findsWidgets,
@@ -74,12 +82,32 @@ void main() {
     }
     expect(_labelColor(t, 'Yetenekler'), MeskColors.faint);
 
-    await t.tap(find.text('Ağ'));
+    await t.tap(find.text('Hesapla'));
     await t.pumpAndSettle();
-    expect(_location(t), '/ag');
-    expect(find.byType(GraphScreen), findsOneWidget);
+    expect(_location(t), '/hesapla');
+    expect(find.byType(HesaplaScreen), findsOneWidget);
     final nav = t.getSize(find.byKey(MeskShell.navKey));
     expect(nav.height, 72);
+  });
+
+  testWidgets('/hesapla?skill= preselects the skill', (t) async {
+    final db = await _db(t, onboarded: true);
+    await _pumpApp(t, db);
+    t.container().read(routerProvider).go('/hesapla?skill=okuma');
+    await t.pumpAndSettle();
+    expect(
+      t.widget<HesaplaScreen>(find.byType(HesaplaScreen)).skillId,
+      'okuma',
+    );
+  });
+
+  testWidgets('/ag redirects to Yetenekler with Ağ', (t) async {
+    final db = await _db(t, onboarded: true);
+    await _pumpApp(t, db);
+    t.container().read(routerProvider).go('/ag');
+    await t.pumpAndSettle();
+    expect(_location(t), '/yetenekler?gorunum=ag');
+    expect(find.byType(GraphScreen), findsOneWidget);
   });
 
   testWidgets('nav marks the active tab in accent', (t) async {
@@ -119,6 +147,10 @@ void main() {
 
     final nav = find.byKey(MeskShell.navKey);
     expect(t.getSize(nav).height, 72);
+    expect(
+      find.descendant(of: nav, matching: find.text('Hesapla')),
+      findsOneWidget,
+    );
     final navRect = t.getRect(nav);
     for (final (label, _) in MeskShell.tabs) {
       final text = find.descendant(of: nav, matching: find.text(label));
@@ -146,4 +178,17 @@ void main() {
       }
     }
   });
+
+  testWidgets('shell at text scale 1.3 with the Ağ view', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/ag');
+    await t.pump(const Duration(seconds: 1));
+    expect(t.takeException(), isNull);
+    await expectLater(
+      find.byType(MeskApp),
+      matchesGoldenFile('goldens/shell_ag_scale13.png'),
+    );
+  }, tags: 'golden');
 }

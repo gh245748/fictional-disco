@@ -210,6 +210,15 @@ void main() {
     expect(s, AppSettings.defaults);
   });
 
+  test('AppSettings without skillsView parses as liste; round-trips ag', () {
+    final j = AppSettings.defaults.toJson()..remove('skillsView');
+    expect(AppSettings.fromJson(j).skillsView, 'liste');
+    final ag = const AppSettings(skillsView: 'ag');
+    expect(AppSettings.fromJson(ag.toJson()).skillsView, 'ag');
+    expect(ag.copyWith(skillsView: 'liste').skillsView, 'liste');
+    expect(ag, isNot(AppSettings.defaults));
+  });
+
   test('AppSettings serializes snooze as ISO days and seen as a list', () {
     final j = const AppSettings(
       rustSnoozedUntil: {'s': day},

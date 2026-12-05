@@ -9,9 +9,9 @@ import '../features/entries/entry_form_screen.dart';
 import '../features/focus/focus_screen.dart';
 import '../features/goals/goal_edit_screen.dart';
 import '../features/goals/goal_plan_screen.dart';
-import '../features/graph/graph_screen.dart';
 import '../features/habits/habit_edit_screen.dart';
 import '../features/habits/habits_screen.dart';
+import '../features/hesapla/hesapla_screen.dart';
 import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
@@ -69,12 +69,23 @@ GoRouter buildRouter(Ref ref) {
     },
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/bugun'),
+      // The graph lives inside Yetenekler now; old links still work.
+      GoRoute(path: '/ag', redirect: (_, _) => '/yetenekler?gorunum=ag'),
       GoRoute(path: '/baslangic', builder: (_, _) => const OnboardingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MeskShell(navigationShell: shell),
         branches: [
           tab('/bugun', 'Bugün', screen: TodayScreen.new),
-          tab('/yetenekler', 'Yetenekler', screen: SkillsScreen.new),
+          // Query parameter: `gorunum=ag` opens the Ağ view.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/yetenekler',
+                builder: (_, state) =>
+                    SkillsScreen(view: state.uri.queryParameters['gorunum']),
+              ),
+            ],
+          ),
           // Query parameter: `skill` (skill id to preselect).
           StatefulShellBranch(
             routes: [
@@ -85,7 +96,16 @@ GoRouter buildRouter(Ref ref) {
               ),
             ],
           ),
-          tab('/ag', 'Ağ', screen: GraphScreen.new),
+          // Query parameter: `skill` (skill id to preselect).
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/hesapla',
+                builder: (_, state) =>
+                    HesaplaScreen(skillId: state.uri.queryParameters['skill']),
+              ),
+            ],
+          ),
           tab('/karakter', 'Karakter', screen: CharacterScreen.new),
         ],
       ),

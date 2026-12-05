@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The five tab icons of the Klasik mockup, drawn from its SVG paths
 /// (24-unit viewBox, 1.5 stroke).
-enum NavGlyph { bugun, yetenekler, odak, ag, karakter }
+enum NavGlyph { bugun, yetenekler, odak, hesapla, karakter }
 
 class NavIcon extends StatelessWidget {
   const NavIcon(this.glyph, {super.key, required this.color, this.size = 22});
@@ -85,16 +85,19 @@ class _NavIconPainter extends CustomPainter {
       13,
       7,
     )..addPath(_lines([(12, 13, 12, 9.5), (10, 3, 14, 3)]), Offset.zero),
-    // Three linked nodes.
-    NavGlyph.ag =>
-      _circle(6, 7, 2.2)
-        ..addPath(_circle(18, 6, 2.2), Offset.zero)
-        ..addPath(_circle(12, 17, 2.6), Offset.zero)
+    // Calculator: a body, a display and a key grid.
+    NavGlyph.hesapla =>
+      (Path()
+          ..addRRect(RRect.fromLTRBR(5, 3, 19, 21, const Radius.circular(2.5))))
+        ..addPath(_lines([(8, 7.5, 16, 7.5)]), Offset.zero)
         ..addPath(
           _lines([
-            (7.4, 9, 10.8, 14.8),
-            (16.8, 8, 13.2, 14.6),
-            (8.2, 6.8, 15.8, 6.2),
+            (8.5, 12, 8.6, 12),
+            (12, 12, 12.1, 12),
+            (15.4, 12, 15.5, 12),
+            (8.5, 16, 8.6, 16),
+            (12, 16, 12.1, 16),
+            (15.4, 16, 15.5, 16),
           ]),
           Offset.zero,
         ),
