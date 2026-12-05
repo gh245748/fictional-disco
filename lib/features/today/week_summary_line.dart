@@ -15,10 +15,9 @@ String? weekChangeText(WeekSummary s) {
   if (s.thisWeek > 2 * last) return 'geçen haftanın iki katından fazla';
   final n = ((s.thisWeek - last) * 100 / last).round();
   if (n > 0) return 'geçen haftadan %$n fazla';
-  // Number and unit stay together ("26\u00A0sa 46\u00A0dk") so a wrap never
-  // strands a unit.
-  final span = formatDuration(last)
-      .replaceAllMapped(RegExp(r'(\d+) '), (m) => '${m[1]}\u00A0');
+  // The whole duration stays on one line ("26\u00A0sa\u00A046\u00A0dk") so a
+  // wrap happens before it, never inside it.
+  final span = formatDuration(last).replaceAll(' ', '\u00A0');
   return 'Geçen hafta bu güne kadar: $span';
 }
 
