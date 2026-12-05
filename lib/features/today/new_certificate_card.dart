@@ -58,7 +58,7 @@ class NewCertificateCard extends ConsumerWidget {
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.close, size: 18, color: MeskColors.muted),
-            onPressed: () => _markSeen(ref),
+            onPressed: () => _markSeen(ref).ignore(),
           ),
         ],
       ),

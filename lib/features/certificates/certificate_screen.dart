@@ -14,7 +14,7 @@ import 'certificate_providers.dart';
 import 'certificate_view.dart';
 
 /// `/belge/:skillId/:kind`: one certificate, full screen, with "Paylaş",
-/// which shares it as a PNG.
+/// which shares it as a PNG. Opening it marks it (and its seals) seen.
 class CertificateScreen extends ConsumerStatefulWidget {
   const CertificateScreen({
     super.key,
@@ -34,6 +34,23 @@ class CertificateScreen extends ConsumerStatefulWidget {
 class _CertificateScreenState extends ConsumerState<CertificateScreen> {
   final _boundary = GlobalKey();
   bool _sharing = false;
+
+  /// The [Certificate.seenKeys] already marked seen from this screen.
+  String? _marked;
+
+  /// Marks [c] and its seals seen once it is on screen; other certificates
+  /// stay unseen.
+  void _markSeen(Certificate c) {
+    final keys = c.seenKeys.join(',');
+    if (_marked == keys) return;
+    _marked = keys;
+    final seen = ref.read(settingsProvider).value?.seenCertificates;
+    if (seen != null && c.seenKeys.every(seen.contains)) return;
+    final db = ref.read(dbProvider);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => markCertificatesSeen(db, [c]).ignore(),
+    );
+  }
 
   Future<void> _share() async {
     final sharer = ref.read(certificateSharerProvider);
@@ -81,6 +98,7 @@ class _CertificateScreenState extends ConsumerState<CertificateScreen> {
         ),
       );
     }
+    _markSeen(certificate);
     final clock = ref.watch(clockProvider);
     final name = character.value?.name ?? '';
     final started = certificate.startedAt;

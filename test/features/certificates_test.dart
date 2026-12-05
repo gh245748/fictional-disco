@@ -141,6 +141,16 @@ Future<void> _seedOneUnseen(MeskDb db) async {
   );
 }
 
+/// The demo data with Fitness' certificate seen: Okuma's and Yazılım's are
+/// new.
+Future<void> _seedTwoUnseen(MeskDb db) async {
+  await seedDemo(db);
+  final kv = KvRepo(db);
+  await kv.saveSettings(
+    (await kv.settings()).copyWith(seenCertificates: {'fitness:cirak'}),
+  );
+}
+
 /// The demo data with Hitabet raised past Sv. 25.
 Future<void> _seedHitabet25(MeskDb db) async {
   await seedDemo(db);
@@ -437,6 +447,40 @@ void main() {
       final seen = (await t.runAsync(() => KvRepo(db).settings()))!
           .seenCertificates;
       expect(seen, {'yazilim:cirak', 'fitness:cirak', 'okuma:cirak'});
+    });
+
+    testWidgets('opening the only new certificate marks it seen', (t) async {
+      final db = await openTestDb(t, seed: _seedOneUnseen);
+      await pumpMeskApp(t, db, '/bugun');
+      expect(find.text('Yeni belgen var: Okuma · Çıraklık'), findsOneWidget);
+
+      await pushRoute(t, '/belge/okuma/cirak');
+      await _settleDb(t);
+      final seen = (await t.runAsync(() => KvRepo(db).settings()))!
+          .seenCertificates;
+      expect(seen, {'yazilim:cirak', 'fitness:cirak', 'okuma:cirak'});
+
+      t.container().read(routerProvider).go('/bugun');
+      await t.pumpAndSettle();
+      expect(find.byType(NewCertificateCard), findsNothing);
+    });
+
+    testWidgets('opening one of two new certificates leaves the other', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seedTwoUnseen);
+      await pumpMeskApp(t, db, '/bugun');
+      expect(find.text('2 belgen hazır'), findsOneWidget);
+
+      await pushRoute(t, '/belge/okuma/cirak');
+      await _settleDb(t);
+      final seen = (await t.runAsync(() => KvRepo(db).settings()))!
+          .seenCertificates;
+      expect(seen, {'fitness:cirak', 'okuma:cirak'});
+
+      t.container().read(routerProvider).go('/bugun');
+      await t.pumpAndSettle();
+      expect(find.text('Yeni belgen var: Yazılım · Çıraklık'), findsOneWidget);
     });
 
     testWidgets('a new seal makes the icazetname new again', (t) async {
