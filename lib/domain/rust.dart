@@ -5,7 +5,7 @@ import 'models.dart';
 /// Tracked seconds a logical day needs to count as a working day.
 const int workingDaySeconds = 600;
 
-/// The window, in days ending today, that sets a skill's own rhythm.
+/// The window, in days ending on the last working day, that sets a skill's own rhythm.
 const int _windowDays = 56;
 const int _defaultThresholdDays = 14;
 const int _minThresholdDays = 7;
@@ -47,12 +47,15 @@ List<LocalDay> workingDaysOf(
 }
 
 /// Days of rest after which [workingDays] (ascending) start to rust: twice
-/// the median gap between the working days of the last 56 days, clamped to
-/// 7..30. 14 when fewer than 3 of them fall in that window.
-int rustThresholdDays(List<LocalDay> workingDays, LocalDay today) {
+/// the median gap between the working days of the 56 days ending on the last
+/// one (inclusive), clamped to 7..30. 14 when fewer than 3 fall in that
+/// window. Resting does not move the window, so it cannot erode the rhythm.
+int rustThresholdDays(List<LocalDay> workingDays) {
+  if (workingDays.isEmpty) return _defaultThresholdDays;
+  final last = workingDays.last;
   final window = [
     for (final d in workingDays)
-      if (d.daysUntil(today) < _windowDays && d.compareTo(today) <= 0) d,
+      if (d.daysUntil(last) < _windowDays) d,
   ];
   if (window.length < 3) return _defaultThresholdDays;
   final gaps = [
@@ -76,7 +79,7 @@ SkillRust? rustFor(
   final days = workingDaysOf(skill.id, entries, dayStartHour);
   if (days.isEmpty) return null;
   final resting = days.last.daysUntil(today);
-  final threshold = rustThresholdDays(days, today);
+  final threshold = rustThresholdDays(days);
   if (resting < threshold) return null;
   final shade = resting >= 3 * threshold
       ? RustShade.deep

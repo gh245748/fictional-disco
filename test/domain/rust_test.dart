@@ -67,27 +67,53 @@ void main() {
   });
 
   test('default threshold is 14', () {
-    expect(rustThresholdDays(_days([10, 20]), _today), 14);
-    expect(rustThresholdDays(const [], _today), 14);
+    expect(rustThresholdDays(_days([10, 20])), 14);
+    expect(rustThresholdDays(const []), 14);
   });
 
   test('threshold is twice the median gap, clamped', () {
     // Every 7 days: 0, 7, 14, 21.
-    expect(rustThresholdDays(_days([0, 7, 14, 21]), _today), 14);
+    expect(rustThresholdDays(_days([0, 7, 14, 21])), 14);
     // Every 2 days: 0, 2, 4, 6 -> 4 clamped up to 7.
-    expect(rustThresholdDays(_days([0, 2, 4, 6]), _today), 7);
-    // Every 20 days, latest 30 days ago: -30, -50 inside the 56 days, -70
-    // outside -> only 2 inside -> default 14.
-    expect(rustThresholdDays(_days([30, 50, 70]), _today), 14);
+    expect(rustThresholdDays(_days([0, 2, 4, 6])), 7);
+    // Only 2 working days in total -> default 14.
+    expect(rustThresholdDays(_days([30, 50])), 14);
+    // The window ends on the last working day: -30 is the last, -100 lies
+    // 70 days before it -> only 1 inside -> default 14.
+    expect(rustThresholdDays(_days([30, 100])), 14);
+    // Resting does not erode the rhythm: every 21 days, last 40 days ago.
+    expect(rustThresholdDays(_days([40, 61, 82])), 30);
     // Every 18 days, 4 inside: 0, 18, 36, 54 -> 36 clamped down to 30.
-    expect(rustThresholdDays(_days([0, 18, 36, 54]), _today), 30);
+    expect(rustThresholdDays(_days([0, 18, 36, 54])), 30);
+  });
+
+  test('slow rhythms keep their own threshold while resting', () {
+    // Steady working days every [g] days, the last one [rest] days ago.
+    SkillRust? every(int g, int rest) => rustFor(
+      _skill(),
+      [for (var i = 0; i < 5; i++) _e(rest + i * g)],
+      _today,
+      0,
+    );
+    // Every 15 days -> T = 30: nothing at 29, light at 30.
+    expect(every(15, 29), isNull);
+    expect(every(15, 30)!.thresholdDays, 30);
+    expect(every(15, 30)!.shade, RustShade.light);
+    // Every 14 days -> T = 28: light at 28, not noticeable.
+    expect(every(14, 27), isNull);
+    expect(every(14, 28)!.thresholdDays, 28);
+    expect(every(14, 28)!.shade, RustShade.light);
+    // Every 21 days (3 inside the window) -> T = 30.
+    expect(every(21, 30)!.thresholdDays, 30);
+    // Every 18 days, last one 20 days ago -> not rusty yet.
+    expect(every(18, 20), isNull);
   });
 
   test('threshold uses the median, not the mean', () {
     // Gaps 3, 3, 20 -> median 3 -> 6 -> clamped to 7. (Mean would be 8.67.)
-    expect(rustThresholdDays(_days([0, 3, 6, 26]), _today), 7);
+    expect(rustThresholdDays(_days([0, 3, 6, 26])), 7);
     // Gaps 4, 10 -> even count, median 7 -> 14.
-    expect(rustThresholdDays(_days([0, 4, 14]), _today), 14);
+    expect(rustThresholdDays(_days([0, 4, 14])), 14);
   });
 
   test('shades', () {
