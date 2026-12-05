@@ -25,6 +25,19 @@ void main() {
     expect(statColor(Stat.irade), const Color(0xFFADA491));
   });
 
+  test('mosaic tile colors are muted, distinct and readable on dark', () {
+    final tiles = [for (final s in Stat.values) MeskColors.statTile(s)];
+    expect(tiles.toSet(), hasLength(6));
+    for (final c in [...tiles, MeskColors.rust]) {
+      // None brighter than the gold accent, all visible on the background.
+      expect(
+        c.computeLuminance(),
+        lessThan(MeskColors.accent.computeLuminance()),
+      );
+      expect(contrastRatio(c, MeskColors.bg), greaterThanOrEqualTo(3));
+    }
+  });
+
   test('type scale matches spec', () {
     void check(
       TextStyle s,

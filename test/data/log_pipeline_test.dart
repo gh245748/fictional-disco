@@ -608,4 +608,50 @@ void main() {
     await pipeline.recomputeAll();
     expect(await snapshot(), first);
   });
+
+  group('mosaic panels', () {
+    List<Celebration> panelCards(PipelineResult r) => [
+      for (final c in r.celebrations)
+        if (c.kind == CelebrationKind.panelComplete) c,
+    ];
+
+    test('logging the entry that completes a panel yields one panelComplete '
+        'celebration with panel 1', () async {
+      await addSkill('A');
+      // 119 tiles of existing work, written directly.
+      await EntriesRepo(db).put(entry('old', 'A', 119 * 1500));
+
+      final result = await pipeline.saveEntry(entry('e1', 'A', 1500));
+
+      final cards = panelCards(result);
+      expect(cards, hasLength(1));
+      expect(cards.single.panel, 1);
+    });
+
+    // The brief's "3-hour entry" cannot cross two boundaries (3 h is 7
+    // tiles, panels are 120 apart); this entry crosses both 120 and 240.
+    test('an entry crossing two panel boundaries yields two', () async {
+      await addSkill('A');
+      await EntriesRepo(db).put(entry('old', 'A', 119 * 1500));
+
+      final result = await pipeline.saveEntry(entry('e1', 'A', 121 * 1500));
+
+      expect(panelCards(result).map((c) => c.panel), [1, 2]);
+    });
+
+    test('deleting does not celebrate', () async {
+      await addSkill('A');
+      await pipeline.saveEntry(entry('e1', 'A', 120 * 1500));
+      final result = await pipeline.deleteEntry('e1');
+
+      expect(panelCards(result), isEmpty);
+    });
+
+    test('a log that adds tiles but no panel shows no panel card', () async {
+      await addSkill('A');
+      final result = await pipeline.saveEntry(entry('e1', 'A', 3 * _hour));
+
+      expect(panelCards(result), isEmpty);
+    });
+  });
 }

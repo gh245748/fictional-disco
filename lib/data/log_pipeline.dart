@@ -7,6 +7,7 @@ import '../domain/habits.dart';
 import '../domain/level_curve.dart';
 import '../domain/level_events.dart';
 import '../domain/models.dart';
+import '../domain/mosaic.dart';
 import '../domain/stat_calc.dart';
 import '../domain/stats.dart';
 import '../domain/timer_machine.dart';
@@ -22,7 +23,8 @@ import 'skills_repo.dart';
 class PipelineResult {
   const PipelineResult(this.celebrations);
 
-  /// Level and tier cards, then goal cards, then achievement cards.
+  /// Level and tier cards, then goal cards, then mosaic panel cards, then
+  /// achievement cards.
   final List<Celebration> celebrations;
 }
 
@@ -57,6 +59,11 @@ class _Snapshot {
   late final Map<String, SkillTotals> totals = computeTotals(entries, awards);
 
   SkillTotals totalsOf(String skillId) => totals[skillId] ?? SkillTotals.zero;
+
+  /// Finished mosaic panels. Tile colors do not matter for the count.
+  late final int completedMosaicPanels = completedPanels(
+    mosaicTiles(entries, const {}).length,
+  );
 }
 
 /// The single place every XP-changing mutation goes through (§6.2): it writes
@@ -294,7 +301,12 @@ class LogPipeline {
     );
     final goalCards = await _completeGoals(txn, after, now);
     final achievementCards = await _unlockAchievements(txn, after, now);
-    return PipelineResult([...levelCards, ...goalCards, ...achievementCards]);
+    return PipelineResult([
+      ...levelCards,
+      ...goalCards,
+      ..._panelCards(before, after),
+      ...achievementCards,
+    ]);
   });
 
   Future<List<Celebration>> _settleLevels(
@@ -366,6 +378,17 @@ class LogPipeline {
       diffLevels(xpBefore, xpAfter, bonusOnlySkillIds: bonusOnly),
     );
   }
+
+  /// One card per mosaic panel the mutation finished. Fewer panels (after a
+  /// delete or a shortened entry) show nothing.
+  List<Celebration> _panelCards(_Snapshot before, _Snapshot after) => [
+    for (
+      var n = before.completedMosaicPanels + 1;
+      n <= after.completedMosaicPanels;
+      n++
+    )
+      Celebration(kind: CelebrationKind.panelComplete, panel: n),
+  ];
 
   Future<List<Celebration>> _completeGoals(
     Transaction txn,

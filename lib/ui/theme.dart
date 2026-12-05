@@ -33,6 +33,20 @@ abstract final class MeskColors {
 
   /// [bg] at 88 % behind celebration cards.
   static const Color scrim = Color(0xE00E0D0C);
+
+  /// Muted copper of a resting skill's patina.
+  static const Color rust = Color(0xFFA4704C);
+
+  /// Glazed mosaic tile of a stat: muted İznik tones, all darker than
+  /// [accent] so the gold ornament stays on top.
+  static Color statTile(Stat s) => switch (s) {
+    Stat.zihin => const Color(0xFF4A6C9E), // cobalt
+    Stat.beden => const Color(0xFFAE5A4C), // İznik red
+    Stat.yaraticilik => const Color(0xFF3E8F8A), // turquoise
+    Stat.karizma => const Color(0xFFC08A48), // saffron
+    Stat.denge => const Color(0xFF5E8A5A), // green
+    Stat.irade => const Color(0xFF7E5878), // plum
+  };
 }
 
 Color statColor(Stat s) => switch (s) {

@@ -57,6 +57,7 @@ enum CelebrationKind {
   hiddenTier,
   achievement,
   goalCompleted,
+  panelComplete,
 }
 
 class Celebration {
@@ -68,6 +69,7 @@ class Celebration {
     this.tier,
     this.achievementKey,
     this.goalId,
+    this.panel,
     this.viaBonus = false,
   });
 
@@ -78,6 +80,9 @@ class Celebration {
   final HiddenTier? tier;
   final String? achievementKey;
   final String? goalId;
+
+  /// The completed mosaic panel, 1-based, for [CelebrationKind.panelComplete].
+  final int? panel;
   final bool viaBonus;
 }
 
