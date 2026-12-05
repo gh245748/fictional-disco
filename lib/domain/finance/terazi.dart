@@ -167,7 +167,8 @@ TeraziItem? nextWaitingDue(List<TeraziItem> items, DateTime nowUtc) {
 
 /// The purchase to ask "fayda verdi mi?" about: an unanswered, undismissed
 /// non-Sabit expense, bought through Terazi or of at least the threshold,
-/// 30 or more days old. Goal-funded expenses count. Oldest first.
+/// 30 or more days old. Goal-funded expenses count; recurring payments
+/// (subscriptions) are not purchases and never do. Oldest first.
 MoneyRecord? nextRegretDue(
   List<MoneyRecord> records,
   KeseSettings s,
@@ -177,6 +178,7 @@ MoneyRecord? nextRegretDue(
   for (final r in records) {
     if (r.kind != MoneyKind.expense ||
         r.expenseCategory == ExpenseCategory.sabit ||
+        r.recurringId != null ||
         r.regret != null ||
         r.regretDismissed) {
       continue;

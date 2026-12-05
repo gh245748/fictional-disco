@@ -62,6 +62,7 @@ MoneyRecord gider(
   ExpenseCategory category = ExpenseCategory.keyif,
   String? goalId,
   String? teraziItemId,
+  String? recurringId,
   RegretAnswer? regret,
   bool regretDismissed = false,
   String? id,
@@ -73,6 +74,7 @@ MoneyRecord gider(
   expenseCategory: category,
   goalId: goalId,
   teraziItemId: teraziItemId,
+  recurringId: recurringId,
   regret: regret,
   regretDismissed: regretDismissed,
   createdAt: DateTime.utc(2026, 1, 1),
@@ -356,6 +358,19 @@ void main() {
         nextRegretDue([terazi, atThreshold], keseSettings, today)?.id,
         'ihtiyac',
       );
+    });
+
+    test('a 1.200 ₺ Keyif record with recurringId, 31 days old, is not due; '
+        'the same without recurringId is', () {
+      final subscription = gider(
+        1200 * tl,
+        today.addDays(-31),
+        recurringId: 'spotify',
+        id: 'sub',
+      );
+      final purchase = gider(1200 * tl, today.addDays(-31), id: 'buy');
+      expect(nextRegretDue([subscription], keseSettings, today), isNull);
+      expect(nextRegretDue([purchase], keseSettings, today)?.id, 'buy');
     });
 
     test('includes a goal-funded expense', () {
