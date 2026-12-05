@@ -18,6 +18,7 @@ class SkillEditScreen extends ConsumerWidget {
     this.skillId,
     this.initialName,
     this.thenPrior = false,
+    this.priorHours,
   });
 
   final String? skillId;
@@ -28,6 +29,10 @@ class SkillEditScreen extends ConsumerWidget {
   /// After creating, open the prior-experience entry form for the new skill
   /// instead of going back (the `onceki=1` query parameter).
   final bool thenPrior;
+
+  /// The hours that prior-experience form starts with (the `saat` query
+  /// parameter).
+  final int? priorHours;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +65,7 @@ class SkillEditScreen extends ConsumerWidget {
           skill: skill,
           initialName: initialName,
           thenPrior: thenPrior,
+          priorHours: priorHours,
           others: [
             for (final s in skills)
               if (s.id != id) s,
@@ -84,14 +90,17 @@ class _SkillForm extends ConsumerStatefulWidget {
     required this.initialLinks,
     this.initialName,
     this.thenPrior = false,
+    this.priorHours,
   });
 
   /// Null when creating.
   final Skill? skill;
 
-  /// See [SkillEditScreen.initialName] and [SkillEditScreen.thenPrior].
+  /// See [SkillEditScreen.initialName], [SkillEditScreen.thenPrior] and
+  /// [SkillEditScreen.priorHours].
   final String? initialName;
   final bool thenPrior;
+  final int? priorHours;
 
   /// Every other skill, by name.
   final List<Skill> others;
@@ -172,7 +181,11 @@ class _SkillFormState extends ConsumerState<_SkillForm> {
       if (widget.thenPrior) {
         // The new skill's prior experience goes in the entry form, which
         // takes this page's place.
-        if (mounted) context.pushReplacement('/kayit/yeni?skill=$id&prior=1');
+        final hours = widget.priorHours;
+        final saat = hours == null ? '' : '&saat=$hours';
+        if (mounted) {
+          context.pushReplacement('/kayit/yeni?skill=$id&prior=1$saat');
+        }
         return;
       }
     } else {

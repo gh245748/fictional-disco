@@ -133,23 +133,38 @@ void main() {
 
   group('startingPace', () {
     test('8 working days of 45 min in 28 days', () {
-      final entries = [for (var i = 0; i < 8; i++) _e(i * 3, 2700)];
+      final entries = [for (var i = 0; i < 8; i++) _e(27 - i * 3, 2700)];
       final p = startingPace('s', entries, _today, 0);
       expect(p.daysPerWeek, 2);
       expect(p.minutesPerDay, 45);
+      expect(p.fromHistory, isTrue);
     });
-    test('no entries', () {
+    test('no entries: the default, not from history', () {
       final p = startingPace('s', const [], _today, 0);
       expect(p.minutesPerDay, 30);
       expect(p.daysPerWeek, 5);
+      expect(p.fromHistory, isFalse);
     });
     test('older than 28 days is ignored', () {
       final p = startingPace('s', [_e(28, 3600), _e(40, 3600)], _today, 0);
       expect(p.minutesPerDay, 30);
       expect(p.daysPerWeek, 5);
+      expect(p.fromHistory, isFalse);
       final inside = startingPace('s', [_e(27, 3600)], _today, 0);
       expect(inside.daysPerWeek, 1);
       expect(inside.minutesPerDay, 15);
+      expect(inside.fromHistory, isTrue);
+    });
+    test('a dormant skill (older history only) is not from history', () {
+      final p = startingPace(
+        's',
+        [for (var i = 30; i < 60; i++) _e(i, 3600)],
+        _today,
+        0,
+      );
+      expect(p.fromHistory, isFalse);
+      expect(p.minutesPerDay, 30);
+      expect(p.daysPerWeek, 5);
     });
     test('prior entries and other skills are ignored', () {
       final p = startingPace(
@@ -160,13 +175,46 @@ void main() {
       );
       expect(p.minutesPerDay, 30);
       expect(p.daysPerWeek, 5);
+      expect(p.fromHistory, isFalse);
+    });
+    test('a young skill: the window starts at its first tracked day', () {
+      // 7 days old (6 days ago through today), 4 working days of 60 min:
+      // 4 days a week, 60 min each.
+      final entries = [_e(6, 3600), _e(4, 3600), _e(2, 3600), _e(0, 3600)];
+      final p = startingPace('s', entries, _today, 0);
+      expect(p.daysPerWeek, 4);
+      expect(p.minutesPerDay, 60);
+      // A prior entry before it does not stretch the window.
+      final withPrior = startingPace(
+        's',
+        [...entries, _e(20, 36000, prior: true)],
+        _today,
+        0,
+      );
+      expect(withPrior.daysPerWeek, 4);
+      expect(withPrior.minutesPerDay, 60);
+    });
+    test('a young skill with 14 days of history', () {
+      // 14 days, 6 working days of 30 min: 3 days a week of 30 min.
+      final entries = [for (var i = 0; i < 6; i++) _e(13 - i * 2, 1800)];
+      final p = startingPace('s', entries, _today, 0);
+      expect(p.daysPerWeek, 3);
+      expect(p.minutesPerDay, 30);
+    });
+    test('over 240 min a day raises the days first', () {
+      // 12 days old, 2 working days, 1626 min in all: 1 day a week would be
+      // 949 min; 4 days a week is 237 -> 235 min.
+      final p = startingPace('s', [_e(11, 96360), _e(0, 1200)], _today, 0);
+      expect(p.daysPerWeek, 4);
+      expect(p.minutesPerDay, 235);
+      expect(p.weeklySeconds, closeTo(1626 * 60 * 7 / 12, 3600));
     });
     test('clamped to the slider ranges', () {
       final heavy = [for (var i = 0; i < 28; i++) _e(i, 6 * 3600)];
       final p = startingPace('s', heavy, _today, 0);
       expect(p.daysPerWeek, 7);
       expect(p.minutesPerDay, 240);
-      final light = startingPace('s', [_e(1, 60)], _today, 0);
+      final light = startingPace('s', [_e(27, 60)], _today, 0);
       expect(light.daysPerWeek, 1);
       expect(light.minutesPerDay, 5);
     });
@@ -334,6 +382,17 @@ void main() {
       );
       expect(n.dailySeconds, 3600);
     });
+  });
+
+  test('planWeekdaysFor spreads the days over the week (1 = Monday)', () {
+    expect(planWeekdaysFor(1), {1});
+    expect(planWeekdaysFor(2), {2, 4});
+    expect(planWeekdaysFor(3), {1, 3, 5});
+    expect(planWeekdaysFor(4), {1, 2, 4, 5});
+    expect(planWeekdaysFor(5), {1, 2, 3, 4, 5});
+    expect(planWeekdaysFor(6), {1, 2, 3, 4, 5, 6});
+    // Every day is the empty set, as on the goal plan screen.
+    expect(planWeekdaysFor(7), isEmpty);
   });
 
   group('trial', () {

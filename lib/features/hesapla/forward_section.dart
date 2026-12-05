@@ -9,7 +9,8 @@ import '../../ui/widgets/mesk_card.dart';
 import 'pace_sliders.dart';
 
 /// "Ne zaman varırım": the milestones of [view] at a pace the user sets,
-/// starting from [starting] (the skill's own pace).
+/// starting from [starting] (the skill's own pace, or the default when it
+/// has none lately).
 class ForwardSection extends StatefulWidget {
   const ForwardSection({
     super.key,
@@ -19,7 +20,7 @@ class ForwardSection extends StatefulWidget {
   });
 
   final SkillView view;
-  final Pace starting;
+  final StartingPace starting;
   final LocalDay today;
 
   @override
@@ -34,13 +35,15 @@ class _ForwardSectionState extends State<ForwardSection> {
     final xp = widget.view.totals.xpSeconds;
     final today = widget.today;
     // Past Sv. 99 there is no yardstick left: no comparison at any pace
-    // (paceComparison still calls an unchanged pace "şu anki tempon").
-    final comparison = xp >= thresholdSeconds(maxLevel)
+    // (paceComparison still calls an unchanged pace "şu anki tempon"). The
+    // default pace is not the user's, so nothing is compared with it.
+    final starting = widget.starting;
+    final comparison = xp >= thresholdSeconds(maxLevel) || !starting.fromHistory
         ? null
         : paceComparison(
             currentXp: xp,
             chosen: _pace,
-            current: widget.starting,
+            current: starting,
             today: today,
           );
     final panels = panelsPerYear(_pace);
@@ -53,6 +56,14 @@ class _ForwardSectionState extends State<ForwardSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PaceSliders(pace: _pace, onChanged: (p) => setState(() => _pace = p)),
+        if (!starting.fromHistory) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Son 28 günde kayıt yok; ${starting.minutesPerDay} dk × '
+            '${starting.daysPerWeek} gün ile başladık.',
+            style: MeskType.caption,
+          ),
+        ],
         if (comparison != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -93,13 +104,6 @@ class _ForwardSectionState extends State<ForwardSection> {
       ],
     );
   }
-}
-
-/// "3 gün", "7 ay", "12 yıl": roughly how long until a milestone.
-String _away(int days) {
-  if (days < 60) return '$days gün';
-  if (days < 730) return '${(days / 30).round()} ay';
-  return '${(days / 365).round()} yıl';
 }
 
 /// One stop on the timeline: a dot on the line, the milestone, its date and
@@ -180,7 +184,8 @@ class _MilestoneRow extends StatelessWidget {
                                 ),
                               ),
                               TextSpan(
-                                text: ' · ${_away(milestone.daysAway)} sonra',
+                                text:
+                                    ' · ${formatTimeAway(milestone.daysAway)} sonra',
                                 style: MeskType.caption,
                               ),
                             ],

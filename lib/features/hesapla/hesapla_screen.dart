@@ -47,7 +47,8 @@ class HesaplaScreen extends ConsumerStatefulWidget {
 class _HesaplaScreenState extends ConsumerState<HesaplaScreen> {
   _Mode _mode = _Mode.forward;
 
-  /// The skill picked here or by a link; null starts with the most recent.
+  /// The skill picked here or by a link; null starts with the most recent,
+  /// which is then kept.
   String? _skillId;
 
   @override
@@ -108,59 +109,68 @@ class _HesaplaScreenState extends ConsumerState<HesaplaScreen> {
     final selected =
         choices.where((v) => v.skill.id == _skillId).firstOrNull ??
         _mostRecent(choices);
+    // Pin the skill once resolved, so newer work on another skill does not
+    // switch it (and reset the inputs) under the user. It is what this build
+    // shows, so no rebuild is needed.
+    if (selected != null) _skillId = selected.skill.id;
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
+        // Not a lazy list: a section scrolled far out of view would be
+        // dropped with its inputs.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          children: [
-            const Text('Hesapla', style: MeskType.screenTitle),
-            const SizedBox(height: 16),
-            _ModeSwitch(
-              mode: _mode,
-              onChanged: (m) => setState(() => _mode = m),
-            ),
-            const SizedBox(height: 20),
-            if (_mode != _Mode.trial)
-              if (selected == null)
-                const Text(
-                  'Henüz yeteneğin yok. "Yeni bir şey" ile bir yeteneği '
-                  'önceden deneyebilirsin.',
-                  style: MeskType.caption,
-                )
-              else ...[
-                _SkillSelector(
-                  view: selected,
-                  onTap: () => _pickSkill(choices, selected.skill.id),
-                ),
-                const SizedBox(height: 20),
-              ],
-            if (selected != null) ...[
-              _section(
-                _Mode.forward,
-                ForwardSection(
-                  key: ValueKey('forward-${selected.skill.id}'),
-                  view: selected,
-                  starting: startingPace(
-                    selected.skill.id,
-                    entries,
-                    today,
-                    settings.dayStartHour,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Hesapla', style: MeskType.screenTitle),
+              const SizedBox(height: 16),
+              _ModeSwitch(
+                mode: _mode,
+                onChanged: (m) => setState(() => _mode = m),
+              ),
+              const SizedBox(height: 20),
+              if (_mode != _Mode.trial)
+                if (selected == null)
+                  const Text(
+                    'Henüz yeteneğin yok. "Yeni bir şey" ile bir yeteneği '
+                    'önceden deneyebilirsin.',
+                    style: MeskType.caption,
+                  )
+                else ...[
+                  _SkillSelector(
+                    view: selected,
+                    onTap: () => _pickSkill(choices, selected.skill.id),
                   ),
-                  today: today,
+                  const SizedBox(height: 20),
+                ],
+              if (selected != null) ...[
+                _section(
+                  _Mode.forward,
+                  ForwardSection(
+                    key: ValueKey('forward-${selected.skill.id}'),
+                    view: selected,
+                    starting: startingPace(
+                      selected.skill.id,
+                      entries,
+                      today,
+                      settings.dayStartHour,
+                    ),
+                    today: today,
+                  ),
                 ),
-              ),
-              _section(
-                _Mode.backward,
-                BackwardSection(
-                  key: ValueKey('backward-${selected.skill.id}'),
-                  view: selected,
-                  today: today,
+                _section(
+                  _Mode.backward,
+                  BackwardSection(
+                    key: ValueKey('backward-${selected.skill.id}'),
+                    view: selected,
+                    today: today,
+                  ),
                 ),
-              ),
+              ],
+              _section(_Mode.trial, TrialSection(today: today)),
             ],
-            _section(_Mode.trial, TrialSection(today: today)),
-          ],
+          ),
         ),
       ),
     );

@@ -43,7 +43,13 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
     text: '${(thresholdSeconds(_level) / 3600).ceil()}',
   );
   late LocalDay _date = widget.today.addDays(_defaultDays);
-  int _days = 5;
+
+  /// The active goal's study days a week (none set means every day), else 5.
+  late int _days = switch (widget.view.activeGoal?.planWeekdays) {
+    null => 5,
+    final days when days.isEmpty => 7,
+    final days => days.length,
+  };
   bool _busy = false;
 
   @override
@@ -79,9 +85,13 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
   Future<void> _save(int targetSeconds) async {
     if (_busy) return;
     setState(() => _busy = true);
-    // Monday to Friday for 5 days; otherwise every day counts.
-    final weekdays = _days == 5 ? {1, 2, 3, 4, 5} : <int>{};
     final active = widget.view.activeGoal;
+    // An updated goal keeps its study days while their count is unchanged
+    // (none set counts as every day).
+    final kept = active?.planWeekdays;
+    final weekdays = kept != null && (kept.isEmpty ? 7 : kept.length) == _days
+        ? kept
+        : planWeekdaysFor(_days);
     final goal = active == null
         ? Goal(
             id: newId(),

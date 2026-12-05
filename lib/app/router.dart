@@ -109,13 +109,14 @@ GoRouter buildRouter(Ref ref) {
           tab('/karakter', 'Karakter', screen: CharacterScreen.new),
         ],
       ),
-      // Query parameters: `ad` (name to start with) and `onceki=1` (enter
-      // prior experience right after creating).
+      // Query parameters: `ad` (name to start with), `onceki=1` (enter
+      // prior experience right after creating) and `saat` (its hours).
       GoRoute(
         path: '/yetenekler/yeni',
         builder: (_, state) => SkillEditScreen(
           initialName: state.uri.queryParameters['ad'],
           thenPrior: state.uri.queryParameters['onceki'] == '1',
+          priorHours: int.tryParse(state.uri.queryParameters['saat'] ?? ''),
         ),
       ),
       GoRoute(
@@ -135,12 +136,14 @@ GoRouter buildRouter(Ref ref) {
           ),
         ],
       ),
-      // Query parameters: `skill` (skill id) and `prior=1` (prior experience).
+      // Query parameters: `skill` (skill id), `prior=1` (prior experience)
+      // and `saat` (hours to start with).
       GoRoute(
         path: '/kayit/yeni',
         builder: (_, state) => EntryFormScreen(
           skillId: state.uri.queryParameters['skill'],
           prior: state.uri.queryParameters['prior'] == '1',
+          initialHours: int.tryParse(state.uri.queryParameters['saat'] ?? ''),
         ),
       ),
       GoRoute(

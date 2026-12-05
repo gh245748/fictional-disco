@@ -99,14 +99,45 @@ void main() {
       expect(find.text('Sv. 11 · Azimli'), findsOneWidget);
       expect(find.text('Çıraklık Belgesi'), findsOneWidget);
       expect(find.textContaining('12 Şubat'), findsOneWidget);
+      // Nothing tracked in 28 days: the default is named as such and there
+      // is no comparison with it.
+      expect(
+        find.text('Son 28 günde kayıt yok; 30 dk × 5 gün ile başladık.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('tempon'), findsNothing);
+    });
+
+    testWidgets('a 12-day-old skill starts at its own pace, days raised so '
+        'the weekly time survives the 240 min cap', (t) async {
+      final db = await _db(t);
+      await pumpMeskApp(t, db, '/hesapla?skill=ingilizce');
+      // 1626 min since 10 November (12 days): 4 days a week of 235 min.
+      expect(
+        find.descendant(
+          of: find.byKey(PaceSliders.minutesKey),
+          matching: find.text('235 dk'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(PaceSliders.daysKey),
+          matching: find.text('4 gün'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Bu, şu anki tempon.'), findsOneWidget);
+      expect(find.textContaining('kayıt yok'), findsNothing);
     });
 
     testWidgets(
       'moving the minutes slider changes the comparison line to "… erken"',
       (t) async {
         final db = await _db(t);
-        await pumpMeskApp(t, db, '/hesapla?skill=deneme');
+        // Yazılım keeps 15 min x 1 day (one hour in the last 28 days).
+        await pumpMeskApp(t, db, '/hesapla?skill=yazilim');
+        expect(find.text('Bu, şu anki tempon.'), findsOneWidget);
         final slider = find.descendant(
           of: find.byKey(PaceSliders.minutesKey),
           matching: find.byType(Slider),
@@ -214,6 +245,63 @@ void main() {
       expect(currentLocation(t), '/plan/g-ingilizce');
     });
 
+    Future<void> studyDays(WidgetTester t, MeskDb db, Set<int> days) =>
+        t.runAsync(() async {
+          final repo = GoalsRepo(db);
+          final goal = (await repo.all()).singleWhere(
+            (g) => g.id == 'g-ingilizce',
+          );
+          await repo.put(goal.copyWith(planWeekdays: days));
+        });
+
+    testWidgets('Hedefi güncelle keeps the goal\'s study days when the day '
+        'count is left alone', (t) async {
+      final db = await _db(t);
+      await studyDays(t, db, {6, 7});
+      await pumpMeskApp(t, db, '/hesapla?skill=ingilizce');
+      await _mode(t, 'Ne kadar gerekir');
+      // The count starts from the goal's two study days.
+      expect(
+        find.textContaining(RegExp(r'^Günde .+, haftada 2 gün — ')),
+        findsOneWidget,
+      );
+      await tapVisible(t, find.text('Hedefi güncelle'));
+      final goal = (await _goals(
+        t,
+        db,
+      )).singleWhere((g) => g.id == 'g-ingilizce');
+      expect(goal.planWeekdays, {6, 7});
+    });
+
+    testWidgets('Hedefi güncelle with another day count spreads the new '
+        'count over the week', (t) async {
+      final db = await _db(t);
+      await studyDays(t, db, {6, 7});
+      await pumpMeskApp(t, db, '/hesapla?skill=ingilizce');
+      await _mode(t, 'Ne kadar gerekir');
+      await tapVisible(t, find.byKey(const ValueKey('need-days-3')));
+      await tapVisible(t, find.text('Hedefi güncelle'));
+      final goal = (await _goals(
+        t,
+        db,
+      )).singleWhere((g) => g.id == 'g-ingilizce');
+      expect(goal.planWeekdays, {1, 3, 5});
+    });
+
+    testWidgets('a new goal on 3 days a week gets Monday, Wednesday and '
+        'Friday', (t) async {
+      final db = await _db(t);
+      await pumpMeskApp(t, db, '/hesapla?skill=deneme');
+      await _mode(t, 'Ne kadar gerekir');
+      await tapVisible(t, find.byKey(const ValueKey('need-days-3')));
+      await tapVisible(t, find.text('Hedef olarak kaydet'));
+      final goal = (await _goals(
+        t,
+        db,
+      )).singleWhere((g) => g.skillId == 'deneme');
+      expect(goal.planWeekdays, {1, 3, 5});
+    });
+
     testWidgets('a target far beyond the date is called hard', (t) async {
       final db = await _db(t);
       await pumpMeskApp(t, db, '/hesapla?skill=deneme');
@@ -249,6 +337,19 @@ void main() {
       expect(find.textContaining('Çıraklık Belgesi'), findsOneWidget);
     });
 
+    testWidgets('the first certificate line says how far away it is', (
+      t,
+    ) async {
+      final db = await _db(t);
+      await pumpMeskApp(t, db, '/hesapla');
+      await _mode(t, 'Yeni bir şey');
+      // 30 min x 5 days: Çıraklık (122343 s) in 96 days.
+      expect(
+        find.text('İlk belge: Çıraklık Belgesi · 25 Şubat · 3 ay sonra'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('Bu yeteneği ekle opens the new-skill screen with the name '
         'prefilled', (t) async {
       final db = await _db(t);
@@ -269,7 +370,7 @@ void main() {
     });
 
     testWidgets('creating from it with onceki=1 lands on the prior-experience '
-        'entry form', (t) async {
+        'entry form with the hours filled in', (t) async {
       final db = await _db(t);
       await pumpMeskApp(t, db, '/hesapla');
       await _mode(t, 'Yeni bir şey');
@@ -277,20 +378,56 @@ void main() {
       await t.enterText(find.byKey(const ValueKey('trial-prior')), '20');
       await t.pumpAndSettle();
       await tapVisible(t, find.text('Bu yeteneği ekle'));
-      expect(currentLocation(t), '/yetenekler/yeni?ad=Keman&onceki=1');
+      expect(currentLocation(t), '/yetenekler/yeni?ad=Keman&onceki=1&saat=20');
 
       await tapVisible(t, find.byKey(const ValueKey('primary-yaraticilik')));
       await tapVisible(t, find.text('Kaydet'));
       final skills = (await t.runAsync(() => SkillsRepo(db).all()))!;
       final made = skills.singleWhere((s) => s.name == 'Keman');
-      expect(currentLocation(t), '/kayit/yeni?skill=${made.id}&prior=1');
+      expect(
+        currentLocation(t),
+        '/kayit/yeni?skill=${made.id}&prior=1&saat=20',
+      );
       expect(find.byType(EntryFormScreen), findsOneWidget);
+      expect(
+        t
+            .widget<TextField>(find.byKey(const ValueKey('entry-hours')))
+            .controller!
+            .text,
+        '20',
+      );
       // Back goes to Hesapla, not to the finished new-skill form.
       t.container().read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(find.byType(SkillEditScreen), findsNothing);
       expect(find.byType(HesaplaScreen), findsOneWidget);
     });
+  });
+
+  testWidgets('the skill picked on open stays picked when another skill '
+      'gets newer work', (t) async {
+    final db = await _db(t);
+    await pumpMeskApp(t, db, '/hesapla');
+    // İngilizce has the latest entry.
+    final selector = find.bySemanticsLabel('Yetenek');
+    expect(t.getSemantics(selector).value, 'İngilizce');
+    final minutes = find.descendant(
+      of: find.byKey(PaceSliders.minutesKey),
+      matching: find.byType(Slider),
+    );
+    t.widget<Slider>(minutes).onChanged!(100);
+    await t.pumpAndSettle();
+    expect(find.text('100 dk'), findsOneWidget);
+
+    // A timer on Yazılım ends after it.
+    await t.runAsync(
+      () => EntriesRepo(db).put(
+        _entry('yazilim-new', 'yazilim', DateTime.utc(2026, 11, 21, 17), 900),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.getSemantics(selector).value, 'İngilizce');
+    expect(find.text('100 dk'), findsOneWidget);
   });
 
   testWidgets('each section keeps its inputs while another is shown', (
@@ -307,6 +444,56 @@ void main() {
     expect(find.textContaining('haftada 3 gün'), findsOneWidget);
     await _mode(t, 'Yeni bir şey');
     expect(find.widgetWithText(TextField, 'Keman'), findsOneWidget);
+  });
+
+  testWidgets('text scale 1.3 in a short view: inputs survive scrolling the '
+      'other sections to their end', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await _db(t);
+    await pumpMeskApp(t, db, '/hesapla?skill=deneme');
+    // A 390x600 view, as with the keyboard up.
+    setPhoneView(t, height: 600);
+    await t.pumpAndSettle();
+    Future<void> mode(String title) async {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await t.pumpAndSettle();
+      await _mode(t, title);
+    }
+
+    Future<void> scrollDownAndBack() async {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await t.pumpAndSettle();
+    }
+
+    // Forward: 30 -> 35 min.
+    final minutes = find.descendant(
+      of: find.byKey(PaceSliders.minutesKey),
+      matching: find.byType(Slider),
+    );
+    await t.ensureVisible(minutes);
+    await t.pumpAndSettle();
+    final slider = t.widget<Slider>(minutes);
+    slider.onChanged!(35);
+    await t.pumpAndSettle();
+    expect(find.text('35 dk'), findsOneWidget);
+
+    // Backward: Sv. 25 -> Sv. 28.
+    await mode('Ne kadar gerekir');
+    for (var i = 0; i < 3; i++) {
+      await tapVisible(t, find.byKey(const ValueKey('level-plus')));
+    }
+    expect(find.textContaining(RegExp(r'^Sv\. 28 · ')), findsOneWidget);
+
+    await mode('Yeni bir şey');
+    await scrollDownAndBack();
+    await mode('Ne kadar gerekir');
+    expect(find.textContaining(RegExp(r'^Sv\. 28 · ')), findsOneWidget);
+    await scrollDownAndBack();
+    await mode('Ne zaman varırım');
+    expect(find.text('35 dk'), findsOneWidget);
   });
 
   testWidgets('text scale 1.3: no overflow in any section', (t) async {

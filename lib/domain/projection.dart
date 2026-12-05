@@ -30,17 +30,49 @@ class Pace {
 
 int _roundTo5(num x) => (x / 5).round() * 5;
 
-/// The pace the skill actually keeps: its last 28 days (prior entries do not
-/// count). 30 min x 5 days when nothing was tracked in them.
-Pace startingPace(
+/// The pace Hesapla starts from; [fromHistory] is false when it is the
+/// 30 min x 5 days default because nothing was tracked lately.
+class StartingPace extends Pace {
+  const StartingPace({
+    required super.minutesPerDay,
+    required super.daysPerWeek,
+    required this.fromHistory,
+  });
+
+  final bool fromHistory;
+}
+
+/// The pace the skill actually keeps over its last 28 days, or since its
+/// first tracked day when that is more recent (as [paceSecondsPerDay] does);
+/// prior entries do not count. Days a week are the working days per week of
+/// that window; minutes spread its total over them, rounded to 5. Over
+/// 240 min a day adds days first (up to 7) so the weekly total survives.
+/// The 30 min x 5 days default, not [StartingPace.fromHistory], when nothing
+/// was tracked in the window.
+StartingPace startingPace(
   String skillId,
   Iterable<TimeEntry> entries,
   LocalDay today,
   int dayStartHour,
 ) {
+  const fallback = StartingPace(
+    minutesPerDay: 30,
+    daysPerWeek: 5,
+    fromHistory: false,
+  );
   final mine = entries.where((e) => e.skillId == skillId).toList();
   final tracked = trackedByDay(mine, dayStartHour);
-  final first = today.addDays(1 - paceWindowDays);
+  LocalDay? firstTracked;
+  for (final day in tracked.keys) {
+    if (firstTracked == null || day.compareTo(firstTracked) < 0) {
+      firstTracked = day;
+    }
+  }
+  if (firstTracked == null) return fallback;
+  final sinceFirst = firstTracked.daysUntil(today) + 1;
+  final window = sinceFirst < paceWindowDays ? sinceFirst : paceWindowDays;
+  if (window <= 0) return fallback;
+  final first = today.addDays(1 - window);
   var total = 0;
   var working = 0;
   tracked.forEach((day, seconds) {
@@ -48,10 +80,18 @@ Pace startingPace(
     total += seconds;
     if (seconds >= workingDaySeconds) working++;
   });
-  if (total == 0) return const Pace(minutesPerDay: 30, daysPerWeek: 5);
-  final days = (working / 4).round().clamp(1, 7);
-  final minutes = _roundTo5(total / 60 / (days * 4)).clamp(5, 240);
-  return Pace(minutesPerDay: minutes, daysPerWeek: days);
+  if (total == 0) return fallback;
+  final weeks = window / 7;
+  int minutesOn(int days) => _roundTo5(total / 60 / (days * weeks));
+  var days = (working / weeks).round().clamp(1, 7);
+  while (days < 7 && minutesOn(days) > 240) {
+    days++;
+  }
+  return StartingPace(
+    minutesPerDay: minutesOn(days).clamp(5, 240),
+    daysPerWeek: days,
+    fromHistory: true,
+  );
 }
 
 /// Whole days (rounded up) to collect [neededSeconds] at [pace]; weekdays are
@@ -252,6 +292,19 @@ Need backwardNeed({
   );
 }
 
+/// The study days (DateTime.weekday, 1 = Monday) a goal saved for
+/// [daysPerWeek] days a week gets: 1 Mon; 2 Tue, Thu; 3 Mon, Wed, Fri;
+/// 4 Mon, Tue, Thu, Fri; 5 Mon–Fri; 6 Mon–Sat; 7 every day (empty).
+Set<int> planWeekdaysFor(int daysPerWeek) => switch (daysPerWeek) {
+  1 => {1},
+  2 => {2, 4},
+  3 => {1, 3, 5},
+  4 => {1, 2, 4, 5},
+  5 => {1, 2, 3, 4, 5},
+  6 => {1, 2, 3, 4, 5, 6},
+  _ => <int>{},
+};
+
 class TrialRow {
   const TrialRow({
     required this.horizon,
@@ -311,3 +364,10 @@ String formatMilestoneDate(LocalDay date, LocalDay today) =>
     today.daysUntil(date) > 730
     ? formatMonthYear(date.toDateTime())
     : formatDayMonth(date.toDateTime());
+
+/// "3 gün", "7 ay", "12 yıl": roughly how long [days] is.
+String formatTimeAway(int days) {
+  if (days < 60) return '$days gün';
+  if (days < 730) return '${(days / 30).round()} ay';
+  return '${(days / 365).round()} yıl';
+}

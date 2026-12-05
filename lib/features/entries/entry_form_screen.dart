@@ -75,11 +75,15 @@ class EntryFormScreen extends ConsumerStatefulWidget {
     this.entryId,
     this.skillId,
     this.prior = false,
+    this.initialHours,
   });
 
   final String? entryId;
   final String? skillId;
   final bool prior;
+
+  /// The hours a new entry starts with (the `saat` query parameter).
+  final int? initialHours;
 
   @override
   ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
@@ -153,6 +157,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       skills: choices,
       initialSkillId: initialSkill,
       prior: entry?.isPrior ?? widget.prior,
+      initialHours: widget.initialHours,
       dayStartHour: settings.dayStartHour,
     );
   }
@@ -166,6 +171,7 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.initialSkillId,
     required this.prior,
     required this.dayStartHour,
+    this.initialHours,
   });
 
   final Widget title;
@@ -176,6 +182,9 @@ class _EntryForm extends ConsumerStatefulWidget {
   final String initialSkillId;
   final bool prior;
   final int dayStartHour;
+
+  /// See [EntryFormScreen.initialHours]; ignored when editing.
+  final int? initialHours;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -205,7 +214,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (e == null) {
       _initialDay = todayOf(ref.read(clockProvider), widget.dayStartHour);
       _initialStart = null;
-      _initialDuration = (0, 0);
+      _initialDuration = (widget.initialHours ?? 0, 0);
     } else {
       final local = e.startedAt.add(Duration(minutes: e.offsetMinutes));
       _initialDay = LocalDay(local.year, local.month, local.day);

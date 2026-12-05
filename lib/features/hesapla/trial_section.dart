@@ -44,7 +44,7 @@ class _TrialSectionState extends State<TrialSection> {
     final name = _name.text.trim();
     final query = {
       if (name.isNotEmpty) 'ad': name,
-      if (_priorHours > 0) 'onceki': '1',
+      if (_priorHours > 0) ...{'onceki': '1', 'saat': '$_priorHours'},
     };
     context.push(
       Uri(
@@ -115,8 +115,8 @@ class _TrialSectionState extends State<TrialSection> {
     );
   }
 
-  /// "İlk belge: Çıraklık Belgesi · 12 Şubat"; null when [prior] already
-  /// covers every certificate.
+  /// "İlk belge: Çıraklık Belgesi · 12 Şubat · 3 ay sonra"; null when
+  /// [prior] already covers every certificate.
   Widget? _firstCertificate(int prior) {
     final kind = CertificateKind.values
         .where((c) => thresholdSeconds(c.level) > prior)
@@ -137,6 +137,12 @@ class _TrialSectionState extends State<TrialSection> {
                 : formatMilestoneDate(date, widget.today),
             style: MeskType.body14.copyWith(color: MeskColors.accent),
           ),
+          // As on the forward timeline: the date alone has no year.
+          if (date != null)
+            TextSpan(
+              text: ' · ${formatTimeAway(widget.today.daysUntil(date))} sonra',
+              style: MeskType.caption,
+            ),
         ],
       ),
     );
