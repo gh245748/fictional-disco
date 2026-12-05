@@ -12,6 +12,7 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/features/graph/graph_screen.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
+import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/skills/skill_edit_screen.dart';
@@ -387,6 +388,67 @@ void main() {
       (await t.runAsync(() => KvRepo(db).settings()))!.skillsView,
       'liste',
     );
+  });
+
+  testWidgets('saved skillsView decides the view on a fresh open', (t) async {
+    for (final (saved, graph) in [('ag', true), ('liste', false)]) {
+      final db = await _demoDb(t);
+      await t.runAsync(
+        () =>
+            KvRepo(db)
+                .saveSettings(AppSettings(onboarded: true, skillsView: saved)),
+      );
+      await _pumpApp(t, db, '/yetenekler');
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(
+        find.byType(GraphScreen),
+        graph ? findsOneWidget : findsNothing,
+        reason: saved,
+      );
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('toggling keeps other settings and a link still wins', (t) async {
+    final db = await _demoDb(t);
+    const day = LocalDay(2026, 11, 23);
+    await t.runAsync(() async {
+      final kv = KvRepo(db);
+      await kv.saveSettings(
+        (await kv.settings()).copyWith(seenCertificates: {'s:cirak'}),
+      );
+    });
+    await _pumpApp(t, db, '/yetenekler');
+    // Another writer saves after the screen's stream last delivered.
+    await t.runAsync(() async {
+      final kv = KvRepo(db);
+      await kv.saveSettings(
+        (await kv.settings()).copyWith(rustSnoozedUntil: {'yoga': day}),
+      );
+    });
+    Finder seg(String l) => find.descendant(
+      of: find.byKey(SkillsScreen.switchKey),
+      matching: find.text(l),
+    );
+    await t.tap(seg('Ağ'));
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    final s = (await t.runAsync(() => KvRepo(db).settings()))!;
+    expect(s.skillsView, 'ag');
+    expect(s.seenCertificates, {'s:cirak'});
+    expect(s.rustSnoozedUntil, {'yoga': day});
+
+    await t.tap(seg('Liste'));
+    await t.pumpAndSettle();
+    expect(find.byType(GraphScreen), findsNothing);
+    // The same link again selects Ağ, though Liste was picked by hand.
+    t.container().read(routerProvider).go('/ag');
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(find.byType(GraphScreen), findsOneWidget);
+    t.container().read(routerProvider).go('/bugun');
+    await t.pumpAndSettle();
   });
 
   testWidgets('skills graph', (t) async {

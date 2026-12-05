@@ -96,10 +96,13 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
   Future<void> _setView(String view) async {
     setState(() => _picked = view);
-    final settings = ref.read(settingsProvider).value;
-    if (settings == null || settings.skillsView == view) return;
-    await KvRepo(ref.read(dbProvider))
-        .saveSettings(settings.copyWith(skillsView: view));
+    // Keep the address in step, so a later link to the other view differs
+    // from it and wins over this pick.
+    context.go('/yetenekler?gorunum=$view');
+    final kv = KvRepo(ref.read(dbProvider));
+    final settings = await kv.settings();
+    if (settings.skillsView == view) return;
+    await kv.saveSettings(settings.copyWith(skillsView: view));
   }
 
   void _create() => context.push('/yetenekler/yeni');
