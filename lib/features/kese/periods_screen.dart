@@ -1,19 +1,27 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
+import '../../domain/finance/karne.dart';
 import '../../domain/finance/money.dart';
 import '../../domain/finance/periods.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/section_header.dart';
 import 'kese_providers.dart';
 import 'kese_screen.dart';
+import 'money_record_row.dart';
 
 /// The Ay Karnesi of the period starting on [p]'s first day.
 String karneRoute(Period p) => '/kese/karne/${p.start.toIso()}';
 
-/// Önceki dönemler: the closed periods, newest first, each opening its Ay
-/// Karnesi.
+/// The records of the closed period starting on [p]'s first day.
+String periodRoute(Period p) => '/kese/donem/${p.start.toIso()}';
+
+/// Önceki dönemler: the closed periods, newest first, each opening its
+/// records (and from there its Ay Karnesi).
 class PeriodsScreen extends ConsumerWidget {
   const PeriodsScreen({super.key});
 
@@ -81,7 +89,7 @@ class _PeriodRow extends StatelessWidget {
     final p = period;
     final biriken = p.birikenKurus;
     return InkWell(
-      onTap: () => context.push(karneRoute(p)),
+      onTap: () => context.push(periodRoute(p)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
@@ -123,4 +131,149 @@ class _PeriodRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A closed period: its totals, a link to its Ay Karnesi (when it has one)
+/// and its records, each opening the entry sheet to correct or delete it.
+/// An edit here changes this period's Kalan and so every later carry-in.
+class PeriodRecordsScreen extends ConsumerWidget {
+  const PeriodRecordsScreen({super.key, required this.start});
+
+  /// The period's first day, ISO.
+  final String start;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final periods = ref.watch(periodsProvider);
+    final goals = ref.watch(moneyGoalsProvider);
+    final Widget body;
+    if (periods.hasError || goals.hasError) {
+      body = _calm('Kayıtlar şu an açılamadı.');
+    } else if (!periods.hasValue || !goals.hasValue) {
+      body = const SizedBox.shrink();
+    } else {
+      final period = periods.requireValue.firstWhereOrNull(
+        (p) => !p.isOpen && p.start.toIso() == start,
+      );
+      body = period == null
+          ? _calm('Bu dönem bulunamadı.')
+          : _PeriodRecords(
+              period,
+              goalNames: {for (final g in goals.requireValue) g.id: g.name},
+            );
+    }
+    return Scaffold(appBar: AppBar(), body: body);
+  }
+
+  static Widget _calm(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    child: MeskCard(child: Text(text, style: MeskType.caption)),
+  );
+}
+
+class _PeriodRecords extends StatelessWidget {
+  const _PeriodRecords(this.period, {required this.goalNames});
+
+  final Period period;
+  final Map<String, String> goalNames;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = period;
+    final records = [
+      for (final r in p.records)
+        // An opening balance only fills a goal; it is not this period's.
+        if (r.kind != MoneyKind.goalOpening) r,
+    ];
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          Text(formatPeriodRange(p), style: MeskType.screenTitle),
+          const SizedBox(height: 16),
+          MeskCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                if (p.carryInKurus != 0)
+                  _Line('Önceki dönemden', p.carryInKurus),
+                _Line('Gelen', p.gelenKurus),
+                _Line('Giden', p.gidenKurus),
+                _Line(
+                  'Kalan',
+                  p.kalanKurus,
+                  key: const ValueKey('period-kalan'),
+                ),
+              ],
+            ),
+          ),
+          if (hasKarne(p)) ...[
+            const SizedBox(height: 12),
+            MeskCard(
+              padding: EdgeInsets.zero,
+              onTap: () => context.push(karneRoute(p)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: const Row(
+                    spacing: 12,
+                    children: [
+                      Icon(
+                        Icons.workspace_premium_outlined,
+                        size: 20,
+                        color: MeskColors.accent,
+                      ),
+                      Expanded(
+                        child: Text('Ay Karnesi', style: MeskType.body15),
+                      ),
+                      Icon(Icons.chevron_right, color: MeskColors.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          const SectionHeader(title: 'Kayıtlar'),
+          const SizedBox(height: 8),
+          if (records.isEmpty)
+            const MeskCard(
+              child: Text('Bu dönemde kayıt yok.', style: MeskType.caption),
+            )
+          else ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                'Düzeltmek ya da silmek için bir kayda dokun.',
+                style: MeskType.caption,
+              ),
+            ),
+            MoneyRecordList(records, goalNames: goalNames),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Gelen ……… 45.000 ₺".
+class _Line extends StatelessWidget {
+  const _Line(this.label, this.kurus, {super.key});
+
+  final String label;
+  final int kurus;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    spacing: 12,
+    children: [
+      Expanded(child: Text(label, style: MeskType.caption)),
+      Text(formatMoney(kurus), style: MeskType.body14),
+    ],
+  );
 }

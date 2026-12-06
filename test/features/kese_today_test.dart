@@ -46,7 +46,8 @@ MoneyRecord _rec(
 );
 
 /// Demo data and Kese set up on 23 Sep (payday 23, salary 45.000 ₺):
-/// - the setup period 23 Sep – 22 Oct, its karne seen, with a 2.400 ₺
+/// - the first period 23 Sep – 22 Oct, opened by a 10.000 ₺ Maaş on the
+///   setup day (so it has a karne), its karne seen, with a 2.400 ₺
 ///   Kulaklık bought on 10 Oct (its regret check is due);
 /// - the salary on 23 Oct opens the current period, which expects the next
 ///   one on Mon 23 Nov, so on the demo day (Sat 21 Nov) "Maaş yattı mı?" is
@@ -105,11 +106,11 @@ Future<void> Function(MeskDb) _seed({
   final records = MoneyRecordsRepo(db);
   for (final r in [
     _rec(
-      'devir',
+      'maas-eyl',
       MoneyKind.income,
       1000000,
       _sep23,
-      income: IncomeCategory.devir,
+      income: IncomeCategory.maas,
     ),
     _rec('pc-open', MoneyKind.goalOpening, 1000000, _sep23, goalId: 'pc'),
     _rec(

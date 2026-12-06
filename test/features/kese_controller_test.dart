@@ -54,6 +54,38 @@ void main() {
   );
 
   group('completeSetup', () {
+    test('"Bu ayın maaşı yattı mı?" Evet is kept only within 3 days before '
+        'the payday', () async {
+      // 5 Dec, payday 15: outside the window, so the answer is not stored.
+      await kese.completeSetup(
+        netSalaryKurus: 50000 * tl,
+        payday: 15,
+        spendableKurus: 10000 * tl,
+        setupSalaryReceived: true,
+      );
+      expect(
+        (await MoneyMetaRepo(db).settings())!.setupSalaryReceived,
+        isFalse,
+      );
+
+      final other = await MeskDb.openMemory('dec13');
+      addTearDown(other.close);
+      await KeseController(
+        other,
+        _clock(const LocalDay(2026, 12, 13)),
+        onCelebrate: (_) {},
+      ).completeSetup(
+        netSalaryKurus: 50000 * tl,
+        payday: 15,
+        spendableKurus: 10000 * tl,
+        setupSalaryReceived: true,
+      );
+      expect(
+        (await MoneyMetaRepo(other).settings())!.setupSalaryReceived,
+        isTrue,
+      );
+    });
+
     test(
       'creates the settings, one Devir and one Yastık with its opening',
       () async {
@@ -721,6 +753,37 @@ void main() {
       );
     });
 
+    test('set up on 13 Dec with this month\'s salary in hand ("Evet"): no '
+        'salary card for 15 Dec; it comes for 15 Jan', () async {
+      Future<void> setUp({required bool received}) =>
+          MoneyMetaRepo(db).putSettings(
+            KeseSettings(
+              netSalaryKurus: 50000 * tl,
+              payday: 15,
+              setupDay: const LocalDay(2026, 12, 13),
+              setupSalaryReceived: received,
+            ),
+          );
+      await setUp(received: true);
+      for (final day in [
+        const LocalDay(2026, 12, 13),
+        const LocalDay(2026, 12, 15),
+        const LocalDay(2026, 12, 28),
+      ]) {
+        expect(await card(open(_clock(day))), isNull, reason: '$day');
+      }
+      final due = await card(open(_clock(const LocalDay(2027, 1, 12))));
+      expect((due! as SalaryCard).expectedPayday, const LocalDay(2027, 1, 15));
+
+      // "Hayır": the card asks about 15 Dec right away.
+      await setUp(received: false);
+      final hayir = await card(open(_clock(const LocalDay(2026, 12, 13))));
+      expect(
+        (hayir! as SalaryCard).expectedPayday,
+        const LocalDay(2026, 12, 15),
+      );
+    });
+
     test('a Maaş dated from payday − 10 days answers the card', () async {
       await seed();
       // Entered ahead of time: future-dated, so it starts no period yet.
@@ -736,8 +799,10 @@ void main() {
           setupDay: LocalDay(2026, 10, 20),
         ),
       );
-      // Closes the setup period: a karne is due. The open period started
+      // A salary on the setup day gives the first period a karne; the one
+      // on 15 Nov closes it, so a karne is due. The open period started
       // 15 Nov expects 15 Dec, so the salary card is due on 13 Dec.
+      await MoneyRecordsRepo(db).put(maas(const LocalDay(2026, 10, 20)));
       await MoneyRecordsRepo(db).put(maas(const LocalDay(2026, 11, 15)));
       await MoneyRecordsRepo(db).put(
         MoneyRecord(

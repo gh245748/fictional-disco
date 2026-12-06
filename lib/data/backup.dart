@@ -119,6 +119,9 @@ class BackupSummary {
     required this.skills,
     required this.entries,
     required this.habits,
+    this.hasKese = false,
+    this.keseRecords = 0,
+    this.keseSetUp = false,
   });
 
   /// When the file was made; null when the file does not say.
@@ -126,6 +129,16 @@ class BackupSummary {
   final int skills;
   final int entries;
   final int habits;
+
+  /// Whether the file holds any Kese store. Without one (a file made before
+  /// Kese) a restore keeps the current Kese; with one it replaces it.
+  final bool hasKese;
+
+  /// Kese records (income, expenses, transfers) in the file.
+  final int keseRecords;
+
+  /// Whether the file holds Kese settings, i.e. Kese was set up.
+  final bool keseSetUp;
 }
 
 /// Validates [jsonText] like [importBackup] does, without writing anything,
@@ -137,6 +150,11 @@ BackupSummary inspectBackup(String jsonText) {
     skills: parsed['skills']?.length ?? 0,
     entries: parsed['entries']?.length ?? 0,
     habits: parsed['habits']?.length ?? 0,
+    hasKese: _moneyStores.any(parsed.containsKey),
+    keseRecords: parsed['moneyRecords']?.length ?? 0,
+    keseSetUp: (parsed['moneyMeta'] ?? const []).any(
+      (r) => r.key == 'settings',
+    ),
   );
 }
 

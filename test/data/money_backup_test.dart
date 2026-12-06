@@ -200,6 +200,28 @@ void main() {
     expect(summary.exportedAt, now);
   });
 
+  test('inspectBackup tells whether the file holds Kese and counts its '
+      'records', () async {
+    await _seed(db);
+    final backup = await exportBackup(db, now);
+    final summary = inspectBackup(backup);
+    expect(summary.hasKese, isTrue);
+    expect(summary.keseRecords, 1);
+    expect(summary.keseSetUp, isTrue);
+
+    final old = inspectBackup(_withoutMoney(backup));
+    expect(old.hasKese, isFalse);
+    expect(old.keseRecords, 0);
+    expect(old.keseSetUp, isFalse);
+
+    final fresh = await MeskDb.openMemory('fresh');
+    addTearDown(fresh.close);
+    final empty = inspectBackup(await exportBackup(fresh, now));
+    expect(empty.hasKese, isTrue);
+    expect(empty.keseRecords, 0);
+    expect(empty.keseSetUp, isFalse);
+  });
+
   test('an invalid money record rejects the file and writes nothing', () async {
     await _seed(db);
     final before = await exportBackup(db, now);

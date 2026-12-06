@@ -125,6 +125,12 @@ GoRouter buildRouter(Ref ref) {
         builder: (_, _) => const RecurringScreen(),
       ),
       GoRoute(path: '/kese/donemler', builder: (_, _) => const PeriodsScreen()),
+      // `:start` is the closed period's first day, ISO (2026-10-15).
+      GoRoute(
+        path: '/kese/donem/:start',
+        builder: (_, state) =>
+            PeriodRecordsScreen(start: state.pathParameters['start']!),
+      ),
       GoRoute(path: '/kese/terazi', builder: (_, _) => const TeraziScreen()),
       GoRoute(
         path: '/kese/hedefler',

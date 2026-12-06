@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
+import '../../domain/day.dart';
 import '../../domain/finance/money.dart';
+import '../../domain/finance/periods.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import 'kese_controller.dart';
@@ -10,7 +13,9 @@ import 'money_entry_sheet.dart';
 
 /// The Kese setup, a required gate: net salary and payday, and optionally
 /// the monthly hours, the money to spend now (the first period's Devir),
-/// the essentials estimate and the cushion that opens Yastık.
+/// the essentials estimate and the cushion that opens Yastık. Within a few
+/// days before the payday it also asks whether this month's salary is
+/// already in (it may come early when the payday falls on a weekend).
 class KeseSetup extends ConsumerStatefulWidget {
   const KeseSetup({super.key});
 
@@ -26,6 +31,9 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
   final _essentials = TextEditingController();
   final _cushion = TextEditingController();
   bool _busy = false;
+
+  /// "Bu ayın maaşı yattı mı?": Hayır until the user says otherwise.
+  bool _salaryReceived = false;
 
   @override
   void dispose() {
@@ -60,6 +68,15 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
       _optional(_essentials) != null &&
       _optional(_cushion) != null;
 
+  /// Whether the salary question applies on [today]: the payday parses
+  /// and [today] is within [earlySalaryDays] days before it.
+  bool _salaryQuestionDue(LocalDay? today) {
+    final payday = _paydayValue;
+    return payday != null &&
+        today != null &&
+        setupSalaryQuestionDue(today, payday);
+  }
+
   Future<void> _save() async {
     if (!_valid || _busy) return;
     setState(() => _busy = true);
@@ -74,6 +91,9 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
             spendableKurus: _optional(_spendable)!,
             essentialsEstimateKurus: essentials == 0 ? null : essentials,
             cushionKurus: _optional(_cushion),
+            setupSalaryReceived:
+                _salaryReceived &&
+                _salaryQuestionDue(ref.read(todayProvider).value),
           );
     } on Object {
       if (!mounted) return;
@@ -95,6 +115,39 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
         helper: h,
         onChanged: _changed,
       );
+
+  Widget _salaryChip(String key, String label, bool value) => KeyedSubtree(
+    key: ValueKey(key),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: _salaryReceived == value,
+      side: _salaryReceived == value ? meskSelectedChipSide : null,
+      onSelected: (_) => setState(() => _salaryReceived = value),
+    ),
+  );
+
+  /// "Bu ayın maaşı yattı mı?" with Hayır / Evet.
+  Widget _salaryQuestion() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
+    children: [
+      const Text('Bu ayın maaşı yattı mı?', style: MeskType.body15),
+      const Text(
+        'Maaş günü hafta sonuna denk gelirse maaş birkaç gün erken yatar. '
+        'Yattıysa (harcanabilir paranın içindeyse) ilk dönem bir sonraki '
+        'maaş gününe kadar sürer.',
+        style: MeskType.caption,
+      ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          _salaryChip('kese-setup-salary-no', 'Hayır', false),
+          _salaryChip('kese-setup-salary-yes', 'Evet', true),
+        ],
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -139,6 +192,11 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
                 'Şu an harcanabilir paran',
                 'İlk dönem bununla açılır.',
               ),
+              if (_salaryQuestionDue(ref.watch(todayProvider).value)) ...[
+                const SizedBox(height: 16),
+                _salaryQuestion(),
+                const SizedBox(height: 4),
+              ],
               const SizedBox(height: 12),
               _money(
                 'kese-setup-essentials',

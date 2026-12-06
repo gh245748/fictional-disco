@@ -51,7 +51,8 @@ MoneyRecord _rec(
   createdAt: DateTime.utc(day.year, day.month, day.day, 9),
 );
 
-/// A month of Kese: set up on 15 Oct with a 12.000 ₺ Devir, a closed first
+/// A month of Kese: set up on 15 Oct, the day a 12.000 ₺ Maaş came (so the
+/// first period has a karne and counts for the Seri), a closed first
 /// period that saved (Seri 1, 2.500 ₺ carried in), the salary on Fri 14 Nov
 /// and this period's records, a goal-funded purchase and a waiting item.
 Future<void> seedKeseMonth(MeskDb db) async {
@@ -85,11 +86,11 @@ Future<void> seedKeseMonth(MeskDb db) async {
   final records = MoneyRecordsRepo(db);
   for (final r in [
     _rec(
-      'devir',
+      'maas-eki',
       MoneyKind.income,
       1200000,
       oct15,
-      income: IncomeCategory.devir,
+      income: IncomeCategory.maas,
     ),
     _rec(
       'pc-open',
@@ -253,6 +254,70 @@ void main() {
     expect(find.text('24 gün kaldı'), findsOneWidget);
   });
 
+  testWidgets('setup asks "Bu ayın maaşı yattı mı?" only within 3 days '
+      'before the payday; Evet runs the first period to the next payday', (
+    t,
+  ) async {
+    const question = 'Bu ayın maaşı yattı mı?';
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    await _settleDb(t);
+    await _enter(t, 'kese-setup-salary', '45.000');
+    await _enter(t, 'kese-setup-spendable', '45.000');
+    // The demo day is Sat 21 Nov.
+    for (final (payday, asked) in [
+      ('15', false),
+      ('25', false),
+      ('24', true),
+      ('22', true),
+      ('21', false),
+      ('23', true),
+    ]) {
+      await _enter(t, 'kese-setup-payday', payday);
+      expect(
+        find.text(question),
+        asked ? findsOneWidget : findsNothing,
+        reason: 'payday $payday',
+      );
+    }
+    // Hayır by default, both 44 px targets.
+    ChoiceChip chip(String key) => t.widget<ChoiceChip>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(ChoiceChip),
+      ),
+    );
+    expect(chip('kese-setup-salary-no').selected, isTrue);
+    expect(chip('kese-setup-salary-yes').selected, isFalse);
+    for (final key in ['kese-setup-salary-no', 'kese-setup-salary-yes']) {
+      expect(
+        t.getSize(find.byKey(ValueKey(key))).height,
+        greaterThanOrEqualTo(44),
+      );
+    }
+    await tapVisible(t, find.byKey(const ValueKey('kese-setup-salary-yes')));
+    expect(chip('kese-setup-salary-yes').selected, isTrue);
+    await tapVisible(t, find.byKey(_setupSave));
+
+    final settings = (await t.runAsync(() => MoneyMetaRepo(db).settings()))!;
+    expect(settings.setupSalaryReceived, isTrue);
+    // 23 Nov's salary is in hand: the period runs to the day before 23 Dec.
+    expect(find.text('21 Kas – 22 Ara'), findsOneWidget);
+    expect(find.text('günlük ~1.400 ₺ serbest'), findsOneWidget);
+  });
+
+  testWidgets('setup: Hayır (the default) keeps this payday', (t) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/kese');
+    await _settleDb(t);
+    await _enter(t, 'kese-setup-salary', '45.000');
+    await _enter(t, 'kese-setup-payday', '23');
+    await tapVisible(t, find.byKey(_setupSave));
+    final settings = (await t.runAsync(() => MoneyMetaRepo(db).settings()))!;
+    expect(settings.setupSalaryReceived, isFalse);
+    expect(find.text('21 Kas – 22 Kas'), findsOneWidget);
+  });
+
   testWidgets('setup: an invalid optional amount keeps the button disabled', (
     t,
   ) async {
@@ -310,6 +375,10 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     await _enter(t, 'kese-setup-salary', '45.000');
+    // Payday 23 on Sat 21 Nov: the salary question shows too.
+    await _enter(t, 'kese-setup-payday', '23');
+    expect(find.text('Bu ayın maaşı yattı mı?'), findsOneWidget);
+    expect(t.takeException(), isNull);
     await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
@@ -413,6 +482,123 @@ void main() {
       await tapVisible(t, find.text('Önceki dönemler'));
       expect(currentLocation(t), '/kese/donemler');
       expect(find.text('15 Eki – 13 Kas'), findsOneWidget);
+    });
+  });
+
+  group('Önceki dönemler', () {
+    testWidgets('a closed period lists its records; editing one changes '
+        "the current period's carry-in", (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      await _settleDb(t);
+      expect(_text(t, 'kese-carry-in'), '2.500 ₺');
+
+      await tapVisible(t, find.text('Önceki dönemler'));
+      await tapVisible(t, find.text('15 Eki – 13 Kas'));
+      expect(currentLocation(t), '/kese/donem/2026-10-15');
+      // Its records, newest first; the goal's Açılış is not listed.
+      expect(find.text('Kira'), findsOneWidget);
+      expect(find.text('Market'), findsOneWidget);
+      expect(find.text('Maaş'), findsOneWidget);
+      expect(find.text('Açılış'), findsNothing);
+      expect(find.text('Kitap'), findsNothing);
+
+      // 8.000 → 7.000 ₺: 1.000 ₺ more is carried into this period.
+      await tapVisible(t, find.text('Kira'));
+      expect(find.byType(MoneyEntrySheet), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('money-amount')), '7.000');
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('money-save')));
+      await t.pumpAndSettle();
+      expect(find.byType(MoneyEntrySheet), findsNothing);
+      expect(
+        (await t.runAsync(() => MoneyRecordsRepo(db).get('ekim-kira')))!
+            .amountKurus,
+        700000,
+      );
+
+      // Deleting Market carries its 1.500 ₺ in as well.
+      await tapVisible(t, find.text('Market'));
+      await t.tap(find.text('Sil'));
+      await t.pumpAndSettle();
+      await t.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Sil'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Market'), findsNothing);
+
+      t.container().read(routerProvider).go('/kese');
+      await _settleDb(t);
+      expect(_text(t, 'kese-carry-in'), '5.000 ₺');
+    });
+
+    testWidgets('a period with a karne links to it', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      await _settleDb(t);
+      await pushRoute(t, '/kese/donem/2026-10-15');
+      await tapVisible(t, find.text('Ay Karnesi'));
+      expect(currentLocation(t), '/kese/karne/2026-10-15');
+    });
+
+    testWidgets('the setup period lists its records but has no karne link', (
+      t,
+    ) async {
+      const nov1 = LocalDay(2026, 11, 1);
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await seedDemo(db);
+          await MoneyMetaRepo(db).putSettings(
+            const KeseSettings(
+              netSalaryKurus: 4500000,
+              payday: 15,
+              setupDay: nov1,
+            ),
+          );
+          final records = MoneyRecordsRepo(db);
+          await records.put(
+            _rec(
+              'devir',
+              MoneyKind.income,
+              1200000,
+              nov1,
+              income: IncomeCategory.devir,
+            ),
+          );
+          await records.put(
+            _rec(
+              'maas',
+              MoneyKind.income,
+              4500000,
+              const LocalDay(2026, 11, 15),
+              income: IncomeCategory.maas,
+            ),
+          );
+        },
+      );
+      await pumpMeskApp(t, db, '/kese');
+      await _settleDb(t);
+      await pushRoute(t, '/kese/donemler');
+      await tapVisible(t, find.text('1 Kas – 14 Kas'));
+      expect(currentLocation(t), '/kese/donem/2026-11-01');
+      expect(find.text('Devir'), findsOneWidget);
+      expect(find.text('Ay Karnesi'), findsNothing);
+    });
+
+    testWidgets('an unknown or open period says so calmly', (t) async {
+      final db = await openTestDb(t, seed: seedKeseMonth);
+      await pumpMeskApp(t, db, '/kese');
+      await _settleDb(t);
+      for (final start in ['2026-11-14', '2026-01-01', 'abc']) {
+        await pushRoute(t, '/kese/donem/$start');
+        expect(find.text('Bu dönem bulunamadı.'), findsOneWidget);
+        t.container().read(routerProvider).pop();
+        await t.pumpAndSettle();
+      }
     });
   });
 
@@ -707,6 +893,11 @@ void main() {
     await pushRoute(t, '/kese/duzenli');
     expect(t.takeException(), isNull);
     await pushRoute(t, '/kese/donemler');
+    expect(t.takeException(), isNull);
+    await pushRoute(t, '/kese/donem/2026-10-15');
+    expect(t.takeException(), isNull);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
 

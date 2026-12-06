@@ -71,6 +71,10 @@ class KeseController {
   /// [spendableKurus] (when positive) and creates the Yastık goal, opened
   /// with [cushionKurus] (when positive). Does nothing once set up, so a
   /// repeated call never adds a second Devir.
+  ///
+  /// [setupSalaryReceived] is the answer to "Bu ayın maaşı yattı mı?"; it is
+  /// stored only when the setup day really lies in that question's window
+  /// (the day may have changed since the question was shown).
   Future<void> completeSetup({
     required int netSalaryKurus,
     required int payday,
@@ -78,6 +82,7 @@ class KeseController {
     required int spendableKurus,
     int? essentialsEstimateKurus,
     int? cushionKurus,
+    bool setupSalaryReceived = false,
   }) async {
     await _db.transaction((txn) async {
       if (await _meta.settings(txn: txn) != null) return;
@@ -90,6 +95,8 @@ class KeseController {
           monthlyHours: monthlyHours,
           essentialsEstimateKurus: essentialsEstimateKurus,
           setupDay: today,
+          setupSalaryReceived:
+              setupSalaryReceived && setupSalaryQuestionDue(today, payday),
         ),
         txn: txn,
       );

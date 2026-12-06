@@ -44,10 +44,13 @@ MoneyRecord _rec(
 /// - Yastık 32.000 ₺ at close over 25.000 ₺ of essentials: 1,2 ay, Kese;
 /// - a 3.500 ₺ Saat given up on 20 Oct;
 /// - [hardMonth]: another 15.000 ₺ Keyif, so Biriken is −5.000 ₺;
-/// - [answered]: Kulaklık's regret check answered Evet.
+/// - [answered]: Kulaklık's regret check answered Evet;
+/// - [devir]: the 40.000 ₺ of 15 Oct is a setup Devir, not a Maaş, so the
+///   first period is the setup period.
 Future<void> Function(MeskDb) _seed({
   bool hardMonth = false,
   bool answered = false,
+  bool devir = false,
 }) => (db) async {
   await seedDemo(db);
   await MoneyMetaRepo(db).putSettings(
@@ -68,7 +71,7 @@ Future<void> Function(MeskDb) _seed({
       MoneyKind.income,
       4000000,
       _oct15,
-      income: IncomeCategory.maas,
+      income: devir ? IncomeCategory.devir : IncomeCategory.maas,
     ),
     _rec(
       'yastik-open',
@@ -220,11 +223,12 @@ void main() {
     expect(meta.seenKarnes, {'2026-10-15'});
   });
 
-  testWidgets('Önceki dönemler opens the karne', (t) async {
+  testWidgets('Önceki dönemler opens the period, and it the karne', (t) async {
     final db = await openTestDb(t, seed: _seed());
     await pumpMeskApp(t, db, '/kese');
     await pushRoute(t, '/kese/donemler');
     await tapVisible(t, find.text('15 Eki – 13 Kas'));
+    await tapVisible(t, find.text('Ay Karnesi'));
     expect(find.text('EKİM KARNESİ'), findsOneWidget);
   });
 
@@ -237,6 +241,16 @@ void main() {
       Navigator.of(t.element(find.byType(KarneScreen))).pop();
       await t.pumpAndSettle();
     }
+    final meta = (await t.runAsync(() => MoneyMetaRepo(db).meta()))!;
+    expect(meta.seenKarnes, isEmpty);
+  });
+
+  testWidgets('the setup period (opened by a Devir) has no karne', (t) async {
+    final db = await openTestDb(t, seed: _seed(devir: true));
+    await pumpMeskApp(t, db, '/kese');
+    await pushRoute(t, '/kese/karne/2026-10-15');
+    expect(find.text('Bu dönemin karnesi yok.'), findsOneWidget);
+    expect(find.text('EKİM KARNESİ'), findsNothing);
     final meta = (await t.runAsync(() => MoneyMetaRepo(db).meta()))!;
     expect(meta.seenKarnes, isEmpty);
   });

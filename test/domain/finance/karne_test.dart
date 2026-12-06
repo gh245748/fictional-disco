@@ -44,12 +44,14 @@ MoneyRecord gider(
   regret: regret,
 );
 
-/// A period with only the totals the seal and the Seri read.
+/// A period with only the totals the seal and the Seri read. It was
+/// opened by a Maaş unless [salary] is false (the setup period).
 Period period(
   LocalDay start, {
   LocalDay? end,
   required int gelen,
   required int giden,
+  bool salary = true,
 }) => Period(
   start: start,
   end: end,
@@ -59,7 +61,10 @@ Period period(
   gidenKurus: giden,
   gidenByCategory: {for (final c in ExpenseCategory.values) c: 0},
   toGoalNetKurus: 0,
-  records: const [],
+  records: [
+    if (salary)
+      rec(MoneyKind.income, gelen, start, income: IncomeCategory.maas),
+  ],
 );
 
 TeraziItem item(
@@ -191,6 +196,32 @@ void main() {
         expect(seri(const []), 0);
       },
     );
+
+    test('the setup period (not opened by a Maaş) neither counts nor '
+        'breaks the Seri', () {
+      final setupSaved = period(
+        sep1,
+        end: oct1.addDays(-1),
+        gelen: 1000 * tl,
+        giden: 0,
+        salary: false,
+      );
+      final setupLost = period(
+        sep1,
+        end: oct1.addDays(-1),
+        gelen: 1000 * tl,
+        giden: 2000 * tl,
+        salary: false,
+      );
+      final saved = [
+        period(oct1, end: nov1.addDays(-1), gelen: 1000 * tl, giden: 500 * tl),
+        period(nov1, end: dec1.addDays(-1), gelen: 1000 * tl, giden: 500 * tl),
+      ];
+      expect(seri([setupSaved]), 0);
+      expect(seri([setupSaved, period(dec1, gelen: 1, giden: 0)]), 0);
+      expect(seri([setupSaved, ...saved]), 2);
+      expect(seri([setupLost, ...saved]), 2);
+    });
   });
 
   group('karneDue', () {
@@ -203,6 +234,28 @@ void main() {
     test('the newest closed period when none is seen; never the open one', () {
       expect(karneDue(periods, const KeseMeta())?.start, nov1);
       expect(karneDue([periods.last], const KeseMeta()), isNull);
+    });
+
+    test('never offers the setup period (not opened by a Maaş)', () {
+      final setup = period(
+        oct1,
+        end: nov1.addDays(-1),
+        gelen: 1,
+        giden: 0,
+        salary: false,
+      );
+      expect(
+        karneDue([setup, period(nov1, gelen: 1, giden: 0)], const KeseMeta()),
+        isNull,
+      );
+      expect(
+        karneDue([
+          setup,
+          period(nov1, end: dec1.addDays(-1), gelen: 1, giden: 0),
+          period(dec1, gelen: 1, giden: 0),
+        ], KeseMeta(seenKarnes: {nov1.toIso()})),
+        isNull,
+      );
     });
 
     test('skips seen karnes', () {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +11,10 @@ import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
+import 'package:mesk/data/money_repos.dart';
 import 'package:mesk/data/skills_repo.dart';
+import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/finance/money.dart';
 import 'package:mesk/domain/format.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/timer_machine.dart';
@@ -162,6 +167,57 @@ Future<String> _oneSkillBackup(WidgetTester t) => _db(t, () async {
   await other.close();
   return json;
 });
+
+/// A backup holding only Kese data (no skills, entries or habits): set up
+/// on 1 Nov with one 2.400 ₺ record and a Kira due on the 5th of every
+/// month that has not been booked yet.
+Future<String> _keseOnlyBackup(WidgetTester t) => _db(t, () async {
+  final other = await MeskDb.openMemory();
+  await KvRepo(other).saveSettings(const AppSettings(onboarded: true));
+  const nov1 = LocalDay(2026, 11, 1);
+  await MoneyMetaRepo(other).putSettings(
+    const KeseSettings(netSalaryKurus: 4500000, payday: 15, setupDay: nov1),
+  );
+  await MoneyRecordsRepo(other).put(
+    MoneyRecord(
+      id: 'kulaklik',
+      kind: MoneyKind.expense,
+      amountKurus: 240000,
+      day: nov1,
+      expenseCategory: ExpenseCategory.keyif,
+      createdAt: DateTime.utc(2026, 11, 1, 9),
+    ),
+  );
+  await RecurringRepo(other).put(
+    const RecurringPayment(
+      id: 'kira',
+      name: 'Kira',
+      amountKurus: 1500000,
+      category: ExpenseCategory.sabit,
+      dayOfMonth: 5,
+      createdDay: nov1,
+    ),
+  );
+  final json = await exportBackup(other, DateTime.utc(2026, 11, 1));
+  await other.close();
+  return json;
+});
+
+/// [json] without the five Kese stores, as a backup made before Kese.
+String _withoutKese(String json) {
+  final root = jsonDecode(json) as Map<String, Object?>;
+  final data = Map<String, Object?>.from(root['data']! as Map)
+    ..removeWhere(
+      (k, _) => const {
+        'moneyRecords',
+        'recurring',
+        'moneyGoals',
+        'teraziItems',
+        'moneyMeta',
+      }.contains(k),
+    );
+  return jsonEncode({...root, 'data': data});
+}
 
 class _FailingRecompute extends LogPipeline {
   _FailingRecompute(super.db, super.clock);
@@ -810,6 +866,79 @@ void main() {
         expect(now.length, expectSkills ? demoSkills.length : 1);
         if (expectSkills) expect(now, demoSkills);
       }
+    });
+
+    testWidgets('the confirmation says Kese is kept for a backup made '
+        'before Kese', (t) async {
+      final db = await openTestDb(t);
+      await _pump(t, db, picked: _withoutKese(await _emptyBackup(t)));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      expect(find.text('Kese verilerin korunur.'), findsOneWidget);
+      expect(find.textContaining('Kese:'), findsNothing);
+    });
+
+    testWidgets("the confirmation names the backup's Kese record count", (
+      t,
+    ) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final db = await _dbWithTimer(t);
+      await _pump(t, db, picked: await _keseOnlyBackup(t));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      expect(
+        find.text('Kese: 1 kayıt (mevcut Kese bununla değişir).'),
+        findsOneWidget,
+      );
+      // Every line fits at text scale 1.3 on 390 px.
+      expect(t.takeException(), isNull);
+      expect(find.text('Kese verilerin korunur.'), findsNothing);
+    });
+
+    // Made after Kese came but before it was set up: it empties Kese.
+    testWidgets('a backup with empty Kese stores says Kese: 0 kayıt', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      await _pump(t, db, picked: await _emptyBackup(t));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      expect(
+        find.text('Kese: 0 kayıt (mevcut Kese bununla değişir).'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a safety copy holding only Kese data is offered as undo', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      await _pump(
+        t,
+        db,
+        safetyCopy: _FakeSafetyCopy(content: await _keseOnlyBackup(t)),
+      );
+      expect(
+        find.text('Geri yüklemeden önceki veriye dön', skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a restore books the recurring payments already due', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      await _pump(t, db, picked: await _keseOnlyBackup(t));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      await t.tap(find.text('Geri yükle'));
+      await t.pumpAndSettle();
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      final records = await _db(t, () => MoneyRecordsRepo(db).all());
+      // Kira of 5 Nov is booked at once, not at the next resume.
+      expect(records.where((r) => r.recurringId == 'kira').map((r) => r.day), [
+        const LocalDay(2026, 11, 5),
+      ]);
+      expect(records.map((r) => r.id), contains('kulaklik'));
     });
 
     testWidgets('about says where the data lives', (t) async {

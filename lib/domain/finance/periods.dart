@@ -38,6 +38,25 @@ LocalDay expectedNextPayday(LocalDay periodStart, int payday) {
   return clampedDay(nominal.year, nominal.month + 1, payday);
 }
 
+/// The first [payday] strictly after [day] (clamped): the payday a period
+/// opened on a non-payday expects.
+LocalDay firstPaydayAfter(LocalDay day, int payday) {
+  final sameMonth = clampedDay(day.year, day.month, payday);
+  return sameMonth.compareTo(day) > 0
+      ? sameMonth
+      : clampedDay(day.year, day.month + 1, payday);
+}
+
+/// How many days before the nominal payday a salary may already arrive (a
+/// payday on a weekend or holiday is paid on the working day before).
+const int earlySalaryDays = 3;
+
+/// Whether the setup asks "Bu ayın maaşı yattı mı?": the setup day lies
+/// within [earlySalaryDays] days before the nominal payday, so this
+/// month's salary may already be in the money being set up.
+bool setupSalaryQuestionDue(LocalDay setupDay, int payday) =>
+    setupDay.daysUntil(firstPaydayAfter(setupDay, payday)) <= earlySalaryDays;
+
 /// A salary period: from one Maaş record (or the setup Devir) to the day
 /// before the next. Derived from the records, never stored.
 class Period {
@@ -93,13 +112,25 @@ class Period {
 
 /// The payday that ends a period opened at [start]: the nearest-nominal
 /// rule after a salary; after a setup day without one, the first payday
-/// strictly after it (clamped), since the setup day is not a payday.
-LocalDay _periodNextPayday(LocalDay start, bool startedBySalary, int payday) {
-  if (startedBySalary) return expectedNextPayday(start, payday);
-  final sameMonth = clampedDay(start.year, start.month, payday);
-  return sameMonth.compareTo(start) > 0
-      ? sameMonth
-      : clampedDay(start.year, start.month + 1, payday);
+/// strictly after it (clamped), since the setup day is not a payday. When
+/// the setup answered that this month's salary is already in
+/// ([KeseSettings.setupSalaryReceived], honoured only while the setup day
+/// lies in the question's window), that payday is answered and the setup
+/// period runs to the following one.
+LocalDay _periodNextPayday(
+  LocalDay start,
+  bool startedBySalary,
+  KeseSettings s,
+) {
+  if (startedBySalary) return expectedNextPayday(start, s.payday);
+  final first = firstPaydayAfter(start, s.payday);
+  final salaryInHand =
+      s.setupSalaryReceived &&
+      start == s.setupDay &&
+      setupSalaryQuestionDue(start, s.payday);
+  return salaryInHand
+      ? clampedDay(first.year, first.month + 1, s.payday)
+      : first;
 }
 
 bool _isMaas(MoneyRecord r) =>
@@ -172,7 +203,7 @@ List<Period> derivePeriods(
           _periodNextPayday(
             start,
             buckets[i].any((r) => _isMaas(r) && r.day == start),
-            s.payday,
+            s,
           ).addDays(-1),
       carryInKurus: carryIn,
       gelenKurus: gelen,
@@ -205,7 +236,7 @@ bool salaryCardDue(Period open, KeseSettings s, LocalDay today) {
   final due = _periodNextPayday(
     open.start,
     open.startedBySalary,
-    s.payday,
-  ).addDays(-3);
+    s,
+  ).addDays(-earlySalaryDays);
   return open.isOpen && today.compareTo(due) >= 0;
 }

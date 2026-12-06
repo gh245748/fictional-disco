@@ -542,6 +542,7 @@ class KeseSettings {
     this.essentialsEstimateKurus,
     this.regretThresholdKurus = 100000,
     required this.setupDay,
+    this.setupSalaryReceived = false,
   });
 
   factory KeseSettings.fromJson(Map<String, Object?> j) => KeseSettings(
@@ -551,6 +552,7 @@ class KeseSettings {
     essentialsEstimateKurus: j['essentialsEstimateKurus'] as int?,
     regretThresholdKurus: j['regretThresholdKurus'] as int? ?? 100000,
     setupDay: LocalDay.parse(j['setupDay']! as String),
+    setupSalaryReceived: j['setupSalaryReceived'] as bool? ?? false,
   );
 
   final int netSalaryKurus;
@@ -561,6 +563,12 @@ class KeseSettings {
   final int? essentialsEstimateKurus;
   final int regretThresholdKurus;
   final LocalDay setupDay;
+
+  /// The setup's "Bu ayın maaşı yattı mı?" answered Evet: set up in the
+  /// days just before a payday with that salary already in hand. The setup
+  /// period then runs to the following payday. False ("Hayır") when the
+  /// question was not asked, and for settings saved before it existed.
+  final bool setupSalaryReceived;
 
   KeseSettings copyWith({
     int? netSalaryKurus,
@@ -578,6 +586,7 @@ class KeseSettings {
     ),
     regretThresholdKurus: regretThresholdKurus ?? this.regretThresholdKurus,
     setupDay: setupDay,
+    setupSalaryReceived: setupSalaryReceived,
   );
 
   Map<String, Object?> toJson() => {
@@ -587,6 +596,7 @@ class KeseSettings {
     'essentialsEstimateKurus': essentialsEstimateKurus,
     'regretThresholdKurus': regretThresholdKurus,
     'setupDay': setupDay.toIso(),
+    'setupSalaryReceived': setupSalaryReceived,
   };
 
   @override
@@ -597,7 +607,8 @@ class KeseSettings {
       other.monthlyHours == monthlyHours &&
       other.essentialsEstimateKurus == essentialsEstimateKurus &&
       other.regretThresholdKurus == regretThresholdKurus &&
-      other.setupDay == setupDay;
+      other.setupDay == setupDay &&
+      other.setupSalaryReceived == setupSalaryReceived;
 
   @override
   int get hashCode => Object.hash(
@@ -607,6 +618,7 @@ class KeseSettings {
     essentialsEstimateKurus,
     regretThresholdKurus,
     setupDay,
+    setupSalaryReceived,
   );
 }
 

@@ -155,23 +155,29 @@ bool _saved(Period p) =>
     p.gelenKurus > 0 && p.birikenKurus * 100 > p.gelenKurus;
 
 /// Seri: consecutive closed periods, ending with the latest, whose
-/// r = Biriken ÷ Gelen is above 1 %. The open period neither counts nor
-/// breaks it.
+/// r = Biriken ÷ Gelen is above 1 %. The open period and the setup period
+/// (not opened by a Maaş; its Devir is money already held, not income)
+/// neither count nor break it.
 int seri(List<Period> periods) {
   var count = 0;
   for (final p in periods.reversed) {
-    if (p.isOpen) continue;
+    if (p.isOpen || !p.startedBySalary) continue;
     if (!_saved(p)) break;
     count++;
   }
   return count;
 }
 
-/// The karne to announce ("{Ay} karnen hazır"): the newest closed period
-/// whose start is not in [KeseMeta.seenKarnes].
+/// Whether [p] has an Ay Karnesi: a closed period opened by a Maaş. The
+/// setup period has none; it is not a whole month and its Devir is not
+/// income.
+bool hasKarne(Period p) => !p.isOpen && p.startedBySalary;
+
+/// The karne to announce ("{Ay} karnen hazır"): the newest period with a
+/// karne whose start is not in [KeseMeta.seenKarnes].
 Period? karneDue(List<Period> periods, KeseMeta meta) {
   for (final p in periods.reversed) {
-    if (!p.isOpen && !meta.seenKarnes.contains(p.start.toIso())) return p;
+    if (hasKarne(p) && !meta.seenKarnes.contains(p.start.toIso())) return p;
   }
   return null;
 }

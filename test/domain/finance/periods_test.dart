@@ -36,8 +36,16 @@ MoneyRecord gider(
   String? goalId,
 ]) => rec(MoneyKind.expense, kurus, day, expense: c, goalId: goalId);
 
-KeseSettings settings({required LocalDay setup, int payday = 15}) =>
-    KeseSettings(netSalaryKurus: 45000 * tl, payday: payday, setupDay: setup);
+KeseSettings settings({
+  required LocalDay setup,
+  int payday = 15,
+  bool salaryReceived = false,
+}) => KeseSettings(
+  netSalaryKurus: 45000 * tl,
+  payday: payday,
+  setupDay: setup,
+  setupSalaryReceived: salaryReceived,
+);
 
 void main() {
   group('clampedDay', () {
@@ -437,6 +445,110 @@ void main() {
         isFalse,
       );
       expect(salaryCardDue(first, setup, const LocalDay(2026, 12, 12)), isTrue);
+    });
+  });
+
+  group('setupSalaryQuestionDue', () {
+    test('payday 15: asked from 12 to 14 Dec, not on 11 Dec, nor on or '
+        'after payday', () {
+      for (final d in [12, 13, 14]) {
+        expect(
+          setupSalaryQuestionDue(LocalDay(2026, 12, d), 15),
+          isTrue,
+          reason: '$d Dec',
+        );
+      }
+      for (final d in [11, 15, 16, 1]) {
+        expect(
+          setupSalaryQuestionDue(LocalDay(2026, 12, d), 15),
+          isFalse,
+          reason: '$d Dec',
+        );
+      }
+    });
+
+    test('across a month end and with a clamped payday', () {
+      // Payday 1: 29 Nov is 2 days before 1 Dec; 27 Nov is 4.
+      expect(setupSalaryQuestionDue(const LocalDay(2026, 11, 29), 1), isTrue);
+      expect(setupSalaryQuestionDue(const LocalDay(2026, 11, 27), 1), isFalse);
+      // Payday 31 in February 2027 is the 28th.
+      expect(setupSalaryQuestionDue(const LocalDay(2027, 2, 25), 31), isTrue);
+      expect(setupSalaryQuestionDue(const LocalDay(2027, 2, 24), 31), isFalse);
+    });
+  });
+
+  group('the setup salary answered "Evet"', () {
+    const sat12 = LocalDay(2026, 12, 12); // payday 15 is a Tuesday
+
+    test('the setup period expects the following payday, so the daily '
+        'figure keeps working past this payday', () {
+      final yes = derivePeriods(
+        [devir(45000 * tl, sat12)],
+        settings(setup: sat12, salaryReceived: true),
+        sat12,
+      ).single;
+      expect(yes.expectedEnd, const LocalDay(2027, 1, 14));
+      expect(yes.startedBySalary, isFalse);
+      expect(dailyFreeKurus(yes, const LocalDay(2026, 12, 20)), isNotNull);
+
+      final no = derivePeriods(
+        [devir(45000 * tl, sat12)],
+        settings(setup: sat12),
+        sat12,
+      ).single;
+      expect(no.expectedEnd, const LocalDay(2026, 12, 14));
+      expect(dailyFreeKurus(no, const LocalDay(2026, 12, 20)), isNull);
+    });
+
+    test('a clamped payday: set up 26 Feb, payday 31 → expects 31 Mar', () {
+      const feb26 = LocalDay(2027, 2, 26);
+      final p = derivePeriods(
+        const [],
+        settings(setup: feb26, payday: 31, salaryReceived: true),
+        feb26,
+      ).single;
+      expect(p.expectedEnd, const LocalDay(2027, 3, 30));
+    });
+
+    test('ignored when setup is not within 3 days of the payday (e.g. the '
+        'payday was changed later)', () {
+      const dec1 = LocalDay(2026, 12, 1);
+      final p = derivePeriods(
+        const [],
+        settings(setup: dec1, salaryReceived: true),
+        dec1,
+      ).single;
+      expect(p.expectedEnd, const LocalDay(2026, 12, 14));
+    });
+
+    test('the salary card treats this payday as answered: due only from 3 '
+        'days before the following one', () {
+      final s = settings(setup: sat12, salaryReceived: true);
+      final open = derivePeriods(const [], s, sat12).single;
+      for (final day in [
+        sat12,
+        const LocalDay(2026, 12, 15),
+        const LocalDay(2026, 12, 20),
+        const LocalDay(2027, 1, 11),
+      ]) {
+        expect(salaryCardDue(open, s, day), isFalse, reason: '$day');
+      }
+      expect(salaryCardDue(open, s, const LocalDay(2027, 1, 12)), isTrue);
+
+      final hayir = settings(setup: sat12);
+      final openNo = derivePeriods(const [], hayir, sat12).single;
+      expect(salaryCardDue(openNo, hayir, sat12), isTrue);
+    });
+
+    test('later periods are unaffected', () {
+      final ps = derivePeriods(
+        [maas(45000 * tl, const LocalDay(2027, 1, 14))],
+        settings(setup: sat12, salaryReceived: true),
+        const LocalDay(2027, 1, 20),
+      );
+      expect(ps, hasLength(2));
+      expect(ps.first.end, const LocalDay(2027, 1, 13));
+      expect(ps.last.expectedEnd, const LocalDay(2027, 2, 14));
     });
   });
 }

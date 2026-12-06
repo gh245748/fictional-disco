@@ -251,6 +251,32 @@ void main() {
       expect(s.monthlyHours, 225);
       expect(s.regretThresholdKurus, 100000);
       expect(s.essentialsEstimateKurus, isNull);
+      // Settings saved before the setup salary question load as "Hayır".
+      expect(s.setupSalaryReceived, isFalse);
+      roundTrip(
+        const KeseSettings(
+          netSalaryKurus: 4500000,
+          payday: 15,
+          setupDay: day,
+          setupSalaryReceived: true,
+        ),
+        KeseSettings.fromJson,
+        (x) => x.toJson(),
+      );
+      // An edit in Ayarlar → Kese keeps the answer.
+      const answered = KeseSettings(
+        netSalaryKurus: 1,
+        payday: 15,
+        setupDay: day,
+        setupSalaryReceived: true,
+      );
+      expect(answered.copyWith(payday: 14).setupSalaryReceived, isTrue);
+      expect(answered == answered.copyWith(), isTrue);
+      expect(
+        answered ==
+            const KeseSettings(netSalaryKurus: 1, payday: 15, setupDay: day),
+        isFalse,
+      );
     });
 
     test('KeseMeta round-trips and tolerates empty json', () {

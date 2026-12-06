@@ -14,6 +14,7 @@ import '../../data/log_pipeline.dart';
 import '../../domain/day.dart';
 import '../focus/timer_controller.dart';
 import '../habits/habits_controller.dart';
+import '../kese/kese_controller.dart';
 
 /// Hands a backup file to the system share sheet.
 abstract class ShareAdapter {
@@ -186,6 +187,7 @@ class BackupActions {
     required this.pipeline,
     required this.habits,
     required this.reconcileTimer,
+    required this.materializeRecurring,
   });
 
   final MeskDb db;
@@ -197,6 +199,10 @@ class BackupActions {
 
   /// Reloads the stored timer after the data was replaced.
   final Future<void> Function() reconcileTimer;
+
+  /// Books the recurring Kese payments that are due, so a restored file's
+  /// payments appear at once rather than at the next resume.
+  final Future<int> Function() materializeRecurring;
 
   /// Shares a backup file. `lastBackupAt` is set only when the share call
   /// returned without throwing and the user did not dismiss the share sheet
@@ -260,6 +266,11 @@ class BackupActions {
     } on Object {
       // The timer stays as loaded; the next resume retries.
     }
+    try {
+      await materializeRecurring();
+    } on Object {
+      // Idempotent; the next start or resume retries.
+    }
     return RestoreOutcome(derivedDataUpdated: updated);
   }
 }
@@ -274,5 +285,7 @@ final backupActionsProvider = Provider<BackupActions>(
     habits: ref.watch(habitsControllerProvider),
     reconcileTimer: () =>
         ref.read(timerControllerProvider.notifier).reconcile(),
+    materializeRecurring: () =>
+        ref.read(keseControllerProvider).materializeRecurring(),
   ),
 );

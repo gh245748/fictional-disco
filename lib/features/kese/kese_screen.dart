@@ -15,6 +15,7 @@ import '../../ui/widgets/section_header.dart';
 import 'kese_providers.dart';
 import 'kese_setup.dart';
 import 'money_entry_sheet.dart';
+import 'money_record_row.dart';
 
 /// "14 Kas". Requires `initializeDateFormatting('tr')`.
 String formatShortDay(LocalDay d) =>
@@ -142,20 +143,7 @@ class _KeseMain extends ConsumerWidget {
                   ),
                 )
               else
-                MeskCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final (i, r) in records.indexed)
-                        DecoratedBox(
-                          decoration: i == records.length - 1
-                              ? const BoxDecoration()
-                              : _rowDivider,
-                          child: _RecordRow(r, goalName: goalNames[r.goalId]),
-                        ),
-                    ],
-                  ),
-                ),
+                MoneyRecordList(records, goalNames: goalNames),
               if (waiting.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const SectionHeader(title: 'Bekleme listesi'),
@@ -382,121 +370,6 @@ class _CategoryBar extends StatelessWidget {
       ],
     );
   }
-}
-
-/// One record: its note (or category), the category and day, the amount.
-/// Tapping opens it in the entry sheet.
-class _RecordRow extends StatelessWidget {
-  const _RecordRow(this.record, {this.goalName});
-
-  final MoneyRecord record;
-
-  /// The goal of a transfer or a goal-funded expense.
-  final String? goalName;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = record;
-    final (String kindLabel, String amount, Color color) = switch (r.kind) {
-      MoneyKind.income => (
-        r.incomeCategory?.label ?? 'Gelir',
-        '+${formatMoney(r.amountKurus)}',
-        MeskColors.accent,
-      ),
-      // Paid from a goal: Kalan does not change.
-      MoneyKind.expense when r.goalId != null => (
-        r.expenseCategory?.label ?? 'Gider',
-        formatMoney(r.amountKurus),
-        MeskColors.muted,
-      ),
-      MoneyKind.expense => (
-        r.expenseCategory?.label ?? 'Gider',
-        formatMoney(r.amountKurus),
-        MeskColors.text,
-      ),
-      MoneyKind.toGoal => (
-        'Kenara koy',
-        formatMoney(r.amountKurus),
-        MeskColors.muted,
-      ),
-      MoneyKind.fromGoal => (
-        'Hedeften çek',
-        '+${formatMoney(r.amountKurus)}',
-        MeskColors.muted,
-      ),
-      MoneyKind.goalOpening => (
-        'Açılış',
-        formatMoney(r.amountKurus),
-        MeskColors.muted,
-      ),
-    };
-    final note = r.note;
-    final title = note ?? kindLabel;
-    final isTransfer =
-        r.kind == MoneyKind.toGoal || r.kind == MoneyKind.fromGoal;
-    final detail = [
-      if (note != null) kindLabel,
-      if (isTransfer && goalName != null) goalName!,
-      formatShortDay(r.day),
-    ].join(' · ');
-    final fromGoal = r.kind == MoneyKind.expense && r.goalId != null;
-    return InkWell(
-      onTap: () => showMoneyEntrySheet(context, record: r),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(title, style: MeskType.body15),
-                        if (fromGoal) const _GoalTag(),
-                      ],
-                    ),
-                    Text(detail, style: MeskType.caption),
-                  ],
-                ),
-              ),
-              Text(amount, style: MeskType.body15.copyWith(color: color)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "hedeften": the expense was paid from a goal's money.
-class _GoalTag extends StatelessWidget {
-  const _GoalTag();
-
-  @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: ShapeDecoration(
-      shape: StadiumBorder(side: BorderSide(color: MeskColors.giltDeep)),
-    ),
-    child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      child: Text(
-        'hedeften',
-        style: TextStyle(
-          fontFamily: MeskType.sans,
-          fontWeight: FontWeight.w600,
-          fontSize: 11,
-          color: MeskColors.accent,
-        ),
-      ),
-    ),
-  );
 }
 
 /// The Terazi items waiting their 48 hours, oldest first.

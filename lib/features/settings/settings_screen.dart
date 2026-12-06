@@ -172,9 +172,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// An empty safety copy (restore onto a fresh install) is not worth
-  /// offering as an undo target.
+  /// offering as an undo target. Kese records or a Kese setup count as data.
   static bool _hasData(BackupSummary b) =>
-      b.skills > 0 || b.entries > 0 || b.habits > 0;
+      b.skills > 0 ||
+      b.entries > 0 ||
+      b.habits > 0 ||
+      b.keseRecords > 0 ||
+      b.keseSetUp;
+
+  /// What a restore of [b] does to Kese: a file without Kese (made before
+  /// it) keeps it; any other replaces it with the file's records.
+  static String _describeKese(BackupSummary b) => b.hasKese
+      ? 'Kese: ${formatCount(b.keseRecords)} kayıt (mevcut Kese bununla '
+            'değişir).'
+      : 'Kese verilerin korunur.';
 
   /// "21 Kasım 2026 tarihli yedek: 12 yetenek, 1.240 kayıt, 5 alışkanlık."
   static String _describe(BackupSummary b) {
@@ -207,6 +218,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             Text(
               'Bütün mevcut veriler bu yedekteki verilerle değiştirilecek.',
+              style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+            ),
+            Text(
+              _describeKese(summary),
               style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
             ),
             if (sessionActive)

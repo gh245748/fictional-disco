@@ -37,7 +37,8 @@ String? formatBirikenPercent(int birikenKurus, int gelenKurus) {
 }
 
 /// The karne of the closed period starting on [start] (ISO), with the Seri
-/// as of its close; null when there is no such closed period.
+/// as of its close; null when there is no such closed period, or when it is
+/// the setup period (see [hasKarne]).
 final karneProvider =
     Provider.family<AsyncValue<({Karne karne, int seri})?>, String>((
       ref,
@@ -62,7 +63,9 @@ final karneProvider =
       }
       final s = settings.value;
       final index = ps.indexWhere((p) => !p.isOpen && p.start.toIso() == start);
-      if (s == null || index < 0) return const AsyncData(null);
+      if (s == null || index < 0 || !hasKarne(ps[index])) {
+        return const AsyncData(null);
+      }
       final upToClose = ps.sublist(0, index + 1);
       final yastik = gs.firstWhereOrNull((g) => g.isYastik);
       return AsyncData((
