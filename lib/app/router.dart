@@ -14,6 +14,7 @@ import '../features/habits/habits_screen.dart';
 import '../features/hesapla/hesapla_screen.dart';
 import '../features/kese/goal_edit_screen.dart';
 import '../features/kese/goals_screen.dart';
+import '../features/kese/karne_screen.dart';
 import '../features/kese/kese_screen.dart';
 import '../features/kese/murat_card.dart';
 import '../features/kese/periods_screen.dart';
@@ -141,7 +142,8 @@ GoRouter buildRouter(Ref ref) {
       // `:start` is the period's first day, ISO (2026-11-14).
       GoRoute(
         path: '/kese/karne/:start',
-        builder: (_, _) => const PlaceholderScreen('Ay Karnesi'),
+        builder: (_, state) =>
+            KarneScreen(start: state.pathParameters['start']!),
       ),
       GoRoute(
         path: '/kese/murat/:goalId',

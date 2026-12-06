@@ -15,6 +15,7 @@ import '../../ui/widgets/section_header.dart';
 import '../../ui/widgets/stat_dot.dart';
 import '../certificates/certificate_providers.dart';
 import '../goals/goal_card.dart';
+import '../kese/kese_today_card.dart';
 import '../goals/goal_plan_providers.dart';
 import '../habits/habit_row.dart';
 import '../mosaic/mosaic_card.dart';
@@ -34,10 +35,10 @@ import 'week_summary_line.dart';
 String todayLabel(DateTime local) =>
     trUpper('${formatDayMonth(local)} · ${formatWeekday(local)}');
 
-/// The Bugün tab: a note on new certificates, the week of the active goals
-/// (or an invite to set one), a week summary line, today's focus, the mosaic
-/// panel being filled, today's habits and the skills worked on last. The
-/// header's character chip opens Karakter.
+/// The Bugün tab: a note on new certificates, one finance card, the week of
+/// the active goals (or an invite to set one), a week summary line, today's
+/// focus, the mosaic panel being filled, today's habits and the skills
+/// worked on last. The header's character chip opens Karakter.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -92,6 +93,8 @@ class TodayScreen extends ConsumerWidget {
                 if (ref.watch(unseenCertificatesProvider).value?.isNotEmpty ??
                     false)
                   const NewCertificateCard(),
+                if (ref.watch(keseTodayVisibleProvider))
+                  const KeseTodayCardSlot(),
                 if (plans.isEmpty)
                   WeekGoalInvite(
                     skills: [

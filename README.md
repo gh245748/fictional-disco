@@ -9,7 +9,11 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Bağlı yetenekler:** İki yeteneği birbirine bağlarsan birine harcadığın süre, diğerine küçük bir bonus olarak da yazılır.
 - **Yetenek ağı:** Bütün yeteneklerini ve bağlantılarını bir ağ görünümünde görürsün. Ağ artık ayrı bir sekme değil; Yetenekler ekranında "Liste / Ağ" anahtarıyla açılır.
 - **Hesapla:** Üç bölümü var: "Ne zaman varırım" (şu hızla hedefe ne zaman ulaşırsın), "Ne kadar gerekir" (belli bir tarihe yetişmek için günde ne kadar çalışmalısın) ve "Yeni bir şey" (henüz başlamadığın bir şeyi denemek için hesap). İstersen sonucu hedefine ya da yeni bir yeteneğe dönüştürürsün.
-- **Karakter ve statlar:** Zihin, Beden, Yaratıcılık, Karizma, Denge ve İrade statların radar grafiğinde görünür.
+- **Kese:** Alt çubuğun beşinci sekmesi. Gelirini ve giderini maaştan maaşa izlersin: dönem, maaşın yattığı gün başlar ve bir sonraki maaştan bir gün önce biter, böylece hafta sonuna ya da tatile kayan maaş dönemi kısaltmaz. Üstte Gelen, Giden ve Kalan, giderin Sabit · İhtiyaç · Keyif dağılımı ve "günlük ~X ₺ serbest" görünür. Bir gideri birkaç dokunuşla eklersin; kira, fatura ve abonelikleri "Düzenli ödemeler"e bir kez yazarsın, her ay kendiliğinden işlenir. İlk açılışta maaşını, maaş gününü ve elindeki parayı sorar; bunları sonra Ayarlar → Kese'den değiştirebilirsin.
+- **Terazi:** Bir şeyi almadan önce "değer mi?" diye tartarsın: kaç saatlik emeğine denk geldiği, kullanım başına maliyeti, gördüğün en ucuz fiyattan ne kadar pahalı olduğu, daha önce kaça aldığın ve bir hedefini kaç hafta geciktireceği. Terazi "Değer", "Düşün" ya da "Bekle" der. Heveslerini bekleme listesine koyarsın; 48 saat sonra Bugün ekranı "hâlâ istiyor musun?" diye sorar. Vazgeçtiklerin "Kurtarılan" olarak sayılır. Bir ay sonra da aldığın şeyin "fayda verdi mi?" diye sorulur.
+- **Hedefler ve Yastık:** Bilgisayar, tatil gibi birikim hedefleri koyar, her ay ne kadar ayıracağını seçersin; tarihli bir hedef "Ayda X ₺ gerekir" der. Yastık, acil durum birikimindir; kaç aylık zorunlu giderini karşıladığına göre Kese, Sandık ve Hazine mertebelerine çıkar. Maaş yatınca Bugün ekranı "Maaş yattı mı?" diye sorar ve ardından hedeflerin payını kenara koymayı önerir: önce kendine öde. Hedefe ulaşınca paylaşabileceğin bir "Muradına erdin" kartı kazanırsın.
+- **Ay Karnesi:** Her dönem kapanınca o ayın karnesi hazırlanır: İsabet (aldıkların fayda verdi mi), Biriken (hedeflere ve artan olarak), Yastık ve Kurtarılan. Karne bir mühürle biter: Bereketli ay, İyi ay, Denk ay ya da Zor ay. Zor ayda suçlama yok: "Olur; yastık bunun için var." Üst üste biriktirdiğin aylar "N aydır biriktiriyorsun" diye sayılır.
+- **Karakter ve statlar:** Zihin, Beden, Yaratıcılık, Karizma, Denge ve İrade statların radar grafiğinde görünür. Karakter artık ayrı bir sekme değil; Bugün ekranının üstündeki ad ve seviye düğmesiyle açılır.
 - **Zamanlayıcı:** Pomodoro ya da serbest kronometre; süreleri istediğin gibi ayarlayabilir, hazır setleri kullanabilir ya da kendi setini kaydedebilirsin.
 - **Alışkanlıklar:** "Süreli" (zamanlayıcıya bağlı, örneğin günde 30 dakika) ya da "Tik atmalı" alışkanlıklar, seri takibi ve takvimle. Alışkanlıklar ekranı (Bugün'deki "Tümü" ile açılır) alışkanlıkları Bugün, Bu hafta, Başka günler ve Arşiv diye gruplar; program adları "Her gün", "Haftanın belirli günleri" ve "Haftada N gün"dür.
 - **Hedefler:** Bir yetenek için saat hedefi koyarsın; uygulama bu hızla ne zaman varacağını gösterir.
@@ -20,7 +24,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Pas göstergesi:** Uzun süredir dokunmadığın yeteneklerin yanında listede bir pas halkası belirir; Bugün ekranı da "dinleniyor" diyerek nazikçe hatırlatır. Biraz çalışınca işaret kaybolur; hiçbir şey kaybetmezsin.
 - **Belgeler:** Belli seviyelere varınca belge kazanırsın: Çıraklık Belgesi (Sv. 25), Kalfalık Belgesi (Sv. 50) ve İcazetname (Sv. 99). Belgeyi ekranda görür, istersen paylaşabilirsin.
 - **Bildirimler:** Ayarlar → Bildirimler'de izin durumunu görür, bir deneme bildirimi gönderebilirsin. Android'de zamanlayıcı bildirimleri alarm saati gibi kurulur (zamanlayıcı çalışırken durum çubuğunda alarm simgesi görünür); Samsung telefonlarda zamanında gelmesi için pil ayarlarıyla ilgili ipucu da burada.
-- **Yedekleme:** Verini tek bir dosyaya yedekler, istediğinde geri yüklersin. Geri yüklemeyi bir kez geri alabilirsin.
+- **Yedekleme:** Verini tek bir dosyaya yedekler, istediğinde geri yüklersin. Geri yüklemeyi bir kez geri alabilirsin. Kese de yedeğe dahildir; Kese'den önceki bir yedeği geri yüklersen Kese verilerin olduğu gibi kalır.
 
 ## Android'e kurulum
 
@@ -29,7 +33,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 3. Telefonda dosyaya dokun. İstenirse "bilinmeyen kaynaklardan yüklemeye izin ver" ayarını aç.
 4. Kur ve uygulamayı aç.
 
-Yeni sürümü (0.3.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
+Yeni sürümü (0.4.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
 
 ## iPhone'a kurulum (TestFlight)
 

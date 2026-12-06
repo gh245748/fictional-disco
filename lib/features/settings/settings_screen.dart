@@ -17,11 +17,12 @@ import '../celebrations/celebration_host.dart';
 import '../focus/timer_controller.dart';
 import '../habits/habits_controller.dart';
 import 'backup_actions.dart';
+import 'kese_settings.dart';
 import 'testflight_reminder.dart';
 
 /// Shown in "Hakkında"; keep in step with `version:` in pubspec.yaml.
-const String appVersion = '0.1.0';
-const String appBuild = '1';
+const String appVersion = '0.4.0';
+const String appBuild = '4';
 
 /// Largest bonus rate the slider offers, in percent.
 const int maxBonusPercent = 25;
@@ -36,7 +37,8 @@ String lastBackupLabel(DateTime? last, DateTime nowUtc) => last == null
     ? 'Henüz yedek yok'
     : 'Son yedek: ${nowUtc.difference(last).inDays} gün önce';
 
-/// Ayarlar (§5.12): sets, rates, day start, sound, permission, backup, about.
+/// Ayarlar (§5.12): sets, rates, day start, sound, permission, Kese, backup,
+/// about.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -344,6 +346,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ),
                 ),
+                const KeseSettingsSection(),
                 const _Gap(),
                 const MeskLabel('Yedekleme'),
                 const SizedBox(height: 8),
