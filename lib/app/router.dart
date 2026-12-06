@@ -12,9 +12,13 @@ import '../features/goals/goal_plan_screen.dart';
 import '../features/habits/habit_edit_screen.dart';
 import '../features/habits/habits_screen.dart';
 import '../features/hesapla/hesapla_screen.dart';
+import '../features/kese/goal_edit_screen.dart';
+import '../features/kese/goals_screen.dart';
 import '../features/kese/kese_screen.dart';
+import '../features/kese/murat_card.dart';
 import '../features/kese/periods_screen.dart';
 import '../features/kese/recurring_screen.dart';
+import '../features/kese/terazi_screen.dart';
 import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
@@ -120,21 +124,19 @@ GoRouter buildRouter(Ref ref) {
         builder: (_, _) => const RecurringScreen(),
       ),
       GoRoute(path: '/kese/donemler', builder: (_, _) => const PeriodsScreen()),
-      GoRoute(
-        path: '/kese/terazi',
-        builder: (_, _) => const PlaceholderScreen('Terazi'),
-      ),
+      GoRoute(path: '/kese/terazi', builder: (_, _) => const TeraziScreen()),
       GoRoute(
         path: '/kese/hedefler',
-        builder: (_, _) => const PlaceholderScreen('Hedefler'),
+        builder: (_, _) => const MoneyGoalsScreen(),
       ),
       GoRoute(
         path: '/kese/hedef/yeni',
-        builder: (_, _) => const PlaceholderScreen('Yeni hedef'),
+        builder: (_, _) => const MoneyGoalEditScreen(),
       ),
       GoRoute(
         path: '/kese/hedef/:id',
-        builder: (_, _) => const PlaceholderScreen('Hedef'),
+        builder: (_, state) =>
+            MoneyGoalEditScreen(goalId: state.pathParameters['id']),
       ),
       // `:start` is the period's first day, ISO (2026-11-14).
       GoRoute(
@@ -143,7 +145,8 @@ GoRouter buildRouter(Ref ref) {
       ),
       GoRoute(
         path: '/kese/murat/:goalId',
-        builder: (_, _) => const PlaceholderScreen('Murat kartı'),
+        builder: (_, state) =>
+            MuratScreen(goalId: state.pathParameters['goalId']!),
       ),
       // Query parameters: `ad` (name to start with), `onceki=1` (enter
       // prior experience right after creating) and `saat` (its hours).

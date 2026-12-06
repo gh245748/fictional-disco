@@ -45,7 +45,7 @@ class CertificateView extends StatelessWidget {
         size: canvas,
         child: MediaQuery.withNoTextScaling(
           child: CustomPaint(
-            painter: const _TezhipPainter(),
+            painter: const TezhipPainter(),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(54, 52, 54, 50),
               child: _Content(this),
@@ -405,9 +405,10 @@ void _star(
 
 /// The gold border: an outer double rule, a band of eight-pointed stars
 /// linked by lozenges with a rosette in each corner, and an inner double
-/// rule with corner pieces. Drawn on the [CertificateView.canvas].
-class _TezhipPainter extends CustomPainter {
-  const _TezhipPainter();
+/// rule with corner pieces. Drawn on the [CertificateView.canvas]; the
+/// Kese "Muradına erdin" card shares it.
+class TezhipPainter extends CustomPainter {
+  const TezhipPainter();
 
   static const double _bandOut = 14;
   static const double _bandIn = 36;
@@ -564,5 +565,5 @@ class _TezhipPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TezhipPainter oldDelegate) => false;
+  bool shouldRepaint(TezhipPainter oldDelegate) => false;
 }
