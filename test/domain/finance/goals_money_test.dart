@@ -66,16 +66,75 @@ void main() {
     });
   });
 
-  group('isActiveGoal', () {
-    test('active below target, not when reached or archived', () {
-      expect(isActiveGoal(goal(), 39999 * tl), isTrue);
-      expect(isActiveGoal(goal(), 40000 * tl), isFalse);
-      expect(isActiveGoal(goal(archived: true), 0), isFalse);
+  group('reached and active goals (Y19)', () {
+    test('goalReachedDay is the first day the running balance met the '
+        'target; null when it never did', () {
+      final records = [
+        rec(MoneyKind.goalOpening, 30000 * tl, goalId: 'g'),
+        rec(
+          MoneyKind.toGoal,
+          10000 * tl,
+          goalId: 'g',
+          day: const LocalDay(2026, 12, 3),
+        ),
+        rec(
+          MoneyKind.fromGoal,
+          40000 * tl,
+          goalId: 'g',
+          day: const LocalDay(2026, 12, 4),
+        ),
+      ];
+      expect(goalReachedDay(goal(), records), const LocalDay(2026, 12, 3));
+      expect(goalReachedDay(goal(), records.take(1).toList()), isNull);
+      expect(goalReachedDay(goal(target: null), records), isNull);
     });
 
-    test('Yastık is active whatever its balance', () {
+    test('a goal stays reached after its money is spent; reached and '
+        'archived goals are not active', () {
+      final spent = [
+        rec(MoneyKind.goalOpening, 40000 * tl, goalId: 'g'),
+        rec(
+          MoneyKind.expense,
+          40000 * tl,
+          goalId: 'g',
+          expense: ExpenseCategory.ihtiyac,
+          day: const LocalDay(2026, 12, 2),
+        ),
+      ];
+      expect(goalBalanceKurus('g', spent), 0);
+      expect(isReachedGoal(goal(), spent), isTrue);
+      expect(isActiveGoal(goal(), spent), isFalse);
+      final below = [rec(MoneyKind.goalOpening, 39999 * tl, goalId: 'g')];
+      expect(isReachedGoal(goal(), below), isFalse);
+      expect(isActiveGoal(goal(), below), isTrue);
+      expect(isActiveGoal(goal(archived: true), below), isFalse);
+    });
+
+    test('Yastık is never reached and active until archived', () {
       final y = goal(target: null, isYastik: true);
-      expect(isActiveGoal(y, 1000000 * tl), isTrue);
+      final records = [rec(MoneyKind.goalOpening, 1000000 * tl, goalId: 'g')];
+      expect(isReachedGoal(y, records), isFalse);
+      expect(isActiveGoal(y, records), isTrue);
+    });
+  });
+
+  group('overdrawsGoal (Y20)', () {
+    final opening = rec(MoneyKind.goalOpening, 10000 * tl, goalId: 'g');
+    final out = rec(MoneyKind.fromGoal, 4000 * tl, goalId: 'g');
+
+    test('a change that takes a goal below 0 overdraws it', () {
+      final more = out.copyWith(amountKurus: 12000 * tl);
+      expect(overdrawsGoal([opening, out], [opening, more]), isTrue);
+      expect(overdrawsGoal([opening, out], [opening, out]), isFalse);
+      // Deleting the deposit the withdrawal came from.
+      expect(overdrawsGoal([opening, out], [out]), isTrue);
+    });
+
+    test('a goal already below 0 may move up, not further down', () {
+      final legacy = [rec(MoneyKind.fromGoal, 5000 * tl, goalId: 'g')];
+      final better = [...legacy, rec(MoneyKind.toGoal, 1000 * tl, goalId: 'g')];
+      expect(overdrawsGoal(legacy, better), isFalse);
+      expect(overdrawsGoal(better, legacy), isTrue);
     });
   });
 

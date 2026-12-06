@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../domain/day.dart';
+import '../../domain/finance/goals_money.dart';
 import '../../domain/finance/money.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart' show newId;
@@ -171,6 +172,9 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
       widget.record?.expenseCategory ?? ExpenseCategory.ihtiyac;
   bool _busy = false;
 
+  /// The controller refused the write: a goal's money depends on it (Y20).
+  bool _refused = false;
+
   @override
   void dispose() {
     _amount.dispose();
@@ -208,6 +212,13 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
     setState(() => _busy = true);
     try {
       await write(ref.read(keseControllerProvider));
+    } on GoalOverdrawnError {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _refused = true;
+      });
+      return;
     } on Object {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -265,10 +276,23 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
     });
   }
 
+  /// Whether saving [record] with [kurus] would take its goal below 0.
+  bool _overdraws(MoneyRecord? record, int? kurus) {
+    final records = ref.watch(moneyRecordsProvider).value;
+    if (record == null || record.goalId == null) return false;
+    if (kurus == null || records == null) return false;
+    return overdrawsGoal(records, [
+      for (final r in records)
+        if (r.id != record.id) r,
+      record.copyWith(amountKurus: kurus),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final kurus = parseMoney(_amount.text);
     final record = widget.record;
+    final overdraws = _overdraws(record, kurus);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -290,8 +314,13 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
             controller: _amount,
             label: 'Tutar',
             autofocus: record == null,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _refused = false),
           ),
+          if (overdraws || _refused)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(goalShortMessage, style: MeskType.caption),
+            ),
           if (widget.kind == MoneyKind.income ||
               widget.kind == MoneyKind.expense) ...[
             const SizedBox(height: 12),
@@ -343,7 +372,9 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
               MeskPrimaryButton(
                 key: const ValueKey('money-save'),
                 label: 'Kaydet',
-                onPressed: kurus == null || _busy ? null : () => _save(kurus),
+                onPressed: kurus == null || overdraws || _busy
+                    ? null
+                    : () => _save(kurus),
               ),
             ],
           ),

@@ -29,8 +29,9 @@ import 'scale_painter.dart';
   for (final g in goals) {
     final target = g.targetKurus;
     if (g.isYastik || target == null) continue;
+    // Reached goals stay reached, even once spent (Y19).
+    if (!isActiveGoal(g, records)) continue;
     final balance = goalBalanceKurus(g.id, records);
-    if (!isActiveGoal(g, balance)) continue;
     final date = projectedGoalDate(target - balance, g.monthlyKurus, today);
     if (date == null) continue;
     if (nearestDate == null || date.compareTo(nearestDate) < 0) {
@@ -93,6 +94,11 @@ class _TeraziScreenState extends ConsumerState<TeraziScreen> {
   int _benefit = 3;
   bool _busy = false;
 
+  /// The last price that read, kept while the field is mid-typing ("2.40"
+  /// on the way to "2.400"), so the results do not flicker; cleared when
+  /// the field is emptied (Y22).
+  int? _shownPrice;
+
   @override
   void dispose() {
     for (final c in [_name, _price, ..._seen]) {
@@ -152,14 +158,15 @@ class _TeraziScreenState extends ConsumerState<TeraziScreen> {
     final today = ref.watch(todayProvider).value;
     final name = _name.text.trim();
     final price = parseMoney(_price.text);
+    final shown = _shownPrice;
     final nearest = today == null
         ? null
         : teraziNearestGoal(goals, records, today);
-    final result = price == null
+    final result = shown == null
         ? null
         : weigh(
             name: name,
-            priceKurus: price,
+            priceKurus: shown,
             need: _need,
             frequency: _frequency,
             benefit: _benefit,
@@ -170,9 +177,9 @@ class _TeraziScreenState extends ConsumerState<TeraziScreen> {
           );
     // Under half a week the ceil would still say "~1 hafta": not shown.
     final showDelay =
-        price != null &&
+        shown != null &&
         nearest != null &&
-        price * 104 >= nearest.monthlyKurus * 12;
+        shown * 104 >= nearest.monthlyKurus * 12;
     final canDecide = name.isNotEmpty && price != null && !_busy;
     return Scaffold(
       appBar: AppBar(title: const Text('Terazi', style: MeskType.sectionTitle)),
@@ -212,7 +219,13 @@ class _TeraziScreenState extends ConsumerState<TeraziScreen> {
                 key: const ValueKey('terazi-price'),
                 controller: _price,
                 label: 'Fiyat',
-                onChanged: (_) => setState(() {}),
+                onChanged: (text) => setState(() {
+                  if (text.trim().isEmpty) {
+                    _shownPrice = null;
+                  } else {
+                    _shownPrice = parseMoney(text) ?? _shownPrice;
+                  }
+                }),
               ),
               const SizedBox(height: 20),
               const MeskLabel('İhtiyaç mı?'),

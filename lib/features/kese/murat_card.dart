@@ -6,38 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../domain/day.dart';
+import '../../domain/finance/goals_money.dart';
 import '../../domain/finance/money.dart';
 import '../../domain/format.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../certificates/certificate_providers.dart';
 import '../certificates/certificate_view.dart';
-
-/// The first day goal [g]'s balance reached its target, walking its records
-/// in date order; null when it never did (or has no target).
-LocalDay? goalReachedDay(MoneyGoal g, List<MoneyRecord> records) {
-  final target = g.targetKurus;
-  if (target == null || target <= 0) return null;
-  final own =
-      [
-        for (final r in records)
-          if (r.goalId == g.id) r,
-      ]..sort((a, b) {
-        final byDay = a.day.compareTo(b.day);
-        return byDay != 0 ? byDay : a.createdAt.compareTo(b.createdAt);
-      });
-  var balance = 0;
-  for (final r in own) {
-    balance += switch (r.kind) {
-      MoneyKind.toGoal || MoneyKind.goalOpening => r.amountKurus,
-      MoneyKind.fromGoal || MoneyKind.expense => -r.amountKurus,
-      MoneyKind.income => 0,
-    };
-    if (balance >= target) return r.day;
-  }
-  return null;
-}
 
 final TextStyle _kicker = MeskType.label.copyWith(
   color: MeskColors.accent,

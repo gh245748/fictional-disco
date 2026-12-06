@@ -27,6 +27,15 @@ String formatMonths(double months) {
 /// How long a Terazi item waits: "Hevesler 48 saat bekler."
 const Duration teraziWaitDuration = Duration(hours: 48);
 
+/// What Kese says when a goal write is refused (Y20).
+const String goalShortMessage = 'Hedefte bu kadar para yok.';
+
+/// A write would leave a goal's balance below 0 (Y20): [goalShortMessage].
+/// Nothing is written.
+class GoalOverdrawnError extends StateError {
+  GoalOverdrawnError() : super('A goal balance would go below 0');
+}
+
 /// Every Kese write. Kese does not go through the skill LogPipeline; writes
 /// that can move a goal balance or the essentials end with [_celebrate],
 /// which hands once-ever celebrations to [onCelebrate].
@@ -135,18 +144,40 @@ class KeseController {
   // -------------------------------------------------------------------------
   // Records.
 
+  /// Stores [r], new or edited. Throws [GoalOverdrawnError] when that
+  /// would leave a goal below 0.
   Future<void> addRecord(MoneyRecord r) async {
-    await _records.put(r);
+    await _db.transaction((txn) => _putChecked(r, txn));
     await _celebrate();
   }
 
   Future<void> updateRecord(MoneyRecord r) => addRecord(r);
 
-  /// Deletes [r]. A generated recurring record's month is remembered, so it
+  /// Puts [r] (replacing the record with its id) unless the change
+  /// overdraws a goal.
+  Future<void> _putChecked(MoneyRecord r, Transaction txn) async {
+    final before = await _records.all(txn: txn);
+    final after = [
+      for (final o in before)
+        if (o.id != r.id) o,
+      r,
+    ];
+    if (overdrawsGoal(before, after)) throw GoalOverdrawnError();
+    await _records.put(r, txn: txn);
+  }
+
+  /// Deletes [r]; throws [GoalOverdrawnError] when a goal's money depends on
+  /// it. A generated recurring record's month is remembered, so it
   /// is not created again. A Terazi purchase takes its item along, so
   /// "Geçen sefer X ödemiştin" and Kurtarılan never count a removed purchase.
   Future<void> deleteRecord(MoneyRecord r) async {
     await _db.transaction((txn) async {
+      final before = await _records.all(txn: txn);
+      final after = [
+        for (final o in before)
+          if (o.id != r.id) o,
+      ];
+      if (overdrawsGoal(before, after)) throw GoalOverdrawnError();
       await _records.delete(r.id, txn: txn);
       final itemId = r.teraziItemId;
       if (itemId != null) await _terazi.delete(itemId, txn: txn);
@@ -228,7 +259,8 @@ class KeseController {
     await _celebrate();
   }
 
-  /// "Hedeften çek": a fromGoal transfer dated today.
+  /// "Hedeften çek": a fromGoal transfer dated today. Throws
+  /// [GoalOverdrawnError] beyond the balance.
   Future<void> withdraw(String goalId, int kurus) => _addToday(
     (id, today, now) => MoneyRecord(
       id: id,
@@ -240,7 +272,8 @@ class KeseController {
     ),
   );
 
-  /// "Hedeften öde": an expense paid from the goal, dated today.
+  /// "Hedeften öde": an expense paid from the goal, dated today. Throws
+  /// [GoalOverdrawnError] beyond the balance.
   Future<void> payFromGoal(
     String goalId,
     int kurus,
@@ -261,6 +294,27 @@ class KeseController {
 
   Future<void> putGoal(MoneyGoal g) async {
     await _goals.put(g);
+    await _celebrate();
+  }
+
+  /// A new goal with "Elde olan" [openingKurus] as a goalOpening dated
+  /// today (when positive); it only fills the goal, never Kalan.
+  Future<void> createGoal(MoneyGoal g, {int openingKurus = 0}) async {
+    await _db.transaction((txn) async {
+      await _goals.put(g, txn: txn);
+      if (openingKurus <= 0) return;
+      await _records.put(
+        MoneyRecord(
+          id: newId(),
+          kind: MoneyKind.goalOpening,
+          amountKurus: openingKurus,
+          day: await _today(txn: txn),
+          goalId: g.id,
+          createdAt: clock.nowUtc(),
+        ),
+        txn: txn,
+      );
+    });
     await _celebrate();
   }
 
@@ -423,7 +477,12 @@ class KeseController {
   Future<void> _addToday(
     MoneyRecord Function(String id, LocalDay today, DateTime now) build,
   ) async {
-    await _records.put(build(newId(), await _today(), clock.nowUtc()));
+    await _db.transaction(
+      (txn) async => _putChecked(
+        build(newId(), await _today(txn: txn), clock.nowUtc()),
+        txn,
+      ),
+    );
     await _celebrate();
   }
 

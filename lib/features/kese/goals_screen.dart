@@ -37,7 +37,37 @@ int _percent(int balance, int target) {
   return balance < target ? p.clamp(0, 99) : p;
 }
 
-/// Hedefler: Yastık first, then the active goals, then the reached ones.
+/// Asks before a goal holding money is archived, naming the balance (Y21).
+/// True straight away when it holds none.
+Future<bool> confirmGoalArchive(BuildContext context, int balanceKurus) =>
+    balanceKurus <= 0
+    ? Future.value(true)
+    : confirmKeseRemoval(
+        context,
+        title: 'Hedef arşivlensin mi?',
+        body:
+            'Hedefte ${formatMoney(balanceKurus)} var.\n'
+            "Hedefler'in altındaki Arşiv'den geri çıkarabilirsin.",
+        action: 'Arşivle',
+      );
+
+/// Runs a goal write from a card; says so calmly when it fails.
+Future<void> _runGoalWrite(
+  BuildContext context,
+  Future<void> Function() write,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await write();
+  } on Object {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Kaydedilemedi, tekrar dene.')),
+    );
+  }
+}
+
+/// Hedefler: Yastık first, then the active goals, then the reached ones,
+/// then the collapsed Arşiv.
 class MoneyGoalsScreen extends ConsumerWidget {
   const MoneyGoalsScreen({super.key});
 
@@ -64,11 +94,14 @@ class MoneyGoalsScreen extends ConsumerWidget {
     final yastik = goals.firstWhereOrNull((g) => g.isYastik && !g.archived);
     final active = <MoneyGoal>[];
     final reached = <MoneyGoal>[];
+    final archived = <MoneyGoal>[];
     for (final g in goals) {
-      if (g.isYastik || g.archived) continue;
-      (isActiveGoal(g, goalBalanceKurus(g.id, records)) ? active : reached).add(
-        g,
-      );
+      if (g.isYastik) continue;
+      if (g.archived) {
+        archived.add(g);
+      } else {
+        (isReachedGoal(g, records) ? reached : active).add(g);
+      }
     }
     int byAge(MoneyGoal a, MoneyGoal b) {
       final c = a.createdDay.compareTo(b.createdDay);
@@ -77,9 +110,11 @@ class MoneyGoalsScreen extends ConsumerWidget {
 
     active.sort(byAge);
     reached.sort(byAge);
+    archived.sort(byAge);
     Widget card(MoneyGoal g) => _GoalCard(
       key: ValueKey('goal-card-${g.id}'),
       goal: g,
+      reached: reached.contains(g),
       balanceKurus: goalBalanceKurus(g.id, records),
       today: today,
       nextPayday: nextPayday,
@@ -116,6 +151,8 @@ class MoneyGoalsScreen extends ConsumerWidget {
                 ),
                 ...reached.map(card),
               ],
+              if (archived.isNotEmpty)
+                _ArchiveSection(archived: archived, records: records),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: MeskPrimaryButton(
@@ -293,6 +330,7 @@ class _GoalCard extends ConsumerStatefulWidget {
   const _GoalCard({
     super.key,
     required this.goal,
+    required this.reached,
     required this.balanceKurus,
     required this.today,
     required this.nextPayday,
@@ -300,6 +338,9 @@ class _GoalCard extends ConsumerStatefulWidget {
   });
 
   final MoneyGoal goal;
+
+  /// Reached once, so it stays reached until archived (Y19).
+  final bool reached;
   final int balanceKurus;
   final LocalDay today;
   final LocalDay nextPayday;
@@ -327,7 +368,7 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
     final g = widget.goal;
     final target = g.targetKurus ?? 0;
     final balance = widget.balanceKurus;
-    final reached = balance >= target;
+    final reached = widget.reached;
     final deadline = g.deadline;
     return MeskCard(
       onTap: () => context.push(goalEditRoute(g.id)),
@@ -357,7 +398,8 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
             color: MeskColors.accent,
           ),
           if (!reached && deadline != null) ..._dated(g, balance, deadline),
-          if (!reached && deadline == null) ..._undated(target - balance),
+          if (!reached && deadline == null)
+            ..._undated((target - balance).clamp(0, target)),
           if (reached)
             Wrap(
               spacing: 8,
@@ -372,8 +414,15 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
                   'Arşivle',
                   key: ValueKey('goal-archive-${g.id}'),
                   color: MeskColors.muted,
-                  onPressed: () =>
-                      ref.read(keseControllerProvider).archiveGoal(g.id),
+                  onPressed: () async {
+                    final controller = ref.read(keseControllerProvider);
+                    if (!await confirmGoalArchive(context, balance)) return;
+                    if (!context.mounted) return;
+                    await _runGoalWrite(
+                      context,
+                      () => controller.archiveGoal(g.id),
+                    );
+                  },
                 ),
               ],
             ),
@@ -384,20 +433,26 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
   }
 
   List<Widget> _dated(MoneyGoal g, int balance, LocalDay deadline) {
+    final dateLine = Text(
+      'Hedef tarihi: ${formatDate(deadline.toDateTime())}',
+      style: MeskType.caption,
+    );
+    final style = MeskType.body14.copyWith(fontWeight: FontWeight.w400);
+    // Past the date there is no month left to split by (Y22).
+    if (deadline.compareTo(widget.today) < 0) {
+      return [dateLine, Text('Tarih geçti', style: style)];
+    }
     final need =
         monthlyNeedKurus(g, balance, widget.today, widget.nextPayday) ?? 0;
     final allocated = g.monthlyKurus;
     return [
-      Text(
-        'Hedef tarihi: ${formatDate(deadline.toDateTime())}',
-        style: MeskType.caption,
-      ),
+      dateLine,
       Text(
         allocated == 0 || allocated == need
             ? 'Ayda ${formatMoney(need)} gerekir'
             : 'Ayda ${formatMoney(allocated)} ayırıyorsun · tarihe '
                   'yetişmek için ${formatMoney(need)} gerekir',
-        style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+        style: style,
       ),
     ];
   }
@@ -436,13 +491,116 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
           _dragging = false;
           final kurus = v.round();
           if (kurus == widget.goal.monthlyKurus) return;
-          ref
-              .read(keseControllerProvider)
-              .putGoal(widget.goal.copyWith(monthlyKurus: kurus));
+          final controller = ref.read(keseControllerProvider);
+          _runGoalWrite(
+            context,
+            () => controller.putGoal(widget.goal.copyWith(monthlyKurus: kurus)),
+          );
         },
       ),
     ];
   }
+}
+
+/// Arşiv, collapsed: archived goals with their balance, read-only, each
+/// with "Arşivden çıkar" (Y21).
+class _ArchiveSection extends ConsumerStatefulWidget {
+  const _ArchiveSection({required this.archived, required this.records});
+
+  final List<MoneyGoal> archived;
+  final List<MoneyRecord> records;
+
+  @override
+  ConsumerState<_ArchiveSection> createState() => _ArchiveSectionState();
+}
+
+class _ArchiveSectionState extends ConsumerState<_ArchiveSection> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      Semantics(
+        button: true,
+        expanded: _open,
+        child: InkWell(
+          key: const ValueKey('goals-archive-toggle'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => _open = !_open),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(child: MeskLabel('Arşiv (${widget.archived.length})')),
+                Icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  color: MeskColors.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (_open)
+        MeskCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final (i, g) in widget.archived.indexed)
+                DecoratedBox(
+                  decoration: i == widget.archived.length - 1
+                      ? const BoxDecoration()
+                      : const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: MeskColors.divider),
+                          ),
+                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        _GoalGlyph(g),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(g.name, style: MeskType.body15),
+                              Text(
+                                formatMoney(
+                                  goalBalanceKurus(g.id, widget.records),
+                                ),
+                                style: MeskType.caption,
+                              ),
+                            ],
+                          ),
+                        ),
+                        MeskTextButton(
+                          'Arşivden çıkar',
+                          key: ValueKey('goal-unarchive-${g.id}'),
+                          onPressed: () {
+                            final controller = ref.read(keseControllerProvider);
+                            _runGoalWrite(
+                              context,
+                              () => controller.putGoal(
+                                g.copyWith(archived: false),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
 enum _Move {
@@ -495,6 +653,9 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
   ExpenseCategory _category = ExpenseCategory.ihtiyac;
   bool _busy = false;
 
+  /// The controller refused: the balance changed since the sheet opened.
+  bool _refused = false;
+
   @override
   void dispose() {
     _amount.dispose();
@@ -519,6 +680,13 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
           note.isEmpty ? g.name : note,
         ),
       };
+    } on GoalOverdrawnError {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _refused = true;
+      });
+      return;
     } on Object {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -559,8 +727,13 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
             controller: _amount,
             label: 'Tutar',
             autofocus: true,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _refused = false),
           ),
+          if (_refused)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(goalShortMessage, style: MeskType.caption),
+            ),
           if (tooMuch)
             Padding(
               padding: const EdgeInsets.only(top: 6),

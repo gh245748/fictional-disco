@@ -7,27 +7,60 @@ import 'periods.dart';
 int goalBalanceKurus(String goalId, List<MoneyRecord> records) {
   var balance = 0;
   for (final r in records) {
-    if (r.goalId != goalId) continue;
-    switch (r.kind) {
-      case MoneyKind.toGoal:
-      case MoneyKind.goalOpening:
-        balance += r.amountKurus;
-      case MoneyKind.fromGoal:
-      case MoneyKind.expense:
-        balance -= r.amountKurus;
-      case MoneyKind.income:
-        break;
-    }
+    if (r.goalId == goalId) balance += _goalDelta(r);
   }
   return balance;
 }
 
-/// Not archived and not yet reached. Yastık has no target and is always
-/// active until archived.
-bool isActiveGoal(MoneyGoal g, int balanceKurus) {
-  if (g.archived) return false;
+/// What record [r] adds to its goal's balance.
+int _goalDelta(MoneyRecord r) => switch (r.kind) {
+  MoneyKind.toGoal || MoneyKind.goalOpening => r.amountKurus,
+  MoneyKind.fromGoal || MoneyKind.expense => -r.amountKurus,
+  MoneyKind.income => 0,
+};
+
+/// The first day goal [g]'s running balance met its target, walking its
+/// records in date order; null when it never did, or without a target.
+LocalDay? goalReachedDay(MoneyGoal g, List<MoneyRecord> records) {
   final target = g.targetKurus;
-  return g.isYastik || target == null || balanceKurus < target;
+  if (target == null || target <= 0) return null;
+  final own =
+      [
+        for (final r in records)
+          if (r.goalId == g.id) r,
+      ]..sort((a, b) {
+        final byDay = a.day.compareTo(b.day);
+        return byDay != 0 ? byDay : a.createdAt.compareTo(b.createdAt);
+      });
+  var balance = 0;
+  for (final r in own) {
+    balance += _goalDelta(r);
+    if (balance >= target) return r.day;
+  }
+  return null;
+}
+
+/// A non-Yastık goal is reached once its balance has met the target, and
+/// stays reached when its money is spent or taken out (Y19).
+bool isReachedGoal(MoneyGoal g, List<MoneyRecord> records) =>
+    !g.isYastik && goalReachedDay(g, records) != null;
+
+/// Not archived and not reached. Yastık is active until archived.
+bool isActiveGoal(MoneyGoal g, List<MoneyRecord> records) =>
+    !g.archived && !isReachedGoal(g, records);
+
+/// Whether going from [before] to [after] leaves some goal below 0 and
+/// lower than it was (Y20). A goal already below 0, from older data, may
+/// still move up.
+bool overdrawsGoal(List<MoneyRecord> before, List<MoneyRecord> after) {
+  final ids = {
+    for (final r in [...before, ...after]) ?r.goalId,
+  };
+  for (final id in ids) {
+    final now = goalBalanceKurus(id, after);
+    if (now < 0 && now < goalBalanceKurus(id, before)) return true;
+  }
+  return false;
 }
 
 /// "Ayda X ₺ gerekir" for a dated goal: the remaining amount ÷ the expected

@@ -303,6 +303,113 @@ void main() {
       expect(paid.expenseCategory, ExpenseCategory.ihtiyac);
       expect(paid.amountKurus, 2000 * tl);
     });
+
+    test('createGoal stores the goal and its starting balance (Y18)', () async {
+      await setUpKese();
+      await kese.createGoal(pc, openingKurus: 6000 * tl);
+      expect(await MoneyGoalsRepo(db).get('pc'), pc);
+      final opening = (await records()).singleWhere((r) => r.goalId == 'pc');
+      expect(opening.kind, MoneyKind.goalOpening);
+      expect(opening.amountKurus, 6000 * tl);
+      expect(opening.day, _today);
+
+      // Without one, no record.
+      await kese.createGoal(
+        const MoneyGoal(
+          id: 'ev',
+          name: 'Ev',
+          targetKurus: 1,
+          createdDay: _today,
+        ),
+      );
+      expect((await records()).where((r) => r.goalId == 'ev'), isEmpty);
+    });
+
+    test('createGoal reaching the target at once is celebrated', () async {
+      await setUpKese();
+      celebrated.clear();
+      await kese.createGoal(pc, openingKurus: 40000 * tl);
+      expect(celebrated.map((c) => c.kind), [CelebrationKind.moneyGoal]);
+    });
+  });
+
+  group('goal balances never go below 0 (Y20)', () {
+    const pc = MoneyGoal(
+      id: 'pc',
+      name: 'Bilgisayar',
+      targetKurus: 40000 * tl,
+      createdDay: _today,
+    );
+
+    Future<List<MoneyRecord>> pcRecords() async =>
+        (await records()).where((r) => r.goalId == 'pc').toList();
+
+    setUp(() async {
+      await setUpKese();
+      await kese.putGoal(pc);
+      await kese.allocate({'pc': 5000 * tl});
+    });
+
+    test('withdraw and payFromGoal beyond the balance are refused', () async {
+      await expectLater(kese.withdraw('pc', 5001 * tl), throwsStateError);
+      await expectLater(
+        kese.payFromGoal('pc', 6000 * tl, ExpenseCategory.keyif, null),
+        throwsStateError,
+      );
+      expect(await pcRecords(), hasLength(1));
+      // All of it is fine.
+      await kese.withdraw('pc', 5000 * tl);
+      expect(await pcRecords(), hasLength(2));
+    });
+
+    test('raising a withdrawal beyond the balance is refused', () async {
+      await kese.withdraw('pc', 2000 * tl);
+      final out = (await pcRecords()).singleWhere(
+        (r) => r.kind == MoneyKind.fromGoal,
+      );
+      await expectLater(
+        kese.updateRecord(out.copyWith(amountKurus: 20000 * tl)),
+        throwsA(isA<GoalOverdrawnError>()),
+      );
+      expect((await MoneyRecordsRepo(db).get(out.id))!.amountKurus, 2000 * tl);
+      await kese.updateRecord(out.copyWith(amountKurus: 5000 * tl));
+      expect((await MoneyRecordsRepo(db).get(out.id))!.amountKurus, 5000 * tl);
+    });
+
+    test('lowering or deleting the deposit a payment came from is '
+        'refused', () async {
+      await kese.payFromGoal('pc', 3000 * tl, ExpenseCategory.ihtiyac, null);
+      final deposit = (await pcRecords()).singleWhere(
+        (r) => r.kind == MoneyKind.toGoal,
+      );
+      await expectLater(
+        kese.updateRecord(deposit.copyWith(amountKurus: 2000 * tl)),
+        throwsStateError,
+      );
+      await expectLater(kese.deleteRecord(deposit), throwsStateError);
+      expect(await MoneyRecordsRepo(db).get(deposit.id), deposit);
+      // Down to exactly the payment is fine.
+      await kese.updateRecord(deposit.copyWith(amountKurus: 3000 * tl));
+    });
+
+    test('moving a goal expense to another goal checks that goal', () async {
+      await kese.putGoal(
+        const MoneyGoal(
+          id: 'tatil',
+          name: 'Tatil',
+          targetKurus: 20000 * tl,
+          createdDay: _today,
+        ),
+      );
+      await kese.payFromGoal('pc', 1000 * tl, ExpenseCategory.keyif, null);
+      final paid = (await pcRecords()).singleWhere(
+        (r) => r.kind == MoneyKind.expense,
+      );
+      await expectLater(
+        kese.updateRecord(paid.copyWith(goalId: 'tatil')),
+        throwsStateError,
+      );
+    });
   });
 
   group('Terazi', () {

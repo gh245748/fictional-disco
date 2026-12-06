@@ -32,6 +32,9 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
   final _name = TextEditingController();
   final _target = TextEditingController();
   final _monthly = TextEditingController();
+
+  /// "Elde olan": a new goal's starting balance (Y18).
+  final _opening = TextEditingController();
   String? _icon;
   LocalDay? _deadline;
 
@@ -42,7 +45,7 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _target, _monthly]) {
+    for (final c in [_name, _target, _monthly, _opening]) {
       c.dispose();
     }
     super.dispose();
@@ -62,11 +65,20 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
     }
   }
 
-  /// "Ayda X gerekir" for the fields as typed; null without a date.
+  /// The balance the need is figured from: the goal's, or what a new goal
+  /// starts with.
+  int _balance(MoneyGoal? existing, List<MoneyRecord> records) =>
+      existing == null
+      ? parseMoney(_opening.text) ?? 0
+      : goalBalanceKurus(existing.id, records);
+
+  /// "Ayda X gerekir" for the fields as typed; null without a date, or
+  /// once the date has passed.
   int? _need(int balance, LocalDay today, LocalDay? nextPayday) {
     final target = parseMoney(_target.text);
     final deadline = _deadline;
     if (target == null || deadline == null || nextPayday == null) return null;
+    if (deadline.compareTo(today) < 0) return null;
     final draft = MoneyGoal(
       id: '',
       name: '',
@@ -83,11 +95,15 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
     _monthly.text = need > 0 ? moneyInputText(need) : '';
   }
 
+  /// From today on; an overdue date stays pickable, so the picker never
+  /// opens on a day before its first.
   Future<void> _pickDate(LocalDay today, VoidCallback after) async {
+    final initial = _deadline ?? today.addDays(180);
+    final first = initial.compareTo(today) < 0 ? initial : today;
     final picked = await showDatePicker(
       context: context,
-      initialDate: (_deadline ?? today.addDays(180)).toDateTime(),
-      firstDate: today.toDateTime(),
+      initialDate: initial.toDateTime(),
+      firstDate: first.toDateTime(),
       lastDate: today.addDays(365 * 50).toDateTime(),
     );
     if (picked == null || !mounted) return;
@@ -139,24 +155,31 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
         ),
       );
     }
-    if (!_loaded) _load(existing);
+    final firstBuild = !_loaded;
+    if (firstBuild) _load(existing);
     final yastik = existing?.isYastik ?? false;
-    final balance = existing == null
-        ? 0
-        : goalBalanceKurus(existing.id, records);
+    final balance = _balance(existing, records);
     final hasRecords =
         existing != null && records.any((r) => r.goalId == existing.id);
     final nextPayday = periods.isEmpty
         ? null
         : periods.last.expectedEnd.addDays(1);
     final need = _need(balance, today, nextPayday);
+    // A dated goal without an allocation opens with the need (Y22).
+    if (firstBuild) _prefill(need);
+    void refill() =>
+        _prefill(_need(_balance(existing, records), today, nextPayday));
 
     final name = _name.text.trim();
     final target = parseMoney(_target.text);
     final monthlyText = _monthly.text.trim();
     final monthly = monthlyText.isEmpty ? 0 : parseMoney(monthlyText);
+    final openingText = _opening.text.trim();
+    final opening = openingText.isEmpty ? 0 : parseMoney(openingText);
     final valid =
-        monthly != null && (yastik || (name.isNotEmpty && target != null));
+        monthly != null &&
+        opening != null &&
+        (yastik || (name.isNotEmpty && target != null));
 
     void save() {
       final m = monthly!;
@@ -179,7 +202,24 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
               deadline: _deadline,
               monthlyKurus: m,
             );
-      _run((c) => c.putGoal(g));
+      _run(
+        (c) => existing == null
+            ? c.createGoal(g, openingKurus: opening!)
+            : c.putGoal(g),
+      );
+    }
+
+    Future<void> remove(MoneyGoal g) async {
+      final ok = hasRecords
+          ? await confirmGoalArchive(context, balance)
+          : await confirmKeseRemoval(
+              context,
+              title: 'Hedef silinsin mi?',
+              body: 'Bu hedef silinir.',
+              action: 'Sil',
+            );
+      if (!ok || !mounted) return;
+      await _run((c) => hasRecords ? c.archiveGoal(g.id) : c.deleteGoal(g.id));
     }
 
     return Scaffold(
@@ -244,10 +284,20 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
                   key: const ValueKey('goal-target'),
                   controller: _target,
                   label: 'Hedef tutar',
-                  onChanged: (_) => setState(
-                    () => _prefill(_need(balance, today, nextPayday)),
-                  ),
+                  onChanged: (_) => setState(refill),
                 ),
+                if (existing == null) ...[
+                  const SizedBox(height: 12),
+                  MoneyAmountField(
+                    key: const ValueKey('goal-opening'),
+                    controller: _opening,
+                    label: 'Elde olan (isteğe bağlı)',
+                    helper:
+                        'Bu hedef için zaten ayırdığın para; Kalan '
+                        'değişmez.',
+                    onChanged: (_) => setState(refill),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 8,
@@ -260,12 +310,7 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
                           ? 'Tarih seç (isteğe bağlı)'
                           : formatDate(_deadline!.toDateTime()),
                       icon: Icons.event,
-                      onPressed: _busy
-                          ? null
-                          : () => _pickDate(
-                              today,
-                              () => _prefill(_need(balance, today, nextPayday)),
-                            ),
+                      onPressed: _busy ? null : () => _pickDate(today, refill),
                     ),
                     if (_deadline != null)
                       MeskTextButton(
@@ -295,13 +340,7 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
                     MeskTextButton(
                       hasRecords ? 'Arşivle' : 'Sil',
                       color: MeskColors.muted,
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              (c) => hasRecords
-                                  ? c.archiveGoal(existing.id)
-                                  : c.deleteGoal(existing.id),
-                            ),
+                      onPressed: _busy ? null : () => remove(existing),
                     ),
                   const Spacer(),
                   MeskPrimaryButton(

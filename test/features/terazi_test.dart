@@ -82,7 +82,18 @@ void main() {
         _goal('bisiklet', target: 100000, monthly: 900000),
         _goal('eski', target: 9000000, monthly: 9000000, archived: true),
       ];
-      final records = [opening('tatil', 200000), opening('bisiklet', 100000)];
+      final records = [
+        opening('tatil', 200000),
+        opening('bisiklet', 100000),
+        // Bisiklet was bought from its money: still reached (Y19).
+        keseRecord(
+          'buy-bisiklet',
+          MoneyKind.expense,
+          100000,
+          goalId: 'bisiklet',
+          expense: ExpenseCategory.keyif,
+        ),
+      ];
       expect(teraziNearestGoal(goals, records, today), (
         name: 'tatil',
         monthlyKurus: 200000,
@@ -102,7 +113,8 @@ void main() {
     });
   });
 
-  testWidgets('results stay hidden until the price parses', (t) async {
+  testWidgets('results wait for a price, then keep the last one while it '
+      'is mid-typing (Y22)', (t) async {
     await _openTerazi(t);
     await _enter(t, 'terazi-name', 'Kulaklık');
     expect(find.byKey(const ValueKey('terazi-verdict')), findsNothing);
@@ -111,6 +123,20 @@ void main() {
     expect(find.byKey(const ValueKey('terazi-verdict')), findsNothing);
     await _enter(t, 'terazi-price', '2.400');
     expect(find.byKey(const ValueKey('terazi-verdict')), findsOneWidget);
+    expect(find.text('12 saatlik emeğin'), findsOneWidget);
+    // "2.40" on the way to "2.400,50": the 2.400 result stays.
+    await _enter(t, 'terazi-price', '2.40');
+    expect(find.text('12 saatlik emeğin'), findsOneWidget);
+    // The buttons still wait for a price that reads.
+    final buy = t.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('terazi-buy')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(buy.onPressed, isNull);
+    await _enter(t, 'terazi-price', '');
+    expect(find.byKey(const ValueKey('terazi-verdict')), findsNothing);
   });
 
   testWidgets('a Heves item says Bekle: "Hevesler 48 saat bekler."', (t) async {

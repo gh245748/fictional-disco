@@ -14,6 +14,7 @@ import 'package:mesk/domain/level_events.dart';
 import 'package:mesk/features/certificates/certificate_providers.dart';
 import 'package:mesk/features/kese/goals_screen.dart';
 import 'package:mesk/features/kese/murat_card.dart';
+import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -68,6 +69,14 @@ Future<void> _move(
   await t.enterText(find.byKey(const ValueKey('goal-amount')), amount);
   await t.pumpAndSettle();
   await t.tap(find.byKey(const ValueKey('goal-amount-save')));
+  await t.pumpAndSettle();
+}
+
+/// Taps [action] in the open confirm dialog.
+Future<void> _confirm(WidgetTester t, String action) async {
+  await t.tap(
+    find.descendant(of: find.byType(AlertDialog), matching: find.text(action)),
+  );
   await t.pumpAndSettle();
 }
 
@@ -218,23 +227,140 @@ void main() {
     expect(top('goal-card-tatil'), greaterThan(top('goal-card-pc')));
     expect(find.byKey(const ValueKey('goal-archive-pc')), findsNothing);
 
+    // Holding 15.000 ₺: Arşivle asks first and names the balance.
     await tapVisible(t, find.byKey(const ValueKey('goal-archive-bisiklet')));
+    expect(find.textContaining('Hedefte 15.000 ₺ var.'), findsOneWidget);
+    await _confirm(t, 'Vazgeç');
+    expect(bisiklet, findsOneWidget);
+    await tapVisible(t, find.byKey(const ValueKey('goal-archive-bisiklet')));
+    await _confirm(t, 'Arşivle');
     expect(bisiklet, findsNothing);
     expect(
       (await _goals(t, db)).singleWhere((g) => g.id == 'bisiklet').archived,
       isTrue,
     );
+
+    // The collapsed Arşiv lists it, with Arşivden çıkar.
+    expect(find.text('Bisiklet'), findsNothing);
+    await tapVisible(t, find.byKey(const ValueKey('goals-archive-toggle')));
+    expect(find.text('Bisiklet'), findsOneWidget);
+    await tapVisible(t, find.byKey(const ValueKey('goal-unarchive-bisiklet')));
+    expect(
+      (await _goals(t, db)).singleWhere((g) => g.id == 'bisiklet').archived,
+      isFalse,
+    );
+    expect(bisiklet, findsOneWidget);
+    expect(find.byKey(const ValueKey('goals-archive-toggle')), findsNothing);
+  });
+
+  testWidgets('Hedeften öde on a reached goal keeps it in Erişilenler (Y19)', (
+    t,
+  ) async {
+    await _openGoals(t, withReached: true);
+    await tapVisible(t, find.byKey(const ValueKey('goal-pay-bisiklet')));
+    await t.enterText(find.byKey(const ValueKey('goal-amount')), '15.000');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('goal-amount-save')));
+    await t.pumpAndSettle();
+    expect(_text(t, 'goal-balance-bisiklet'), '0 ₺ / 15.000 ₺ · %0');
+    expect(find.byKey(const ValueKey('goal-murat-bisiklet')), findsOneWidget);
+    expect(find.byKey(const ValueKey('goal-archive-bisiklet')), findsOneWidget);
+    double top(String id) => t.getTopLeft(find.byKey(ValueKey(id))).dy;
+    expect(top('goal-card-bisiklet'), greaterThan(top('goal-card-tatil')));
+    expect(find.byKey(const ValueKey('goal-slider-bisiklet')), findsNothing);
+  });
+
+  testWidgets('an overdue dated goal says "Tarih geçti"; its date can still '
+      'be moved (Y22)', (t) async {
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedKeseGoals()(db);
+        await MoneyGoalsRepo(db).put(
+          const MoneyGoal(
+            id: 'eski',
+            name: 'Eski hedef',
+            targetKurus: 1000000,
+            deadline: LocalDay(2026, 10, 1),
+            createdDay: LocalDay(2026, 9, 1),
+          ),
+        );
+      },
+    );
+    await pumpMeskApp(t, db, '/kese');
+    await pushRoute(t, '/kese/hedefler');
+    await t.ensureVisible(find.byKey(const ValueKey('goal-card-eski')));
+    await t.pumpAndSettle();
+    expect(find.text('Tarih geçti'), findsOneWidget);
+    expect(find.text('Ayda 10.000 ₺ gerekir'), findsNothing);
+
+    await pushRoute(t, '/kese/hedef/eski');
+    await tapVisible(t, find.byKey(const ValueKey('goal-date')));
+    expect(t.takeException(), isNull);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+  });
+
+  testWidgets('the entry sheet refuses a goal record edit that would '
+      'overdraw the goal (Y20)', (t) async {
+    final db = await _openGoals(t);
+    await _move(t, 'withdraw', 'tatil', '2.000');
+    t.container().read(routerProvider).go('/kese');
+    await t.pumpAndSettle();
+    await tapVisible(t, find.text('Hedeften çek'));
+    await t.enterText(find.byKey(const ValueKey('money-amount')), '20.000');
+    await t.pumpAndSettle();
+    expect(find.text('Hedefte bu kadar para yok.'), findsOneWidget);
+    final line = t.widget<Text>(find.text('Hedefte bu kadar para yok.'));
+    expect(line.style?.color, MeskColors.muted);
+    FilledButton save() => t.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('money-save')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(save().onPressed, isNull);
+    // All 12.000 ₺ the goal held before is fine.
+    await t.enterText(find.byKey(const ValueKey('money-amount')), '12.000');
+    await t.pumpAndSettle();
+    expect(find.text('Hedefte bu kadar para yok.'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('money-save')));
+    await t.pumpAndSettle();
+    expect(_text(t, 'kese-kalan'), '24.000 ₺');
+    final tatil = (await t.runAsync(() => MoneyRecordsRepo(db).all()))!
+        .where((r) => r.goalId == 'tatil');
+    expect(
+      tatil.map((r) => r.amountKurus),
+      unorderedEquals([1200000, 1200000]),
+    );
+  });
+
+  testWidgets('deleting the deposit a payment came from is refused calmly '
+      '(Y20)', (t) async {
+    final db = await _openGoals(t);
+    await _move(t, 'put', 'pc', '3.000');
+    await _move(t, 'pay', 'pc', '21.000');
+    t.container().read(routerProvider).go('/kese');
+    await t.pumpAndSettle();
+    await tapVisible(t, find.text('Kenara koy'));
+    await t.tap(find.text('Sil'));
+    await t.pumpAndSettle();
+    await _confirm(t, 'Sil');
+    expect(find.text('Hedefte bu kadar para yok.'), findsOneWidget);
+    final deposits = (await t.runAsync(() => MoneyRecordsRepo(db).all()))!
+        .where((r) => r.kind == MoneyKind.toGoal);
+    expect(deposits, hasLength(1));
   });
 
   group('goal editor', () {
-    testWidgets('a new goal: name, icon, target, date; the monthly figure '
-        'is pre-filled from the need', (t) async {
+    testWidgets('a new goal: name, icon, target, Elde olan, date; the '
+        'monthly figure is pre-filled from the need', (t) async {
       final db = await _openGoals(t);
       await tapVisible(t, find.byKey(const ValueKey('goals-add')));
       expect(currentLocation(t), '/kese/hedef/yeni');
       await _enter(t, 'goal-name', 'Ev');
       await tapVisible(t, find.byKey(const ValueKey('goal-icon-1')));
       await _enter(t, 'goal-target', '50.000');
+      await _enter(t, 'goal-opening', '5.000');
       await tapVisible(t, find.byKey(const ValueKey('goal-date')));
       // The date picker: pick 30 Nisan 2027 by typing it.
       await t.tap(find.byIcon(Icons.edit_outlined));
@@ -242,18 +368,35 @@ void main() {
       await t.enterText(find.byType(TextField).last, '30.04.2027');
       await t.tap(find.text('Tamam'));
       await t.pumpAndSettle();
-      // 50.000 over the 5 paydays to 30 Apr.
-      expect(find.text('10.000'), findsOneWidget);
+      // 45.000 left over the 5 paydays to 30 Apr.
+      expect(find.text('9.000'), findsOneWidget);
       await tapVisible(t, find.byKey(const ValueKey('goal-save')));
       expect(currentLocation(t), '/kese/hedefler');
 
       final ev = (await _goals(t, db)).singleWhere((g) => g.name == 'Ev');
       expect(ev.targetKurus, 5000000);
       expect(ev.deadline, const LocalDay(2027, 4, 30));
-      expect(ev.monthlyKurus, 1000000);
+      expect(ev.monthlyKurus, 900000);
       expect(ev.icon, goalIcons[1]);
       expect(ev.createdDay, keseSeedDay);
       expect(find.byKey(ValueKey('goal-card-${ev.id}')), findsOneWidget);
+      expect(_text(t, 'goal-balance-${ev.id}'), '5.000 ₺ / 50.000 ₺ · %10');
+      // Elde olan only fills the goal: a goalOpening, Kalan untouched.
+      final opening = (await t.runAsync(() => MoneyRecordsRepo(db).all()))!
+          .singleWhere((r) => r.goalId == ev.id);
+      expect(opening.kind, MoneyKind.goalOpening);
+      expect(opening.amountKurus, 500000);
+      t.container().read(routerProvider).go('/kese');
+      await t.pumpAndSettle();
+      expect(_text(t, 'kese-kalan'), '12.000 ₺');
+    });
+
+    testWidgets('a dated goal without an allocation opens with the need '
+        'pre-filled; Elde olan is only for a new goal (Y22, Y18)', (t) async {
+      await _openGoals(t);
+      await pushRoute(t, '/kese/hedef/pc');
+      expect(find.text('4.400'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-opening')), findsNothing);
     });
 
     testWidgets('Kaydet waits for a name and a target', (t) async {
@@ -305,6 +448,8 @@ void main() {
       await pushRoute(t, '/kese/hedef/pc');
       expect(find.text('Sil'), findsNothing);
       await tapVisible(t, find.text('Arşivle'));
+      expect(find.textContaining('Hedefte 18.000 ₺ var.'), findsOneWidget);
+      await _confirm(t, 'Arşivle');
       expect(
         (await _goals(t, db)).singleWhere((g) => g.id == 'pc').archived,
         isTrue,
@@ -323,6 +468,8 @@ void main() {
       );
       await pushRoute(t, '/kese/hedef/bos');
       await tapVisible(t, find.text('Sil'));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await _confirm(t, 'Sil');
       expect((await _goals(t, db)).where((g) => g.id == 'bos'), isEmpty);
     });
 
