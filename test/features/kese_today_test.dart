@@ -10,6 +10,7 @@ import 'package:mesk/domain/finance/periods.dart';
 import 'package:mesk/features/kese/kese_providers.dart';
 import 'package:mesk/features/kese/kese_today_card.dart';
 import 'package:mesk/features/settings/kese_settings.dart';
+import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -544,6 +545,49 @@ void main() {
       }
     });
 
+    testWidgets('payday and hours errors are muted, never the theme red', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seed(snoozed: true));
+      await pumpMeskApp(t, db, '/ayarlar');
+      final red = Theme.of(t.element(find.byType(Scaffold).last))
+          .colorScheme
+          .error;
+      await tapVisible(t, find.byKey(const ValueKey('settings-kese')));
+      for (final (key, bad) in [('payday', '32'), ('hours', '0')]) {
+        final field = find.byKey(ValueKey('kese-settings-$key'));
+        await t.enterText(field, bad);
+        await t.pump();
+        final decorator = find.descendant(
+          of: field,
+          matching: find.byType(InputDecorator),
+        );
+        final decoration = t.widget<InputDecorator>(decorator).decoration;
+        expect(decoration.errorText, isNotNull, reason: key);
+        final border = decoration.errorBorder! as UnderlineInputBorder;
+        expect(border.borderSide.color, MeskColors.muted, reason: key);
+        // The label and underline follow the theme's error color.
+        final error = Theme.of(t.element(decorator)).colorScheme.error;
+        expect(error, MeskColors.muted, reason: key);
+        expect(error, isNot(red), reason: key);
+      }
+      // An emptied field is not an error yet, as in the setup.
+      await t.enterText(find.byKey(const ValueKey('kese-settings-payday')), '');
+      await t.pump();
+      expect(
+        t
+            .widget<InputDecorator>(
+              find.descendant(
+                of: find.byKey(const ValueKey('kese-settings-payday')),
+                matching: find.byType(InputDecorator),
+              ),
+            )
+            .decoration
+            .errorText,
+        isNull,
+      );
+    });
+
     testWidgets('no Kese section before the setup', (t) async {
       final db = await openTestDb(t);
       await pumpMeskApp(t, db, '/ayarlar');
@@ -552,6 +596,47 @@ void main() {
         findsNothing,
       );
     });
+  });
+
+  testWidgets('Kenara koy closes the step even when the card goes away '
+      'while saving', (t) async {
+    final db = await openTestDb(t, seed: _seed());
+    final container = ProviderContainer(
+      overrides: appOverrides(db, demoClock()),
+    );
+    addTearDown(container.dispose);
+    container.read(salaryAllocationProvider.notifier).offer([
+      (goalId: 'pc', name: 'Bilgisayar', kurus: 300000),
+    ]);
+    setPhoneView(t);
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: AllocationCardView(container.read(salaryAllocationProvider)!),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byKey(const ValueKey('kese-allocate')));
+    await t.pump();
+    // The card is gone before the save completes.
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SizedBox()),
+      ),
+    );
+    await _settleDb(t);
+    expect(
+      (await _records(
+        t,
+        db,
+      )).where((r) => r.kind == MoneyKind.toGoal && r.day == _today),
+      hasLength(1),
+    );
+    expect(container.read(salaryAllocationProvider), isNull);
   });
 
   testWidgets('text scale 1.3 on 390 px: no overflow', (t) async {

@@ -278,11 +278,14 @@ class _AllocationCardViewState extends ConsumerState<AllocationCardView> {
   Future<void> _put() async {
     if (_busy) return;
     setState(() => _busy = true);
+    // Read before the save, so the step closes even if this card is gone
+    // by the time the transfers are written.
+    final step = ref.read(salaryAllocationProvider.notifier);
     try {
       await ref.read(keseControllerProvider).allocate({
         for (final a in widget.allocations) a.goalId: a.kurus,
       });
-      ref.read(salaryAllocationProvider.notifier).close();
+      step.close();
     } on Object {
       if (!mounted) return;
       setState(() => _busy = false);

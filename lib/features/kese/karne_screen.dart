@@ -105,9 +105,18 @@ class _KarneScreenState extends ConsumerState<KarneScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(karneProvider(widget.start));
     final data = value.value;
-    if (data != null) _markSeen(data.karne.period.start);
+    if (data != null && !value.hasError) _markSeen(data.karne.period.start);
     final Widget body;
-    if (data != null) {
+    if (value.hasError) {
+      // A calm line, as on Kese, rather than "no karne".
+      body = Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        child: Text(
+          'Karne şu an açılamadı.',
+          style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+        ),
+      );
+    } else if (data != null) {
       body = _KarneBody(data.karne, seri: data.seri);
     } else if (value.isLoading) {
       body = const SizedBox.shrink();

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +7,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../kese/kese_controller.dart';
+import '../kese/kese_fields.dart';
 import '../kese/money_entry_sheet.dart';
 
 /// Ayarlar → Kese: the salary, payday, monthly hours, essentials estimate
@@ -111,15 +111,9 @@ class _KeseSettingsSheetState extends ConsumerState<KeseSettingsSheet> {
     super.dispose();
   }
 
-  static int? _intIn(TextEditingController c, int min, int max) {
-    final v = int.tryParse(c.text.trim());
-    return v != null && v >= min && v <= max ? v : null;
-  }
+  int? get _paydayValue => parsePayday(_payday.text);
 
-  int? get _paydayValue => _intIn(_payday, 1, 31);
-
-  /// At most every hour of a 31-day month, as in the setup.
-  int? get _hoursValue => _intIn(_hours, 1, 744);
+  int? get _hoursValue => parseMonthlyHours(_hours.text);
 
   /// Empty is fine (no estimate); otherwise it must read.
   bool get _essentialsValid =>
@@ -171,32 +165,6 @@ class _KeseSettingsSheetState extends ConsumerState<KeseSettingsSheet> {
         onChanged: _changed,
       );
 
-  Widget _number(
-    String key,
-    TextEditingController c,
-    String label,
-    String helper, {
-    required bool valid,
-    required int maxLength,
-  }) => TextField(
-    key: ValueKey('kese-settings-$key'),
-    controller: c,
-    keyboardType: TextInputType.number,
-    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    maxLength: maxLength,
-    style: MeskType.body15,
-    decoration: InputDecoration(
-      labelText: label,
-      helperText: helper,
-      helperMaxLines: 3,
-      errorText: !valid ? helper : null,
-      errorStyle: MeskType.caption,
-      errorMaxLines: 3,
-      counterText: '',
-    ),
-    onChanged: _changed,
-  );
-
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -208,21 +176,15 @@ class _KeseSettingsSheetState extends ConsumerState<KeseSettingsSheet> {
         children: [
           const Text('Kese', style: MeskType.sectionTitle),
           _money('salary', _salary, 'Net maaşın', null),
-          _number(
-            'payday',
-            _payday,
-            'Maaş günü',
-            'Ayın kaçında yatar (1–31). Kısa aylarda ayın son günü sayılır.',
-            valid: _paydayValue != null,
-            maxLength: 2,
+          paydayField(
+            key: const ValueKey('kese-settings-payday'),
+            controller: _payday,
+            onChanged: _changed,
           ),
-          _number(
-            'hours',
-            _hours,
-            'Aylık çalışma saatin',
-            'Terazi bir fiyatı kaç saatlik emeğin olarak da gösterir.',
-            valid: _hoursValue != null,
-            maxLength: 3,
+          monthlyHoursField(
+            key: const ValueKey('kese-settings-hours'),
+            controller: _hours,
+            onChanged: _changed,
           ),
           _money(
             'essentials',

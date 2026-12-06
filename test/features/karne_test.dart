@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/db.dart';
@@ -5,6 +6,7 @@ import 'package:mesk/data/money_repos.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/finance/money.dart';
 import 'package:mesk/features/kese/karne_screen.dart';
+import 'package:mesk/features/kese/kese_providers.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -235,6 +237,25 @@ void main() {
       Navigator.of(t.element(find.byType(KarneScreen))).pop();
       await t.pumpAndSettle();
     }
+    final meta = (await t.runAsync(() => MoneyMetaRepo(db).meta()))!;
+    expect(meta.seenKarnes, isEmpty);
+  });
+
+  testWidgets('a load error shows a calm line, not "no karne"', (t) async {
+    final db = await openTestDb(t, seed: _seed());
+    await pumpMeskApp(
+      t,
+      db,
+      '/kese',
+      overrides: [
+        periodsProvider.overrideWithValue(
+          const AsyncError(FormatException('x'), StackTrace.empty),
+        ),
+      ],
+    );
+    await pushRoute(t, '/kese/karne/2026-10-15');
+    expect(find.text('Karne şu an açılamadı.'), findsOneWidget);
+    expect(find.text('Bu dönemin karnesi yok.'), findsNothing);
     final meta = (await t.runAsync(() => MoneyMetaRepo(db).meta()))!;
     expect(meta.seenKarnes, isEmpty);
   });
