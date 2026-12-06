@@ -192,6 +192,18 @@ class _RecurringSheetState extends ConsumerState<_RecurringSheet> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// Asks first; the records already booked stay.
+  Future<void> _stop(RecurringPayment p) async {
+    final ok = await confirmKeseRemoval(
+      context,
+      title: 'Düzenli ödemeyi durdur?',
+      body: 'Yazılmış kayıtlar kalır; yenileri yazılmaz.',
+      action: 'Durdur',
+    );
+    if (!ok || !mounted) return;
+    await _run((c) => c.putRecurring(p.copyWith(archived: true)));
+  }
+
   Future<void> _save(String name, int kurus, int day) {
     final existing = widget.payment;
     final LocalDay today =
@@ -222,98 +234,101 @@ class _RecurringSheetState extends ConsumerState<_RecurringSheet> {
     final kurus = parseMoney(_amount.text);
     final day = _dayValue;
     final existing = widget.payment;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        24,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              existing == null ? 'Düzenli ödeme' : existing.name,
-              style: MeskType.sectionTitle,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('recurring-name'),
-            controller: _name,
-            maxLength: 40,
-            textCapitalization: TextCapitalization.sentences,
-            style: MeskType.body15,
-            decoration: const InputDecoration(labelText: 'Ad', counterText: ''),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          MoneyAmountField(
-            key: const ValueKey('recurring-amount'),
-            controller: _amount,
-            label: 'Tutar',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final c in ExpenseCategory.values)
-                ChoiceChip(
-                  label: Text(c.label),
-                  selected: _category == c,
-                  side: _category == c ? meskSelectedChipSide : null,
-                  onSelected: (_) => setState(() => _category = c),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('recurring-day'),
-            controller: _day,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 2,
-            style: MeskType.body15,
-            decoration: InputDecoration(
-              labelText: 'Ayın kaçında',
-              helperText: 'Kısa aylarda ayın son günü yazılır.',
-              errorText: _day.text.isNotEmpty && day == null
-                  ? '1 ile 31 arasında bir gün'
-                  : null,
-              counterText: '',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            spacing: 8,
-            children: [
-              if (existing != null)
-                MeskTextButton(
-                  'Durdur',
-                  color: MeskColors.muted,
-                  onPressed: _busy
-                      ? null
-                      : () => _run(
-                          (c) =>
-                              c.putRecurring(existing.copyWith(archived: true)),
-                        ),
-                ),
-              const Spacer(),
-              MeskPrimaryButton(
-                key: const ValueKey('recurring-save'),
-                label: 'Kaydet',
-                onPressed: name.isEmpty || kurus == null || day == null || _busy
-                    ? null
-                    : () => _save(name, kurus, day),
+    return CalmErrors(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          24,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                existing == null ? 'Düzenli ödeme' : existing.name,
+                style: MeskType.sectionTitle,
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('recurring-name'),
+              controller: _name,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.sentences,
+              style: MeskType.body15,
+              decoration: const InputDecoration(
+                labelText: 'Ad',
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            MoneyAmountField(
+              key: const ValueKey('recurring-amount'),
+              controller: _amount,
+              label: 'Tutar',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in ExpenseCategory.values)
+                  ChoiceChip(
+                    label: Text(c.label),
+                    selected: _category == c,
+                    side: _category == c ? meskSelectedChipSide : null,
+                    onSelected: (_) => setState(() => _category = c),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('recurring-day'),
+              controller: _day,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              maxLength: 2,
+              style: MeskType.body15,
+              decoration: calmErrors(
+                InputDecoration(
+                  labelText: 'Ayın kaçında',
+                  helperText: 'Kısa aylarda ayın son günü yazılır.',
+                  errorText: _day.text.isNotEmpty && day == null
+                      ? '1 ile 31 arasında bir gün'
+                      : null,
+                  counterText: '',
+                ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              spacing: 8,
+              children: [
+                if (existing != null)
+                  MeskTextButton(
+                    'Durdur',
+                    color: MeskColors.muted,
+                    onPressed: _busy ? null : () => _stop(existing),
+                  ),
+                const Spacer(),
+                MeskPrimaryButton(
+                  key: const ValueKey('recurring-save'),
+                  label: 'Kaydet',
+                  onPressed:
+                      name.isEmpty || kurus == null || day == null || _busy
+                      ? null
+                      : () => _save(name, kurus, day),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

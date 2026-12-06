@@ -42,6 +42,7 @@ class KeseScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(keseSettingsProvider);
+    if (settings.hasError) return const _KeseUnavailable();
     if (!settings.hasValue) return const Scaffold();
     if (settings.value == null) return const KeseSetup();
     return const _KeseMain();
@@ -53,6 +54,13 @@ class _KeseMain extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final inputs = [
+      ref.watch(periodsProvider),
+      ref.watch(todayProvider),
+      ref.watch(moneyGoalsProvider),
+      ref.watch(teraziItemsProvider),
+    ];
+    if (inputs.any((i) => i.hasError)) return const _KeseUnavailable();
     final periods = ref.watch(periodsProvider).value;
     final today = ref.watch(todayProvider).value;
     final goals = ref.watch(moneyGoalsProvider).value;
@@ -162,6 +170,32 @@ class _KeseMain extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Shown instead of a blank page when Kese's data cannot be read.
+class _KeseUnavailable extends StatelessWidget {
+  const _KeseUnavailable();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            const Text('Kese', style: MeskType.screenTitle),
+            Text(
+              'Kese şu an açılamadı.',
+              style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// The period card: range and days left, the carry-in, Gelen · Giden ·

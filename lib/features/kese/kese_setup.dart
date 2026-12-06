@@ -116,13 +116,14 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     maxLength: maxLength,
     style: MeskType.body15,
-    decoration: InputDecoration(
-      labelText: label,
-      helperText: helper,
-      helperMaxLines: 3,
-      errorText: c.text.isNotEmpty && !valid ? helper : null,
-      errorMaxLines: 3,
-      counterText: '',
+    decoration: calmErrors(
+      InputDecoration(
+        labelText: label,
+        helperText: helper,
+        helperMaxLines: 3,
+        errorText: c.text.isNotEmpty && !valid ? helper : null,
+        counterText: '',
+      ),
     ),
     onChanged: _changed,
   );
@@ -132,71 +133,73 @@ class _KeseSetupState extends ConsumerState<KeseSetup> {
     body: SafeArea(
       bottom: false,
       // Not a lazy list: a field scrolled out of view keeps its text.
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Kese', style: MeskType.screenTitle),
-            const SizedBox(height: 8),
-            const Text(
-              'Geleni, gideni ve biriktirdiğini maaştan maaşa izle. '
-              "Önce birkaç bilgi; sonra Ayarlar'dan değiştirebilirsin.",
-              style: MeskType.caption,
-            ),
-            const SizedBox(height: 24),
-            const MeskLabel('Maaş'),
-            const SizedBox(height: 4),
-            _money('kese-setup-salary', _salary, 'Net maaşın', null),
-            const SizedBox(height: 12),
-            _number(
-              'kese-setup-payday',
-              _payday,
-              'Maaş günü',
-              'Ayın kaçında yatar (1–31). Kısa aylarda ayın son günü sayılır.',
-              valid: _paydayValue != null,
-              maxLength: 2,
-            ),
-            const SizedBox(height: 12),
-            _number(
-              'kese-setup-hours',
-              _hours,
-              'Aylık çalışma saatin',
-              'Terazi bir fiyatı kaç saatlik emeğin olarak da gösterir.',
-              valid: _hoursValue != null,
-              maxLength: 3,
-            ),
-            const SizedBox(height: 24),
-            const MeskLabel('Başlangıç'),
-            const SizedBox(height: 4),
-            _money(
-              'kese-setup-spendable',
-              _spendable,
-              'Şu an harcanabilir paran',
-              'İlk dönem bununla açılır.',
-            ),
-            const SizedBox(height: 12),
-            _money(
-              'kese-setup-essentials',
-              _essentials,
-              'Aylık zorunlu giderin (tahmini, isteğe bağlı)',
-              'Kira, fatura, market. Yastık gerçek kayıtlar birikene kadar '
-                  'bunu kullanır.',
-            ),
-            const SizedBox(height: 12),
-            _money(
-              'kese-setup-cushion',
-              _cushion,
-              'Kenarda duran birikimin (isteğe bağlı)',
-              'Yastık bununla açılır.',
-            ),
-            const SizedBox(height: 28),
-            MeskPrimaryButton(
-              key: const ValueKey('kese-setup-save'),
-              label: "Kese'yi kur",
-              onPressed: _valid && !_busy ? _save : null,
-            ),
-          ],
+      child: CalmErrors(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Kese', style: MeskType.screenTitle),
+              const SizedBox(height: 8),
+              const Text(
+                'Geleni, gideni ve biriktirdiğini maaştan maaşa izle. '
+                "Önce birkaç bilgi; sonra Ayarlar'dan değiştirebilirsin.",
+                style: MeskType.caption,
+              ),
+              const SizedBox(height: 24),
+              const MeskLabel('Maaş'),
+              const SizedBox(height: 4),
+              _money('kese-setup-salary', _salary, 'Net maaşın', null),
+              const SizedBox(height: 12),
+              _number(
+                'kese-setup-payday',
+                _payday,
+                'Maaş günü',
+                'Ayın kaçında yatar (1–31). Kısa aylarda ayın son günü sayılır.',
+                valid: _paydayValue != null,
+                maxLength: 2,
+              ),
+              const SizedBox(height: 12),
+              _number(
+                'kese-setup-hours',
+                _hours,
+                'Aylık çalışma saatin',
+                'Terazi bir fiyatı kaç saatlik emeğin olarak da gösterir.',
+                valid: _hoursValue != null,
+                maxLength: 3,
+              ),
+              const SizedBox(height: 24),
+              const MeskLabel('Başlangıç'),
+              const SizedBox(height: 4),
+              _money(
+                'kese-setup-spendable',
+                _spendable,
+                'Şu an harcanabilir paran',
+                'İlk dönem bununla açılır.',
+              ),
+              const SizedBox(height: 12),
+              _money(
+                'kese-setup-essentials',
+                _essentials,
+                'Aylık zorunlu giderin (tahmini, isteğe bağlı)',
+                'Kira, fatura, market. Yastık gerçek kayıtlar birikene kadar '
+                    'bunu kullanır.',
+              ),
+              const SizedBox(height: 12),
+              _money(
+                'kese-setup-cushion',
+                _cushion,
+                'Kenarda duran birikimin (isteğe bağlı)',
+                'Yastık bununla açılır.',
+              ),
+              const SizedBox(height: 28),
+              MeskPrimaryButton(
+                key: const ValueKey('kese-setup-save'),
+                label: "Kese'yi kur",
+                onPressed: _valid && !_busy ? _save : null,
+              ),
+            ],
+          ),
         ),
       ),
     ),

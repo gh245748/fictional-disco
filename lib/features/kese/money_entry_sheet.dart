@@ -15,6 +15,71 @@ import 'kese_controller.dart';
 String moneyInputText(int kurus) =>
     formatMoney(kurus).replaceFirst(RegExp(r'\s*₺$'), '');
 
+/// Kese notes a field that does not read in a muted tone, never the theme's
+/// red: the error line and its underline.
+InputDecoration calmErrors(InputDecoration d) => d.copyWith(
+  errorStyle: MeskType.caption,
+  errorMaxLines: 3,
+  errorBorder: const UnderlineInputBorder(
+    borderSide: BorderSide(color: MeskColors.muted),
+  ),
+  focusedErrorBorder: const UnderlineInputBorder(
+    borderSide: BorderSide(color: MeskColors.muted, width: 2),
+  ),
+);
+
+/// Gives [child]'s fields a muted error color, so labels and icons of a
+/// field in error do not turn red either.
+class CalmErrors extends StatelessWidget {
+  const CalmErrors({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(error: MeskColors.muted),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Asks before a Kese record or payment is removed: [title], one line on
+/// what follows, "Vazgeç" and [action]. True when confirmed.
+Future<bool> confirmKeseRemoval(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: MeskColors.surface,
+      title: Text(title, style: MeskType.sectionTitle),
+      content: Text(
+        body,
+        style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+      ),
+      actions: [
+        MeskTextButton(
+          'Vazgeç',
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        MeskTextButton(
+          action,
+          color: MeskColors.text,
+          onPressed: () => Navigator.pop(context, true),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
 /// An amount in ₺ on the numeric keyboard: digits, "." grouping and ","
 /// for kuruş, read with [parseMoney]. Says calmly when the text does not
 /// read as an amount.
@@ -38,22 +103,26 @@ class MoneyAmountField extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = controller.text.trim();
     final invalid = text.isNotEmpty && parseMoney(text) == null;
-    return TextField(
-      controller: controller,
-      autofocus: autofocus,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
-      maxLength: 16,
-      style: MeskType.body15,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        helperMaxLines: 3,
-        errorText: invalid ? 'Örnek: 2.400 ya da 2.400,50' : null,
-        suffixText: '₺',
-        counterText: '',
+    return CalmErrors(
+      child: TextField(
+        controller: controller,
+        autofocus: autofocus,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
+        maxLength: 16,
+        style: MeskType.body15,
+        decoration: calmErrors(
+          InputDecoration(
+            labelText: label,
+            helperText: helper,
+            helperMaxLines: 3,
+            errorText: invalid ? 'Örnek: 2.400 ya da 2.400,50' : null,
+            suffixText: '₺',
+            counterText: '',
+          ),
+        ),
+        onChanged: onChanged,
       ),
-      onChanged: onChanged,
     );
   }
 }
@@ -122,12 +191,13 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
       IncomeCategory.devir,
   ];
 
+  /// Up to today: money that has not come or gone yet is not recorded.
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _day.toDateTime(),
+      initialDate: (_day.compareTo(_today) > 0 ? _today : _day).toDateTime(),
       firstDate: DateTime(2000),
-      lastDate: _today.addDays(365).toDateTime(),
+      lastDate: _today.toDateTime(),
     );
     if (picked == null || !mounted) return;
     setState(() => _day = LocalDay(picked.year, picked.month, picked.day));
@@ -147,6 +217,20 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
       return;
     }
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _delete(MoneyRecord record) async {
+    final maas =
+        record.kind == MoneyKind.income &&
+        record.incomeCategory == IncomeCategory.maas;
+    final ok = await confirmKeseRemoval(
+      context,
+      title: 'Kaydı sil?',
+      body: maas ? 'Dönem sınırı da değişir.' : 'Bu kayıt silinir.',
+      action: 'Sil',
+    );
+    if (!ok || !mounted) return;
+    await _run((c) => c.deleteRecord(record));
   }
 
   Future<void> _save(int kurus) {
@@ -253,9 +337,7 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
                 MeskTextButton(
                   'Sil',
                   color: MeskColors.muted,
-                  onPressed: _busy
-                      ? null
-                      : () => _run((c) => c.deleteRecord(record)),
+                  onPressed: _busy ? null : () => _delete(record),
                 ),
               const Spacer(),
               MeskPrimaryButton(
