@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/domain/certificates.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/goal_plan.dart';
 import 'package:mesk/domain/goals.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
@@ -47,13 +48,16 @@ ProgressChartData? _chart(
   Goal? goal,
   List<XpAward> awards = const [],
   LocalDay today = _today,
+  int dayStartHour = _startHour,
+  Clock? clock,
 }) => progressChart(
   entries: entries,
   awards: awards,
   entriesById: {for (final e in entries) e.id: e},
   activeGoal: goal,
+  clock: clock ?? FixedClock(DateTime.utc(2026, 12, 10, 12)),
   today: today,
-  dayStartHour: _startHour,
+  dayStartHour: dayStartHour,
 );
 
 int _sum(List<TimeEntry> es) => es.fold(0, (a, e) => a + e.seconds);
@@ -283,32 +287,168 @@ void main() {
     expect(d.fastDay, isNull);
   });
 
+  test('plan start follows the given clock, not the host', () {
+    // 22:30 UTC is 01:30 the next day at +180.
+    final goal = Goal(
+      id: 'g',
+      skillId: 's',
+      targetSeconds: 3600 * 100,
+      deadline: _today.addDays(30),
+      createdAt: DateTime.utc(2026, 9, 1, 22, 30),
+    );
+    final entries = _run(_today.addDays(-27), _today, 30);
+    final plus3 = FixedClock(DateTime.utc(2026, 12, 10), offsetMinutes: 180);
+    final d = _chart(entries, goal: goal, clock: plus3)!;
+    expect(d.target!.planStartDay, const LocalDay(2026, 9, 2));
+    expect(d.target!.planStartDay, goalStartDay(goal, plus3, _startHour));
+    final utc = FixedClock(DateTime.utc(2026, 12, 10), offsetMinutes: 0);
+    expect(
+      _chart(entries, goal: goal, clock: utc)!.target!.planStartDay,
+      const LocalDay(2026, 9, 1),
+    );
+  });
+
+  test('an award before the first entry extends the chart back', () {
+    final entries = _run(_today.addDays(-27), _today, 30);
+    final other = _entry(_today.addDays(-40), 3600, id: 'linked');
+    final awards = [
+      const XpAward(
+        id: 'a',
+        entryId: 'linked',
+        skillId: 's',
+        seconds: 900,
+        rateBp: 2500,
+      ),
+    ];
+    final d = progressChart(
+      entries: entries,
+      awards: awards,
+      entriesById: {
+        for (final e in [...entries, other]) e.id: e,
+      },
+      activeGoal: null,
+      clock: FixedClock(DateTime.utc(2026, 12, 10)),
+      today: _today,
+      dayStartHour: _startHour,
+    )!;
+    expect(d.firstDay, _today.addDays(-40));
+    expect(d.cumulative.length, 41);
+    expect(d.cumulative.first, 900);
+    expect(d.daily.first, 0);
+    expect(d.cumulative.last, _sum(entries) + 900);
+    expect(d.tooLittleData, isFalse);
+  });
+
+  test('slow arrival beyond 50 years → slowOpen, fan still shown', () {
+    final entries = _weeks([1, 60, 60, 60]);
+    final d = _chart(entries, goal: _goal(_sum(entries) + 1000 * 3600))!;
+    expect(d.projectedDay, isNotNull);
+    expect(d.hasFan, isTrue);
+    expect(d.slowOpen, isTrue);
+    expect(d.slowDay, isNull);
+    expect(d.fastDay, isNotNull);
+  });
+
+  test('blocks all 0 but pace > 0 → fan from the pace, slow open', () {
+    // 18 days of data, all work in the oldest 4 days: no block has any.
+    final entries = _run(_today.addDays(-17), _today.addDays(-14), 60);
+    final d = _chart(entries, goal: _goal(_sum(entries) + 100 * 3600))!;
+    expect(d.paceSecondsPerDay, greaterThan(0));
+    expect(d.hasFan, isTrue);
+    expect(d.slowOpen, isTrue);
+    expect(d.slowDay, isNull);
+    expect(d.fastDay, d.projectedDay);
+  });
+
+  test('completed goal → no projection, no tooFar', () {
+    final entries = _run(_today.addDays(-27), _today, 30);
+    final d = _chart(entries, goal: _goal(_sum(entries) - 1))!;
+    expect(d.projectedDay, isNull);
+    expect(d.tooFar, isFalse);
+    expect(d.hasFan, isFalse);
+    expect(d.noRecentWork, isFalse);
+  });
+
+  test(
+    'two blocks, first tracked day mid-block: projection inside the fan',
+    () {
+      // 300 min on days 17..14 ago, 10 min since: pace ~74 min, blocks 10 min.
+      final entries = [
+        ..._run(_today.addDays(-17), _today.addDays(-14), 300),
+        ..._run(_today.addDays(-13), _today, 10),
+      ];
+      final d = _chart(entries, goal: _goal(_sum(entries) + 100 * 3600))!;
+      expect(d.hasFan, isTrue);
+      expect(d.fastDay!.compareTo(d.projectedDay!), lessThanOrEqualTo(0));
+      expect(d.projectedDay!.compareTo(d.slowDay!), lessThanOrEqualTo(0));
+      expect(d.slowDay, _today.addDays((100 * 3600 / (10 * 60)).ceil()));
+    },
+  );
+
+  test('three blocks, first tracked day mid-block', () {
+    // Days 23..21 ago: 120 min (outside every block); blocks 20/30/40 min.
+    final entries = [
+      ..._run(_today.addDays(-23), _today.addDays(-21), 120),
+      ..._run(_today.addDays(-20), _today.addDays(-14), 20),
+      ..._run(_today.addDays(-13), _today.addDays(-7), 30),
+      ..._run(_today.addDays(-6), _today, 40),
+    ];
+    final d = _chart(entries, goal: _goal(_sum(entries) + 100 * 3600))!;
+    expect(d.paceSecondsPerDay, 2475); // 990 min over 24 days
+    expect(d.hasFan, isTrue);
+    expect(d.slowDay, _today.addDays(300)); // 20 min blocks
+    expect(d.fastDay, _today.addDays((360000 / 2475).ceil())); // the pace
+    expect(d.projectedDay, d.fastDay);
+  });
+
+  test('dayStartHour 4: an entry at 02:00 counts on the previous day', () {
+    // 02:00 at +180 is 23:00 UTC the evening before.
+    final started = DateTime.utc(2026, 12, 9, 23);
+    final e = TimeEntry(
+      id: 'late',
+      skillId: 's',
+      startedAt: started,
+      endedAt: started.add(const Duration(minutes: 30)),
+      offsetMinutes: 180,
+      seconds: 1800,
+      source: EntrySource.manual,
+      pomodoros: 0,
+    );
+    final d = _chart([e], dayStartHour: 4)!;
+    expect(d.firstDay, _today.addDays(-1));
+    expect(d.daily, [1800, 0]);
+    expect(_chart([e])!.firstDay, _today);
+  });
+
   group('chartAxisEnd', () {
-    ProgressChartData data({LocalDay? projected, LocalDay? deadline}) =>
-        ProgressChartData(
-          firstDay: _today.addDays(-30),
-          today: _today,
-          cumulative: const [],
-          daily: const [],
-          average7: const [],
-          target: ChartTarget(
-            kind: ChartTargetKind.goal,
-            seconds: 1,
-            deadline: deadline,
-            planStartSeconds: 0,
-          ),
-          paceSecondsPerDay: 1,
-          projectedDay: projected,
-          slowDay: null,
-          fastDay: null,
-          hasFan: false,
-          slowOpen: false,
-          tooLittleData: false,
-          noRecentWork: false,
-          tooFar: false,
-          requiredDailySeconds: null,
-          daysEarly: null,
-        );
+    ProgressChartData data({
+      LocalDay? projected,
+      LocalDay? slow,
+      LocalDay? deadline,
+    }) => ProgressChartData(
+      firstDay: _today.addDays(-30),
+      today: _today,
+      cumulative: const [],
+      daily: const [],
+      average7: const [],
+      target: ChartTarget(
+        kind: ChartTargetKind.goal,
+        seconds: 1,
+        deadline: deadline,
+        planStartSeconds: 0,
+      ),
+      paceSecondsPerDay: 1,
+      projectedDay: projected,
+      slowDay: slow,
+      fastDay: null,
+      hasFan: false,
+      slowOpen: false,
+      tooLittleData: false,
+      noRecentWork: false,
+      tooFar: false,
+      requiredDailySeconds: null,
+      daysEarly: null,
+    );
 
     test('later of projection and deadline, plus 18 days', () {
       final d = data(
@@ -316,6 +456,15 @@ void main() {
         deadline: _today.addDays(30),
       );
       expect(chartAxisEnd(d), _today.addDays(48));
+    });
+
+    test('a later slow end of the fan wins', () {
+      final d = data(
+        projected: _today.addDays(10),
+        slow: _today.addDays(200),
+        deadline: _today.addDays(30),
+      );
+      expect(chartAxisEnd(d), _today.addDays(218));
     });
 
     test('caps at today + 730', () {

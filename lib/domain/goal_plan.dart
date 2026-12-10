@@ -7,6 +7,14 @@ import 'models.dart';
 /// all behind it (set on a weekend with weekday study days, say).
 enum WeekPace { ahead, onPace, behind, done, noPlan, startsNextWeek }
 
+/// The logical day [goal] was created on, at the device offset of that
+/// instant.
+LocalDay goalStartDay(Goal goal, Clock clock, int dayStartHour) => dayOfInstant(
+  goal.createdAt,
+  clock.offsetMinutesAt(goal.createdAt),
+  dayStartHour,
+);
+
 /// More than this a day is not a realistic catch-up.
 const fullWorkDaySeconds = 8 * 3600;
 

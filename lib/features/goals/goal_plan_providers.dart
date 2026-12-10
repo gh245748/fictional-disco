@@ -37,11 +37,7 @@ GoalPlanView _planView(
     realSeconds: skill.totals.realSeconds,
     trackedByDay: dayData.trackedSecondsBySkillDay[goal.skillId] ?? const {},
     today: today,
-    createdDay: dayOfInstant(
-      goal.createdAt,
-      clock.offsetMinutesAt(goal.createdAt),
-      dayStartHour,
-    ),
+    createdDay: goalStartDay(goal, clock, dayStartHour),
     planWeekdays: goal.planWeekdays,
   ),
 );

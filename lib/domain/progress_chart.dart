@@ -1,5 +1,6 @@
 import 'certificates.dart';
 import 'day.dart';
+import 'goal_plan.dart';
 import 'goals.dart';
 import 'level_curve.dart';
 import 'models.dart';
@@ -115,6 +116,7 @@ ProgressChartData? progressChart({
   required List<XpAward> awards,
   required Map<String, TimeEntry> entriesById,
   required Goal? activeGoal,
+  required Clock clock,
   required LocalDay today,
   required int dayStartHour,
 }) {
@@ -122,17 +124,34 @@ ProgressChartData? progressChart({
     for (final e in entries)
       dayOfInstant(e.startedAt, e.offsetMinutes, dayStartHour),
   ];
-  LocalDay? firstDay;
+  LocalDay? firstEntryDay;
   LocalDay? firstTracked;
   for (var i = 0; i < entries.length; i++) {
     final day = days[i];
     if (day.compareTo(today) > 0) continue;
-    firstDay = firstDay == null ? day : _earlier(firstDay, day);
+    firstEntryDay = firstEntryDay == null ? day : _earlier(firstEntryDay, day);
     if (!entries[i].isPrior) {
       firstTracked = firstTracked == null ? day : _earlier(firstTracked, day);
     }
   }
-  if (firstDay == null) return null;
+  if (firstEntryDay == null) return null;
+
+  // On the XP basis an award falls on its source entry's day. That entry may
+  // be another skill's (link bonus) and earlier than this skill's own first
+  // entry, so the chart then starts on the earliest award day.
+  final awardDays = <LocalDay?>[];
+  var firstDay = firstEntryDay;
+  if (activeGoal == null) {
+    for (final a in awards) {
+      final source = entriesById[a.entryId];
+      final day = source == null
+          ? null
+          : dayOfInstant(source.startedAt, source.offsetMinutes, dayStartHour);
+      final dated = day != null && day.compareTo(today) <= 0 ? day : null;
+      awardDays.add(dated);
+      if (dated != null) firstDay = _earlier(firstDay, dated);
+    }
+  }
 
   final length = firstDay.daysUntil(today) + 1;
   final daily = List<int>.filled(length, 0);
@@ -143,19 +162,9 @@ ProgressChartData? progressChart({
     added[index] += entries[i].seconds;
     if (!entries[i].isPrior) daily[index] += entries[i].seconds;
   }
-  if (activeGoal == null) {
-    for (final a in awards) {
-      final source = entriesById[a.entryId];
-      if (source == null) continue;
-      final day = dayOfInstant(
-        source.startedAt,
-        source.offsetMinutes,
-        dayStartHour,
-      );
-      if (day.compareTo(today) > 0) continue;
-      final index = firstDay.daysUntil(day);
-      added[index < 0 ? 0 : index] += a.seconds;
-    }
+  for (var i = 0; i < awardDays.length; i++) {
+    final day = awardDays[i];
+    if (day != null) added[firstDay.daysUntil(day)] += awards[i].seconds;
   }
   final cumulative = List<int>.filled(length, 0);
   final average7 = List<double>.filled(length, 0);
@@ -187,13 +196,7 @@ ProgressChartData? progressChart({
     LocalDay? planStart;
     var planStartSeconds = 0;
     if (deadline != null) {
-      // Same rule as goalPlanProvider: the day of createdAt, at the device's
-      // offset then.
-      planStart = dayOfInstant(
-        activeGoal.createdAt,
-        activeGoal.createdAt.toLocal().timeZoneOffset.inMinutes,
-        dayStartHour,
-      );
+      planStart = goalStartDay(activeGoal, clock, dayStartHour);
       final before = firstDay.daysUntil(planStart) - 1;
       planStartSeconds = before < 0
           ? 0
@@ -243,13 +246,17 @@ ProgressChartData? progressChart({
   LocalDay? projectedDay;
   var tooFar = false;
   if (!tooLittleData && pace > 0 && target != null && remaining > 0) {
-    projectedDay = status != null
-        ? status.projectedDay
-        : today.addDays(_ceilDiv(remaining, pace));
-    if (projectedDay != null &&
-        today.daysUntil(projectedDay) > maxProjectionDays) {
-      projectedDay = null;
-      tooFar = true;
+    final away = status != null
+        ? (status.projectedDay == null
+              ? null
+              : today.daysUntil(status.projectedDay!))
+        : _ceilDiv(remaining, pace);
+    if (away != null) {
+      if (away > maxProjectionDays) {
+        tooFar = true;
+      } else {
+        projectedDay = today.addDays(away);
+      }
     }
   }
 
@@ -271,19 +278,22 @@ ProgressChartData? progressChart({
       averages.add(sum ~/ 7);
     }
     if (averages.length >= 2) {
-      final slow = averages.reduce((a, b) => a < b ? a : b);
-      final fast = averages.reduce((a, b) => a > b ? a : b);
+      // The pace joins the blocks so the projection always lies in the fan
+      // (while the first tracked day is under 28 days ago, the blocks alone
+      // need not contain it).
+      final slow = averages.fold(pace, (a, b) => a < b ? a : b);
+      final fast = averages.fold(pace, (a, b) => a > b ? a : b);
       LocalDay? arrival(int avg) {
-        final day = today.addDays(_ceilDiv(remaining, avg));
-        return today.daysUntil(day) > maxProjectionDays ? null : day;
+        if (avg <= 0) return null;
+        final away = _ceilDiv(remaining, avg);
+        return away > maxProjectionDays ? null : today.addDays(away);
       }
 
-      fastDay = fast > 0 ? arrival(fast) : null;
-      if (fastDay != null) {
-        hasFan = true;
-        slowDay = slow > 0 ? arrival(slow) : null;
-        slowOpen = slowDay == null;
-      }
+      // fast >= pace > 0, so it never lands later than the projection.
+      fastDay = arrival(fast);
+      hasFan = true;
+      slowDay = arrival(slow);
+      slowOpen = slowDay == null;
     }
   }
 
