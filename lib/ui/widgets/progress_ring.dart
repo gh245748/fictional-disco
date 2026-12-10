@@ -67,7 +67,7 @@ class RingPainter extends CustomPainter {
   /// The ring's block cells ordered clockwise from 12 o'clock.
   List<math.Point<int>> get _blocks {
     final n = (size / _cell).floor();
-    final thick = math.max(1, (strokeWidth / _cell).round());
+    final thick = size >= 120 ? 2 : 1;
     final outer = n / 2;
     final inner = outer - thick;
     final out = <(double, math.Point<int>)>[];

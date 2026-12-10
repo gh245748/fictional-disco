@@ -57,6 +57,33 @@ abstract class InspectableChartPainter extends CustomPainter {
 /// One painted cell, as [PixelCanvas] records it.
 typedef PixelCell = ({int x, int y, Color color});
 
+/// The colour of each series, shared by the painters and the legend.
+abstract final class ChartColors {
+  /// The cumulative line.
+  static const Color line = MeskColors.xp;
+
+  /// The dithered fill under the cumulative line.
+  static const Color lineFill = MeskColors.heat1;
+
+  /// The plan line.
+  static const Color plan = MeskColors.info;
+
+  /// The projection line.
+  static const Color projection = MeskColors.xp;
+
+  /// The target line.
+  static const Color target = MeskColors.text;
+
+  /// The fan.
+  static const Color fan = MeskColors.info;
+
+  /// The daily bars.
+  static const Color bar = MeskColors.xp;
+
+  /// The 7-day average.
+  static const Color average = MeskColors.accent;
+}
+
 /// The side of a chart cell in logical pixels.
 const double _cell = 3;
 
@@ -550,7 +577,7 @@ class CumulativeChartPainter extends InspectableChartPainter {
         cy(m.planSeconds0),
         cx(deadlineX!),
         cy(target!),
-        MeskColors.info,
+        ChartColors.plan,
       );
     }
 
@@ -569,7 +596,7 @@ class CumulativeChartPainter extends InspectableChartPainter {
           ..add(math.Point(_corner(plot.right), _corner(y(target))))
           ..add(math.Point(_corner(plot.right), _corner(today.dy)));
       }
-      pc.fillPolygon(wedge, MeskColors.info, dither: true);
+      pc.fillPolygon(wedge, ChartColors.fan, dither: true);
     }
 
     // What has been collected.
@@ -579,14 +606,14 @@ class CumulativeChartPainter extends InspectableChartPainter {
       math.Point(_corner(today.dx), _corner(plot.bottom)),
       math.Point(_corner(x(0)), _corner(plot.bottom)),
     ];
-    pc.fillPolygon(fill, MeskColors.heat1, dither: true);
+    pc.fillPolygon(fill, ChartColors.lineFill, dither: true);
     for (var i = 1; i < m.history.length; i++) {
       pc.line(
         cx(i - 1),
         cy(m.history[i - 1]),
         cx(i),
         cy(m.history[i]),
-        MeskColors.xp,
+        ChartColors.line,
       );
     }
 
@@ -598,7 +625,7 @@ class CumulativeChartPainter extends InspectableChartPainter {
         _c(today.dy),
         cx(projX),
         cy(target),
-        MeskColors.xp,
+        ChartColors.projection,
       );
     }
 
@@ -609,7 +636,7 @@ class CumulativeChartPainter extends InspectableChartPainter {
         cy(target),
         _c(plot.right),
         cy(target),
-        MeskColors.text,
+        ChartColors.target,
       );
     }
 
@@ -793,7 +820,7 @@ class DailyChartPainter extends InspectableChartPainter {
         top,
         x1 - x0,
         bottom - top,
-        s == inspect ? MeskColors.text : MeskColors.xp,
+        s == inspect ? MeskColors.text : ChartColors.bar,
       );
       if (m > DailyChartModel.maxMinutes) {
         pc.rect(x0 - 1, top - 2, x1 - x0 + 2, 1, MeskColors.muted);
@@ -812,7 +839,7 @@ class DailyChartPainter extends InspectableChartPainter {
       if (a == null) continue;
       final px = _c(cx(s + 0.5));
       final py = _c(y(a));
-      if (lastX != null) pc.line(lastX, lastY!, px, py, MeskColors.accent);
+      if (lastX != null) pc.line(lastX, lastY!, px, py, ChartColors.average);
       lastX = px;
       lastY = py;
     }
@@ -826,7 +853,7 @@ class DailyChartPainter extends InspectableChartPainter {
         _corner(last.dy) - 1,
         2,
         2,
-        MeskColors.accent,
+        ChartColors.average,
       );
     }
     pc.flush();

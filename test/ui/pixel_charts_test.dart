@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/features/skills/activity_heatmap.dart';
+import 'package:mesk/features/skills/progress/progress_card.dart';
 import 'package:mesk/features/skills/progress/progress_painters.dart';
 import 'package:mesk/ui/theme.dart';
 import 'package:mesk/ui/widgets/progress_ring.dart';
@@ -32,6 +33,7 @@ CumulativeChartModel _model({bool fan = false, bool plan = false}) {
 }
 
 void main() {
+  legendAndRingTests();
   const size = Size(318, 195);
 
   test('progress chart draws on the cell grid', () {
@@ -130,5 +132,65 @@ void main() {
       expect(b.borderRadius, isNull);
     }
     expect(ActivityHeatmap.gap, 2);
+  });
+}
+
+void legendAndRingTests() {
+  test('legend swatches use the colour of their chart series', () {
+    final expected = {
+      LegendMark.line: ChartColors.line,
+      LegendMark.dotted: ChartColors.plan,
+      LegendMark.dashed: ChartColors.projection,
+      LegendMark.fill: ChartColors.fan,
+      LegendMark.average: ChartColors.average,
+    };
+    for (final e in expected.entries) {
+      final cells = LegendMarkPainter(e.key).debugCells;
+      expect(cells, isNotEmpty, reason: '${e.key}');
+      expect(cells.map((c) => c.color).toSet(), {e.value}, reason: '${e.key}');
+    }
+    // The fan swatch is dithered like the fan.
+    for (final c in const LegendMarkPainter(LegendMark.fill).debugCells) {
+      expect((c.x + c.y).isEven, isTrue);
+    }
+  });
+
+  test('painters draw each series in its ChartColors colour', () {
+    const size = Size(318, 195);
+    final colors = CumulativeChartPainter(
+      model: _model(plan: true, fan: true),
+      textScaler: TextScaler.noScaling,
+    ).debugCells(size).map((c) => c.color).toSet();
+    expect(
+      colors,
+      // line/projection and plan/fan share a token each.
+      containsAll([ChartColors.line, ChartColors.plan, ChartColors.target]),
+    );
+    final daily = DailyChartPainter(
+      model: DailyChartModel(
+        firstIndex: 0,
+        firstSlot: 0,
+        minutes: [for (var i = 0; i < 30; i++) 30.0],
+        average: [for (var i = 0; i < 30; i++) 30.0],
+        xTicks: const [],
+        lastLabel: '30 dk',
+      ),
+      textScaler: TextScaler.noScaling,
+    ).debugCells(const Size(318, 125)).map((c) => c.color).toSet();
+    expect(daily, containsAll([ChartColors.bar, ChartColors.average]));
+  });
+
+  test('rings of 120 px and more are 2 cells thick, smaller ones 1', () {
+    int blocks(double size) => RingPainter(
+      value: 0.5,
+      color: MeskColors.xp,
+      trackColor: MeskColors.track,
+      strokeWidth: 3,
+      size: size,
+    ).debugBlocks;
+    // Thickness shows in the block count: ring area ~ 2 pi r t / cell^2.
+    final thin = blocks(119);
+    final thick = blocks(120);
+    expect(thick, greaterThan(thin * 1.5));
   });
 }

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/day.dart';
 import '../../../domain/goal_plan.dart';
 import '../../../domain/progress_chart.dart';
+import '../../../ui/pixel/pixel_canvas.dart';
 import '../../../ui/theme.dart';
 import '../../../ui/widgets/buttons.dart';
 import '../../../ui/widgets/mesk_card.dart';
@@ -196,7 +198,7 @@ class DailyCard extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.only(top: 6),
-            child: _Legend([(LegendMark.line, '7 günlük ortalama')]),
+            child: _Legend([(LegendMark.average, '7 günlük ortalama')]),
           ),
         ],
       ),
@@ -331,7 +333,16 @@ class _InspectLabel extends StatelessWidget {
 }
 
 /// How a legend entry is marked.
-enum LegendMark { line, dotted, dashed, fill }
+enum LegendMark { line, dotted, dashed, fill, average }
+
+/// The chart colour a [mark] stands for.
+Color legendMarkColor(LegendMark mark) => switch (mark) {
+  LegendMark.line => ChartColors.line,
+  LegendMark.dotted => ChartColors.plan,
+  LegendMark.dashed => ChartColors.projection,
+  LegendMark.fill => ChartColors.fan,
+  LegendMark.average => ChartColors.average,
+};
 
 class _Legend extends StatelessWidget {
   const _Legend(this.entries);
@@ -350,7 +361,7 @@ class _Legend extends StatelessWidget {
           children: [
             CustomPaint(
               size: const Size(14, 10),
-              painter: _LegendMarkPainter(mark),
+              painter: LegendMarkPainter(mark),
             ),
             Text(label, style: _small),
           ],
@@ -359,37 +370,50 @@ class _Legend extends StatelessWidget {
   );
 }
 
-class _LegendMarkPainter extends CustomPainter {
-  const _LegendMarkPainter(this.mark);
+/// A 7 x 5 cell swatch drawn like the chart mark it names.
+@visibleForTesting
+class LegendMarkPainter extends CustomPainter {
+  const LegendMarkPainter(this.mark);
 
   final LegendMark mark;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    final line = Paint()
-      ..strokeWidth = 2
-      ..color = MeskColors.accent;
+  static const double _cell = 2;
+  static const int _w = 7;
+  static const int _h = 5;
+
+  /// The swatch's cells.
+  List<PixelCell> get debugCells {
+    final pc = PixelCanvas(
+      Canvas(ui.PictureRecorder()),
+      cell: _cell,
+      record: true,
+    );
+    _draw(pc);
+    return pc.recorded;
+  }
+
+  void _draw(PixelCanvas pc) {
+    final c = legendMarkColor(mark);
     switch (mark) {
-      case LegendMark.line:
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
-      case LegendMark.dashed:
-        canvas
-          ..drawLine(Offset(0, y), Offset(5, y), line)
-          ..drawLine(Offset(8.5, y), Offset(size.width, y), line);
+      case LegendMark.line || LegendMark.average:
+        pc.rect(0, 2, _w, 1, c);
       case LegendMark.dotted:
-        final dot = Paint()..color = MeskColors.muted;
-        for (var x = 1.0; x < size.width; x += 4) {
-          canvas.drawCircle(Offset(x, y), 1, dot);
-        }
+        pc.dotted(0, 2, _w - 1, 2, c);
+      case LegendMark.dashed:
+        pc.rect(0, 2, 3, 1, c);
+        pc.rect(5, 2, 2, 1, c);
       case LegendMark.fill:
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(2)),
-          Paint()..color = MeskColors.accent.withValues(alpha: 0.25),
-        );
+        pc.rect(0, 0, _w, _h, c, dither: true);
     }
   }
 
   @override
-  bool shouldRepaint(_LegendMarkPainter old) => old.mark != mark;
+  void paint(Canvas canvas, Size size) {
+    final pc = PixelCanvas(canvas, cell: _cell);
+    _draw(pc);
+    pc.flush();
+  }
+
+  @override
+  bool shouldRepaint(LegendMarkPainter old) => old.mark != mark;
 }
