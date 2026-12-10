@@ -33,7 +33,7 @@ Future<MeskDb> _demoDb(WidgetTester t) async {
 }
 
 Future<void> _pumpApp(WidgetTester t, MeskDb db, String location) async {
-  setPhoneView(t);
+  setPhoneView(t, height: 1600);
   await t.pumpWidget(
     ProviderScope(
       overrides: appOverrides(db, demoClock()),

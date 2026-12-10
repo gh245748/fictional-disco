@@ -53,16 +53,22 @@ Future<void> _seedStreak(MeskDb db) async {
   }
 }
 
-Future<void> _pumpScreen(WidgetTester t, MeskDb db, String goalId) => pumpPhone(
+Future<void> _pumpScreen(
+  WidgetTester t,
+  MeskDb db,
+  String goalId, {
+  double height = 844,
+}) => pumpPhone(
   t,
   GoalPlanScreen(goalId: goalId),
   overrides: appOverrides(db, demoClock()),
+  height: height,
 );
 
 void main() {
   testWidgets('shows the week of a goal with a deadline', (t) async {
     final db = await openTestDb(t);
-    await _pumpScreen(t, db, 'g-ingilizce');
+    await _pumpScreen(t, db, 'g-ingilizce', height: 1400);
     final view = t.container().read(goalPlanProvider('g-ingilizce')).value!;
     final plan = view.plan;
 
@@ -88,7 +94,7 @@ void main() {
 
   testWidgets('streak and past weeks of a goal without deadline', (t) async {
     final db = await openTestDb(t, seed: _seedStreak);
-    await _pumpScreen(t, db, 'g-gitar');
+    await _pumpScreen(t, db, 'g-gitar', height: 1400);
 
     expect(find.text('Üst üste 3 hafta hedef tamam'), findsOneWidget);
     expect(find.text('0 dk / 5 sa'), findsOneWidget);

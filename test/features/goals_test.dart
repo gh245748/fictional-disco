@@ -382,6 +382,9 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      // The taller pixel-font rows mount a stream provider on the last
+      // scroll frame; let its first query finish.
+      await t.pumpAndSettle();
       expect(find.text('Tamamlanan hedefler'), findsOneWidget);
       expect(find.text('20 sa · 5 Ekim 2026'), findsOneWidget);
       // The active goal is not in that list.

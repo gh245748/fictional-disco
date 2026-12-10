@@ -16,6 +16,12 @@ const _fonts = <String, List<String>>{
     'assets/fonts/Manrope-SemiBold.ttf',
     'assets/fonts/Manrope-Bold.ttf',
   ],
+  'PixelifySans': [
+    'assets/fonts/PixelifySans-Regular.ttf',
+    'assets/fonts/PixelifySans-SemiBold.ttf',
+    'assets/fonts/PixelifySans-Bold.ttf',
+  ],
+  'VT323': ['assets/fonts/VT323-Regular.ttf'],
   'MaterialIcons': ['fonts/MaterialIcons-Regular.otf'],
 };
 

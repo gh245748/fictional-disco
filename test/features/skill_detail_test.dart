@@ -471,6 +471,8 @@ void main() {
     await pumpMeskApp(t, db, '/yetenekler/ney');
     await t.scrollUntilVisible(find.text('Son 16 haftada 3 gün çalıştın'), 300);
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Son 16 hafta'), -100);
+    await t.pumpAndSettle();
 
     expect(find.text('Son 16 hafta'), findsOneWidget);
     expect(find.text('Son 12 hafta'), findsNothing);
