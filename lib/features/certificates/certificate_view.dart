@@ -1,16 +1,16 @@
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/certificates.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
+import '../../ui/pixel/pixel_border.dart';
+import '../../ui/pixel/pixel_canvas.dart';
 import '../../ui/theme.dart';
 
-/// The certificate document: a fixed 3:4 portrait inside a gold illumination
-/// (tezhip) border, with the title, the body, the dates, the "M" seal and,
-/// on the icazetname, one gold seal with its şerh line per hidden tier.
+/// The certificate document: a fixed 3:4 portrait 8-bit scroll on the paper
+/// ground, with stepped scroll ends, a pixel frame in ink, the title, the
+/// body, the dates, a pixel seal with the level and, on the icazetname, one
+/// seal with its şerh line per hidden tier. Every text is in ink.
 ///
 /// The document is laid out on a fixed 360 × 480 canvas and scaled to the
 /// width it gets, so it reads, and shares, the same at any text size.
@@ -45,7 +45,7 @@ class CertificateView extends StatelessWidget {
         size: canvas,
         child: MediaQuery.withNoTextScaling(
           child: CustomPaint(
-            painter: const TezhipPainter(),
+            painter: const ScrollPainter(),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(54, 52, 54, 50),
               child: _Content(this),
@@ -58,27 +58,29 @@ class CertificateView extends StatelessWidget {
 }
 
 final TextStyle _kicker = MeskType.label.copyWith(
-  color: MeskColors.accent,
+  color: MeskColors.ink,
   letterSpacing: 2.4,
 );
 final TextStyle _title = MeskType.screenTitle.copyWith(
-  fontSize: 33,
-  color: MeskColors.accentHover,
+  fontSize: 30,
+  color: MeskColors.ink,
 );
 final TextStyle _body = MeskType.body14.copyWith(
-  fontWeight: FontWeight.w400,
-  fontSize: 13,
-  height: 1.62,
+  height: 1.3,
+  color: MeskColors.ink,
 );
 final TextStyle _dateLabel = MeskType.caption.copyWith(
-  fontSize: 10,
-  letterSpacing: 0.6,
+  fontSize: 15,
+  color: MeskColors.ink,
 );
-final TextStyle _dateValue = MeskType.titleItalic.copyWith(fontSize: 15.5);
+final TextStyle _dateValue = MeskType.titleItalic.copyWith(
+  fontSize: 14,
+  color: MeskColors.ink,
+);
 final TextStyle _serh = MeskType.caption.copyWith(
-  fontSize: 9.5,
-  height: 1.3,
-  color: MeskColors.accent,
+  fontSize: 15,
+  height: 1,
+  color: MeskColors.ink,
 );
 
 class _Content extends StatelessWidget {
@@ -145,9 +147,9 @@ class _Content extends StatelessWidget {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: CertificateSeal(mark: 'M', size: 54),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: CertificateSeal(mark: '${c.kind.level}', size: 54),
             ),
           ],
         ),
@@ -201,12 +203,12 @@ class _Seals extends StatelessWidget {
   );
 }
 
-/// A round gold seal with a scalloped rim and a dark mark, like gold
-/// pressed into the paper.
+/// A square pixel seal: an ink frame with notched corners round an accent
+/// ground with a dithered rust ring, and the mark in ink.
 class CertificateSeal extends StatelessWidget {
   const CertificateSeal({super.key, required this.mark, required this.size});
 
-  /// The short mark in the seal: a letter or a number such as "2,5".
+  /// The short mark in the seal: a letter, a level or a number such as "2,5".
   final String mark;
   final double size;
 
@@ -215,14 +217,20 @@ class CertificateSeal extends StatelessWidget {
     dimension: size,
     child: CustomPaint(
       painter: const _SealPainter(),
-      child: Center(
-        child: Text(
-          mark,
-          textScaler: TextScaler.noScaling,
-          style: MeskType.screenTitle.copyWith(
-            fontSize: size * 0.46,
-            height: 1,
-            color: MeskColors.bg,
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.2),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              mark,
+              textScaler: TextScaler.noScaling,
+              style: MeskType.screenTitle.copyWith(
+                fontSize: size * 0.5,
+                height: 1,
+                color: MeskColors.ink,
+              ),
+            ),
           ),
         ),
       ),
@@ -233,81 +241,64 @@ class CertificateSeal extends StatelessWidget {
 class _SealPainter extends CustomPainter {
   const _SealPainter();
 
+  static const int _n = 10;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    final lobes = r > 20 ? 18 : 12;
-    final rim = Path();
-    for (var i = 0; i <= lobes * 12; i++) {
-      final a = 2 * math.pi * i / (lobes * 12);
-      // Round lobes with sharp valleys between them.
-      final rr = r * (0.9 + 0.1 * math.cos(a * lobes / 2).abs());
-      final p = c + Offset(math.cos(a), math.sin(a)) * rr;
-      i == 0 ? rim.moveTo(p.dx, p.dy) : rim.lineTo(p.dx, p.dy);
-    }
-    rim.close();
-    canvas.drawPath(
-      rim,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          c - Offset(r, r) * 0.3,
-          r * 1.4,
-          const [
-            MeskColors.accentHover,
-            MeskColors.accent,
-            MeskColors.giltDeep,
-          ],
-          const [0, 0.55, 1],
-        ),
-    );
-    canvas.drawCircle(
-      c,
-      r * 0.76,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(0.6, r * 0.04)
-        ..color = MeskColors.bg.withValues(alpha: 0.55),
-    );
+    final px = PixelCanvas(canvas, cell: size.shortestSide / _n)
+      // Ink frame without its corners, accent inside.
+      ..rect(1, 0, _n - 2, 1, MeskColors.ink)
+      ..rect(1, _n - 1, _n - 2, 1, MeskColors.ink)
+      ..rect(0, 1, 1, _n - 2, MeskColors.ink)
+      ..rect(_n - 1, 1, 1, _n - 2, MeskColors.ink)
+      ..rect(1, 1, _n - 2, _n - 2, MeskColors.accent)
+      // A dithered rust ring, like a stamp pressed into the paper.
+      ..rect(1, 1, _n - 2, 1, MeskColors.rust, dither: true)
+      ..rect(1, _n - 2, _n - 2, 1, MeskColors.rust, dither: true)
+      ..rect(1, 2, 1, _n - 4, MeskColors.rust, dither: true)
+      ..rect(_n - 2, 2, 1, _n - 4, MeskColors.rust, dither: true);
+    px.flush();
   }
 
   @override
   bool shouldRepaint(_SealPainter oldDelegate) => false;
 }
 
-/// The ornament above the title: an eight-pointed star between two
-/// lozenges, with gold rules fading out on both sides.
+/// The ornament above the title: a pixel star between two lozenges, with
+/// dotted rules on both sides.
 class _Crest extends StatelessWidget {
   const _Crest();
 
   @override
   Widget build(BuildContext context) => const SizedBox(
     width: 96,
-    height: 18,
+    height: 21,
     child: CustomPaint(painter: _CrestPainter()),
   );
 }
+
+const _star = ['..#..', '.###.', '#####', '.###.', '..#..'];
+const _lozenge = ['.#.', '###', '.#.'];
 
 class _CrestPainter extends CustomPainter {
   const _CrestPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    _fadingRule(canvas, c + const Offset(15, 0), c.dx - 15);
-    _fadingRule(canvas, c - const Offset(15, 0), -(c.dx - 15));
-    for (final dx in [-12.0, 12.0]) {
-      _lozenge(canvas, c + Offset(dx, 0), 2.6, _goldFill);
-    }
-    _star(canvas, c, 8, fill: _goldFill, stroke: null);
-    canvas.drawCircle(c, 1.8, Paint()..color = MeskColors.parchment);
+    PixelCanvas(canvas, cell: 3)
+      ..dotted(0, 3, 8, 3, MeskColors.ink)
+      ..dotted(24, 3, 31, 3, MeskColors.ink)
+      ..bitmap(_lozenge, 10, 2, MeskColors.ink)
+      ..bitmap(_lozenge, 19, 2, MeskColors.ink)
+      ..bitmap(_star, 13, 1, MeskColors.ink)
+      ..flush();
   }
 
   @override
   bool shouldRepaint(_CrestPainter oldDelegate) => false;
 }
 
-/// A thin gold rule with a lozenge in the middle, fading to both ends.
+/// A dotted rule with a lozenge in the middle.
 class _Rule extends StatelessWidget {
   const _Rule({required this.width});
 
@@ -316,7 +307,7 @@ class _Rule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
-    height: 8,
+    height: 9,
     child: const CustomPaint(painter: _RulePainter()),
   );
 }
@@ -326,242 +317,89 @@ class _RulePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    _fadingRule(canvas, c + const Offset(7, 0), c.dx - 7);
-    _fadingRule(canvas, c - const Offset(7, 0), -(c.dx - 7));
-    _lozenge(canvas, c, 3.4, _goldFill);
+    final mid = (size.width / 3 / 2).floor();
+    PixelCanvas(canvas, cell: 3)
+      ..dotted(1, 1, mid - 4, 1, MeskColors.ink)
+      ..dotted(mid + 4, 1, mid * 2 - 2, 1, MeskColors.ink)
+      ..bitmap(_lozenge, mid - 1, 0, MeskColors.ink)
+      ..flush();
   }
 
   @override
   bool shouldRepaint(_RulePainter oldDelegate) => false;
 }
 
-// ---------------------------------------------------------------------------
-// The illumination.
-
-final Paint _goldFill = Paint()..color = MeskColors.accent;
-
-Paint _line(Color color, double width) => Paint()
-  ..style = PaintingStyle.stroke
-  ..strokeWidth = width
-  ..color = color;
-
-/// A horizontal gold line from [from] running [length] (negative: to the
-/// left), fading out towards its end.
-void _fadingRule(Canvas canvas, Offset from, double length) {
-  final to = from + Offset(length, 0);
-  canvas.drawLine(
-    from,
-    to,
-    Paint()
-      ..strokeWidth = 0.9
-      ..shader = ui.Gradient.linear(from, to, [
-        MeskColors.accent,
-        MeskColors.accent.withValues(alpha: 0),
-      ]),
-  );
-}
-
-void _lozenge(Canvas canvas, Offset c, double r, Paint paint) {
-  canvas.drawPath(
-    Path()
-      ..moveTo(c.dx, c.dy - r)
-      ..lineTo(c.dx + r, c.dy)
-      ..lineTo(c.dx, c.dy + r)
-      ..lineTo(c.dx - r, c.dy)
-      ..close(),
-    paint,
-  );
-}
-
-/// A sharp eight-pointed star of radius [r]; its notches reach in to
-/// [notch] × [r].
-Path _starPath(Offset c, double r, {double notch = 0.46}) {
-  final inner = r * notch;
-  final path = Path();
-  for (var i = 0; i < 16; i++) {
-    final a = -math.pi / 2 + i * math.pi / 8;
-    final rr = i.isEven ? r : inner;
-    final p = c + Offset(math.cos(a), math.sin(a)) * rr;
-    i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-  }
-  return path..close();
-}
-
-void _star(
-  Canvas canvas,
-  Offset c,
-  double r, {
-  required Paint? fill,
-  required Paint? stroke,
-  double notch = 0.46,
-}) {
-  final path = _starPath(c, r, notch: notch);
-  if (fill != null) canvas.drawPath(path, fill);
-  if (stroke != null) canvas.drawPath(path, stroke);
-}
-
-/// The gold border: an outer double rule, a band of eight-pointed stars
-/// linked by lozenges with a rosette in each corner, and an inner double
-/// rule with corner pieces. Drawn on the [CertificateView.canvas]; the
+/// The scroll: stepped rolls at top and bottom, a paper sheet between them
+/// framed in ink with a dithered rust edge, a dotted inner rule and a lozenge in
+/// each corner. Drawn on the [CertificateView.canvas] on a 4 px grid; the
 /// Kese "Muradına erdin" card shares it.
-class TezhipPainter extends CustomPainter {
-  const TezhipPainter();
+class ScrollPainter extends CustomPainter {
+  const ScrollPainter();
 
-  static const double _bandOut = 14;
-  static const double _bandIn = 36;
-  static const double _band = (_bandOut + _bandIn) / 2;
-  static const double _pitch = 24;
+  static const double cell = 4;
+
+  /// How far each of a roll's six rows is cut in from the sheet's width,
+  /// from the edge row inwards: the stepped end of the scroll.
+  static const _insets = [4, 2, 1, 1, 2, 4];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final full = Offset.zero & size;
-    canvas.drawRect(full, Paint()..color = MeskColors.parchment);
-    // A faint warm glow behind the text.
-    canvas.drawRect(
-      full.deflate(_bandIn),
-      Paint()
-        ..shader = ui.Gradient.radial(full.center, size.height * 0.55, [
-          MeskColors.giltShade.withValues(alpha: 0.9),
-          MeskColors.parchment.withValues(alpha: 0),
-        ]),
+    final w = (size.width / cell).floor();
+    final h = (size.height / cell).floor();
+    final px = PixelCanvas(canvas, cell: cell);
+
+    // The sheet, framed in ink, with the frame's corners left empty.
+    const frame = PixelBorder(color: MeskColors.ink, thickness: cell);
+    final sheet = Rect.fromLTRB(
+      3 * cell,
+      6 * cell,
+      (w - 3) * cell,
+      (h - 6) * cell,
     );
-
-    // Outer double rule.
-    canvas.drawRect(full.deflate(6.5), _line(MeskColors.accent, 1.3));
-    canvas.drawRect(full.deflate(10), _line(MeskColors.giltDeep, 0.6));
-
-    // The band.
-    final outer = full.deflate(_bandOut);
-    final inner = full.deflate(_bandIn);
     canvas.drawPath(
-      Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(outer)
-        ..addRect(inner),
-      Paint()..color = MeskColors.giltShade,
+      frame.getOuterPath(sheet),
+      Paint()
+        ..isAntiAlias = false
+        ..color = MeskColors.paper,
     );
-    canvas.drawRect(outer, _line(MeskColors.accent, 0.9));
-    canvas.drawRect(inner, _line(MeskColors.accent, 0.9));
-    final mid = full.deflate(_band);
-    canvas.drawRect(mid, _line(MeskColors.giltDeep, 0.6));
+    frame.paint(canvas, sheet);
 
-    _edge(
-      canvas,
-      const Offset(_bandIn, _band),
-      Offset(size.width - _bandIn, _band),
-    );
-    _edge(
-      canvas,
-      Offset(_bandIn, size.height - _band),
-      Offset(size.width - _bandIn, size.height - _band),
-    );
-    _edge(
-      canvas,
-      const Offset(_band, _bandIn),
-      Offset(_band, size.height - _bandIn),
-    );
-    _edge(
-      canvas,
-      Offset(size.width - _band, _bandIn),
-      Offset(size.width - _band, size.height - _bandIn),
-    );
-    for (final corner in [
-      mid.topLeft,
-      mid.topRight,
-      mid.bottomLeft,
-      mid.bottomRight,
-    ]) {
-      _cornerRosette(canvas, corner);
-    }
-
-    // Inner double rule with corner pieces.
-    final rule = full.deflate(_bandIn + 4);
-    canvas.drawRect(rule, _line(MeskColors.giltDeep, 0.7));
-    for (final (corner, sx, sy) in [
-      (rule.topLeft, 1.0, 1.0),
-      (rule.topRight, -1.0, 1.0),
-      (rule.bottomLeft, 1.0, -1.0),
-      (rule.bottomRight, -1.0, -1.0),
-    ]) {
-      _cornerPiece(canvas, corner, sx, sy);
-    }
-  }
-
-  /// Stars on the band between [a] and [b], a lozenge between each two.
-  void _edge(Canvas canvas, Offset a, Offset b) {
-    final length = (b - a).distance;
-    final n = (length / _pitch).round();
-    final step = (b - a) / n.toDouble();
-    final starFill = Paint()..color = MeskColors.giltDeep;
-    final starLine = _line(MeskColors.accent, 0.7);
-    final eye = Paint()..color = MeskColors.accent;
-    final dim = Paint()..color = MeskColors.giltDeep;
-    final across = Offset(step.dy, -step.dx) / step.distance;
-    for (var i = 0; i < n; i++) {
-      final c = a + step * (i + 0.5);
-      _star(canvas, c, 7.6, fill: starFill, stroke: starLine);
-      canvas.drawCircle(c, 1.5, eye);
-      if (i > 0) {
-        final m = a + step * i.toDouble();
-        _lozenge(canvas, m, 2.3, _goldFill);
-        // Two seeds across the band, like the dots of a zencerek chain.
-        canvas.drawCircle(m + across * 6.5, 0.9, dim);
-        canvas.drawCircle(m - across * 6.5, 0.9, dim);
+    // Rolls.
+    for (final top in [true, false]) {
+      final y0 = top ? 0 : h - 6;
+      for (var r = 0; r < 6; r++) {
+        final y = y0 + (top ? r : 5 - r);
+        final inset = _insets[r];
+        px.rect(inset, y, w - 2 * inset, 1, MeskColors.ink);
+        if (r > 0 && r < 5) {
+          px.rect(inset + 1, y, w - 2 * inset - 2, 1, MeskColors.rust);
+        }
       }
     }
-  }
 
-  void _cornerRosette(Canvas canvas, Offset c) {
-    canvas.drawRect(
-      Rect.fromCenter(center: c, width: 22, height: 22),
-      Paint()..color = MeskColors.parchment,
-    );
-    canvas.drawRect(
-      Rect.fromCenter(center: c, width: 22, height: 22),
-      _line(MeskColors.accent, 0.9),
-    );
-    canvas.drawCircle(c, 9.4, _line(MeskColors.giltDeep, 0.7));
-    _star(canvas, c, 9.4, fill: _goldFill, stroke: null, notch: 0.5);
-    canvas.drawCircle(c, 2.6, Paint()..color = MeskColors.parchment);
-    canvas.drawCircle(c, 1.2, _goldFill);
-  }
-
-  /// A quarter arc and a small star tucked into a corner of the inner rule;
-  /// [sx], [sy] point into the page.
-  void _cornerPiece(Canvas canvas, Offset corner, double sx, double sy) {
-    const r = 14.0;
-    final start = switch ((sx, sy)) {
-      (1.0, 1.0) => 0.0,
-      (-1.0, 1.0) => math.pi / 2,
-      (-1.0, -1.0) => math.pi,
-      _ => 3 * math.pi / 2,
-    };
-    canvas.drawArc(
-      Rect.fromCircle(center: corner, radius: r),
-      start,
-      math.pi / 2,
-      false,
-      _line(MeskColors.accent, 0.8),
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: corner, radius: r - 3.5),
-      start,
-      math.pi / 2,
-      false,
-      _line(MeskColors.giltDeep, 0.6),
-    );
-    _star(
-      canvas,
-      corner + Offset(sx, sy) * 6.5,
-      3.6,
-      fill: _goldFill,
-      stroke: null,
-    );
-    _lozenge(canvas, corner + Offset(sx * (r + 5), 0), 1.8, _goldFill);
-    _lozenge(canvas, corner + Offset(0, sy * (r + 5)), 1.8, _goldFill);
+    // A dithered rust edge just inside the frame.
+    px
+      ..rect(4, 7, w - 8, 2, MeskColors.rust, dither: true)
+      ..rect(4, h - 9, w - 8, 2, MeskColors.rust, dither: true)
+      ..rect(4, 9, 2, h - 18, MeskColors.rust, dither: true)
+      ..rect(w - 6, 9, 2, h - 18, MeskColors.rust, dither: true)
+      // The dotted inner rule.
+      ..dotted(7, 10, w - 8, 10, MeskColors.ink)
+      ..dotted(7, h - 11, w - 8, h - 11, MeskColors.ink)
+      ..dotted(7, 10, 7, h - 11, MeskColors.ink)
+      ..dotted(w - 8, 10, w - 8, h - 11, MeskColors.ink);
+    // The corner lozenges.
+    for (final (x, y) in [
+      (9, 12),
+      (w - 12, 12),
+      (9, h - 15),
+      (w - 12, h - 15),
+    ]) {
+      px.bitmap(_lozenge, x, y, MeskColors.ink);
+    }
+    px.flush();
   }
 
   @override
-  bool shouldRepaint(TezhipPainter oldDelegate) => false;
+  bool shouldRepaint(ScrollPainter oldDelegate) => false;
 }

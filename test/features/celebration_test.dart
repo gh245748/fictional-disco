@@ -15,6 +15,7 @@ import 'package:mesk/features/mosaic/mosaic_painter.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
 import 'package:mesk/features/today/today_screen.dart';
 import 'package:mesk/services/notifications.dart';
+import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -75,7 +76,68 @@ class _PlanRecorder extends FakeNotificationService {
   }
 }
 
+const _yastik = Celebration(
+  kind: CelebrationKind.yastikMertebe,
+  title: 'Yastık: Sandık',
+  detail: '3,2 aylık zorunlu giderin kenarda.',
+);
+
+/// Pumps one overlay on a bare app, without settling, so the entrance can be
+/// stepped.
+Future<void> _pumpOverlay(WidgetTester t, {bool disableAnimations = false}) =>
+    t.pumpWidget(
+      MaterialApp(
+        theme: buildMeskTheme(),
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
+            child: CelebrationOverlay(celebration: _yastik, onDismiss: () {}),
+          ),
+        ),
+      ),
+    );
+
+double _headlineOpacity(WidgetTester t) => t
+    .widget<Opacity>(find.byKey(const ValueKey('celebration-headline')))
+    .opacity;
+
 void main() {
+  testWidgets('celebration headline blinks on/off/on within the entrance', (
+    t,
+  ) async {
+    await _pumpOverlay(t);
+    final seen = [_headlineOpacity(t)];
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 80));
+      seen.add(_headlineOpacity(t));
+    }
+    // 0, 80, 160 and 240 ms: on, off, on, on; never a value in between.
+    expect(seen, [1, 0, 1, 1]);
+    await t.pumpAndSettle();
+    expect(_headlineOpacity(t), 1);
+  });
+
+  testWidgets('reduced motion shows static headline and stars', (t) async {
+    await _pumpOverlay(t, disableAnimations: true);
+    expect(find.byKey(const ValueKey('celebration-headline')), findsOneWidget);
+    expect(_headlineOpacity(t), 1);
+    expect(find.byKey(const ValueKey('star-frame-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('star-frame-2')), findsOneWidget);
+    expect(t.binding.transientCallbackCount, 0);
+    await t.pump(const Duration(milliseconds: 80));
+    expect(_headlineOpacity(t), 1);
+  });
+
+  testWidgets('stars appear in two frames', (t) async {
+    await _pumpOverlay(t);
+    expect(find.byKey(const ValueKey('star-frame-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('star-frame-2')), findsNothing);
+    await t.pump(const Duration(milliseconds: 240));
+    expect(find.byKey(const ValueKey('star-frame-2')), findsOneWidget);
+    await t.pumpAndSettle();
+  });
+
   testWidgets('multi-level combined card', (t) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/bugun');
@@ -266,15 +328,15 @@ void main() {
     await t.pump();
     expect(find.text('???'), findsOneWidget);
     await t.pumpAndSettle();
-    final label = t.widget<FadeTransition>(
-      find
-          .ancestor(
-            of: find.text('2.500 saat'),
-            matching: find.byType(FadeTransition),
-          )
-          .first,
-    );
-    expect(label.opacity.value, 1);
+    double opacityOf(String text) => t
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.text(text), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+    expect(opacityOf('2.500 saat'), 1);
+    expect(opacityOf('???'), 0);
     expect(find.text('Bu yetenekte 2.500 saat emeği geçtin.'), findsOneWidget);
   });
 

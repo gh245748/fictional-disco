@@ -6,12 +6,13 @@ import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/level_events.dart';
 import '../../domain/mosaic.dart';
-import '../../ui/theme.dart';
-import '../../ui/widgets/buttons.dart';
-import '../../ui/widgets/mesk_card.dart';
-import '../mosaic/mosaic_painter.dart';
+import '../../ui/pixel/pixel_border.dart';
+import '../../ui/pixel/pixel_canvas.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
+import '../../ui/theme.dart';
+import '../../ui/widgets/buttons.dart';
+import '../mosaic/mosaic_painter.dart';
 
 /// The highest certificate whose level lies in `(from, to]`, or null.
 CertificateKind? certificateKindIn(int? from, int to) => [
@@ -137,7 +138,7 @@ class CelebrationOverlay extends StatelessWidget {
   }
 }
 
-/// A centered card on a dark scrim; a tap anywhere dismisses it.
+/// A centered pixel dialog on a black scrim; a tap anywhere dismisses it.
 class _ModalCard extends StatelessWidget {
   const _ModalCard({
     required this.onDismiss,
@@ -170,18 +171,25 @@ class _ModalCard extends StatelessWidget {
                   container: true,
                   liveRegion: true,
                   label: semanticsLabel,
-                  child: _GlowFrame(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        child,
-                        const SizedBox(height: 12),
-                        if (action case final action?) ...[
-                          action,
-                          const SizedBox(height: 4),
+                  child: DecoratedBox(
+                    decoration: const ShapeDecoration(
+                      color: MeskColors.surface,
+                      shape: PixelBorder(color: MeskColors.accent),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          child,
+                          const SizedBox(height: 12),
+                          if (action case final action?) ...[
+                            action,
+                            const SizedBox(height: 4),
+                          ],
+                          _ContinueButton(onDismiss),
                         ],
-                        _ContinueButton(onDismiss),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -194,52 +202,126 @@ class _ModalCard extends StatelessWidget {
   );
 }
 
-/// The card surface whose 1 px border warms to gold over 250 ms while the
-/// content fades in.
-class _GlowFrame extends StatefulWidget {
-  const _GlowFrame({required this.child});
+/// The headline of a card. It appears with a three-step blink, on, off, on in
+/// 80 ms steps (240 ms of the 250 ms entrance, no fades), and pixel stars
+/// appear around it in two frames. With reduced motion it is shown whole at
+/// once and no ticker runs.
+class _Headline extends StatefulWidget {
+  const _Headline({required this.child});
 
   final Widget child;
 
   @override
-  State<_GlowFrame> createState() => _GlowFrameState();
+  State<_Headline> createState() => _HeadlineState();
 }
 
-class _GlowFrameState extends State<_GlowFrame>
+class _HeadlineState extends State<_Headline>
     with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 250),
-  )..forward();
+  static const _step = 80;
+
+  AnimationController? _controller;
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller == null && !MediaQuery.disableAnimationsOf(context)) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 250),
+      )..forward();
+    }
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    builder: (context, child) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: MeskColors.surface,
-        borderRadius: BorderRadius.circular(MeskCard.radius),
-        border: Border.all(
-          color: Color.lerp(
-            MeskColors.surfaceBorder,
-            MeskColors.accent,
-            _controller.value,
-          )!,
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Widget _frame({required bool on, required bool secondStars}) => Stack(
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+        child: Opacity(
+          key: const ValueKey('celebration-headline'),
+          opacity: on ? 1 : 0,
+          alwaysIncludeSemantics: true,
+          child: widget.child,
         ),
       ),
-      child: child,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
-      child: FadeTransition(opacity: _controller, child: widget.child),
-    ),
+      const Positioned.fill(
+        child: CustomPaint(
+          key: ValueKey('star-frame-1'),
+          painter: _StarsPainter(second: false),
+        ),
+      ),
+      if (secondStars)
+        const Positioned.fill(
+          child: CustomPaint(
+            key: ValueKey('star-frame-2'),
+            painter: _StarsPainter(second: true),
+          ),
+        ),
+    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null || MediaQuery.disableAnimationsOf(context)) {
+      return _frame(on: true, secondStars: true);
+    }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final ms =
+            (controller.lastElapsedDuration ?? Duration.zero).inMilliseconds;
+        return _frame(on: ms ~/ _step != 1, secondStars: ms >= 2 * _step);
+      },
+    );
+  }
+}
+
+const _bigStar = [
+  '...#...',
+  '...#...',
+  '..###..',
+  '#######',
+  '..###..',
+  '...#...',
+  '...#...',
+];
+const _smallStar = ['..#..', '..#..', '#####', '..#..', '..#..'];
+
+/// The two frames of stars round a headline: the first has a big star at the
+/// top left and bottom right, the second a small one at the other two
+/// corners.
+class _StarsPainter extends CustomPainter {
+  const _StarsPainter({required this.second});
+
+  final bool second;
+
+  static const double _cell = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = (size.width / _cell).floor();
+    final h = (size.height / _cell).floor();
+    final px = PixelCanvas(canvas, cell: _cell);
+    if (second) {
+      px
+        ..bitmap(_smallStar, w - 5, 0, MeskColors.accent)
+        ..bitmap(_smallStar, 0, h - 5, MeskColors.accent);
+    } else {
+      px
+        ..bitmap(_bigStar, 0, 0, MeskColors.accent)
+        ..bitmap(_bigStar, w - 7, h - 7, MeskColors.accent);
+    }
+    px.flush();
+  }
+
+  @override
+  bool shouldRepaint(_StarsPainter old) => old.second != second;
 }
 
 class _ContinueButton extends StatelessWidget {
@@ -248,19 +330,8 @@ class _ContinueButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
-    style: TextButton.styleFrom(
-      minimumSize: const Size(88, 44),
-      foregroundColor: MeskColors.accent,
-      textStyle: const TextStyle(
-        fontFamily: MeskType.sans,
-        fontWeight: FontWeight.w700,
-        fontSize: 14,
-      ),
-    ),
-    child: const Text('Devam'),
-  );
+  Widget build(BuildContext context) =>
+      MeskTextButton('Devam', onPressed: onPressed);
 }
 
 /// "Belgeyi gör": opens the certificate this level earned.
@@ -283,10 +354,11 @@ final TextStyle _cardTitle = MeskType.titleItalic.copyWith(
 );
 final TextStyle _cardLevel = MeskType.levelNumber.copyWith(fontSize: 30);
 final TextStyle _cardText = MeskType.body14.copyWith(
-  fontWeight: FontWeight.w400,
   color: MeskColors.muted,
-  height: 1.45,
+  height: 1.2,
 );
+final TextStyle _headlineLevel = _cardLevel.copyWith(color: MeskColors.accent);
+final TextStyle _headlineTitle = _cardTitle.copyWith(color: MeskColors.accent);
 
 class _LevelUpBody extends StatelessWidget {
   const _LevelUpBody({
@@ -307,7 +379,9 @@ class _LevelUpBody extends StatelessWidget {
     spacing: 10,
     children: [
       MeskLabel(skillName),
-      Text(levelChangeText(fromLevel, toLevel), style: _cardLevel),
+      _Headline(
+        child: Text(levelChangeText(fromLevel, toLevel), style: _headlineLevel),
+      ),
       Text(
         levelHoursLabel(toLevel),
         textAlign: TextAlign.center,
@@ -357,27 +431,30 @@ class _MilestoneScreen extends StatelessWidget {
                   label:
                       '$skillName ${levelChangeText(from, toLevel)}, '
                       '${levelHoursLabel(toLevel)}',
-                  child: _FadeIn(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 14,
-                      children: [
-                        _MilestoneBadge(toLevel),
-                        const SizedBox(height: 6),
-                        MeskLabel(skillName),
-                        Text(levelChangeText(from, toLevel), style: _cardLevel),
-                        Text(
-                          levelHoursLabel(toLevel),
-                          textAlign: TextAlign.center,
-                          style: _cardTitle.copyWith(fontSize: 36),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 14,
+                    children: [
+                      _MilestoneBadge(toLevel),
+                      const SizedBox(height: 6),
+                      MeskLabel(skillName),
+                      _Headline(
+                        child: Text(
+                          levelChangeText(from, toLevel),
+                          style: _headlineLevel,
                         ),
-                        if (viaBonus)
-                          const Text('(bağ bonusu)', style: MeskType.caption),
-                        if (showCertificate != null)
-                          _CertificateButton(showCertificate),
-                        _ContinueButton(onDismiss),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        levelHoursLabel(toLevel),
+                        textAlign: TextAlign.center,
+                        style: _cardTitle.copyWith(fontSize: 36),
+                      ),
+                      if (viaBonus)
+                        const Text('(bağ bonusu)', style: MeskType.caption),
+                      if (showCertificate != null)
+                        _CertificateButton(showCertificate),
+                      _ContinueButton(onDismiss),
+                    ],
                   ),
                 ),
               ),
@@ -389,7 +466,7 @@ class _MilestoneScreen extends StatelessWidget {
   }
 }
 
-/// A round badge in a double gold frame with the level number.
+/// A square badge in a double pixel frame with the level number.
 class _MilestoneBadge extends StatelessWidget {
   const _MilestoneBadge(this.level);
 
@@ -400,15 +477,13 @@ class _MilestoneBadge extends StatelessWidget {
     width: 112,
     height: 112,
     padding: const EdgeInsets.all(5),
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(color: MeskColors.accent, width: 1.5),
+    decoration: const ShapeDecoration(
+      shape: PixelBorder(color: MeskColors.accent),
     ),
     child: DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
+      decoration: const ShapeDecoration(
         color: MeskColors.surface,
-        border: Border.all(color: MeskColors.accent),
+        shape: PixelBorder(color: MeskColors.accent),
       ),
       child: Center(
         child: Text(
@@ -420,34 +495,8 @@ class _MilestoneBadge extends StatelessWidget {
   );
 }
 
-/// Fades its child in over 250 ms.
-class _FadeIn extends StatefulWidget {
-  const _FadeIn({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_FadeIn> createState() => _FadeInState();
-}
-
-class _FadeInState extends State<_FadeIn> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 250),
-  )..forward();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _controller, child: widget.child);
-}
-
-/// "???" that slowly turns into the tier's hours, then what they mean.
+/// "???" that turns into the tier's hours, then what they mean, in hard
+/// steps over 1600 ms. With reduced motion the end state shows at once.
 class _HiddenTierBody extends StatefulWidget {
   const _HiddenTierBody({required this.skillName, required this.tier});
 
@@ -460,63 +509,74 @@ class _HiddenTierBody extends StatefulWidget {
 
 class _HiddenTierBodyState extends State<_HiddenTierBody>
     with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  )..forward();
+  AnimationController? _controller;
 
-  late final _unknown = ReverseAnimation(
-    CurvedAnimation(parent: _controller, curve: const Interval(0.35, 0.6)),
-  );
-  late final _name = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.45, 0.75),
-  );
-  late final _description = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.75, 1),
-  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller == null && !MediaQuery.disableAnimationsOf(context)) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1600),
+      )..forward();
+    }
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final style = _cardTitle.copyWith(fontSize: 36);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 10,
-      children: [
-        MeskLabel(widget.skillName),
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            FadeTransition(
-              opacity: _unknown,
-              child: Text('???', style: style),
+    final controller = _controller;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    Widget body(double t) {
+      final unknown = !reduced && t < 0.5;
+      final named = reduced || t >= 0.5;
+      final described = reduced || t >= 0.75;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          MeskLabel(widget.skillName),
+          _Headline(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Opacity(
+                  opacity: unknown ? 1 : 0,
+                  child: Text('???', style: style),
+                ),
+                Opacity(
+                  opacity: named ? 1 : 0,
+                  child: Text(
+                    hiddenTierLabel(widget.tier),
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(color: MeskColors.accent),
+                  ),
+                ),
+              ],
             ),
-            FadeTransition(
-              opacity: _name,
-              child: Text(
-                hiddenTierLabel(widget.tier),
-                textAlign: TextAlign.center,
-                style: style.copyWith(color: MeskColors.accent),
-              ),
-            ),
-          ],
-        ),
-        FadeTransition(
-          opacity: _description,
-          child: Text(
-            'Bu yetenekte ${hiddenTierLabel(widget.tier)} emeği geçtin.',
-            textAlign: TextAlign.center,
-            style: _cardText,
           ),
-        ),
-      ],
+          Opacity(
+            opacity: described ? 1 : 0,
+            child: Text(
+              'Bu yetenekte ${hiddenTierLabel(widget.tier)} emeği geçtin.',
+              textAlign: TextAlign.center,
+              style: _cardText,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (controller == null || reduced) return body(1);
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => body(controller.value),
     );
   }
 }
@@ -533,7 +593,7 @@ class _GoalBody extends StatelessWidget {
     spacing: 10,
     children: [
       const MeskLabel('Hedef'),
-      Text('Hedefe ulaştın', style: _cardTitle),
+      _Headline(child: Text('Hedefe ulaştın', style: _headlineTitle)),
       Text(
         '$skillName · ${formatHours(targetSeconds)}',
         textAlign: TextAlign.center,
@@ -556,7 +616,9 @@ class _MoneyBody extends StatelessWidget {
     spacing: 10,
     children: [
       const MeskLabel('Kese'),
-      Text(title, textAlign: TextAlign.center, style: _cardTitle),
+      _Headline(
+        child: Text(title, textAlign: TextAlign.center, style: _headlineTitle),
+      ),
       Text(detail, textAlign: TextAlign.center, style: _cardText),
     ],
   );
@@ -583,7 +645,7 @@ class _PanelBody extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: SizedBox(width: 170, child: MosaicPanelView(panel: panel)),
           ),
-        Text('Pano tamamlandı', style: _cardTitle),
+        _Headline(child: Text('Pano tamamlandı', style: _headlineTitle)),
         Text(
           '$number. pano · 50 saat emek',
           textAlign: TextAlign.center,
@@ -609,14 +671,8 @@ class _AchievementToast extends StatefulWidget {
 class _AchievementToastState extends State<_AchievementToast>
     with SingleTickerProviderStateMixin {
   static const _life = Duration(seconds: 4);
-  static const _fade = 250 / 4000;
 
   late final _controller = AnimationController(vsync: this, duration: _life);
-  late final _opacity = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: _fade),
-    TweenSequenceItem(tween: ConstantTween(1), weight: 1 - 2 * _fade),
-    TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: _fade),
-  ]).animate(_controller);
 
   @override
   void initState() {
@@ -648,56 +704,48 @@ class _AchievementToastState extends State<_AchievementToast>
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-          child: FadeTransition(
-            opacity: _opacity,
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: Material(
-                color: MeskColors.surface,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(MeskCard.radius),
-                  ),
-                  side: BorderSide(color: MeskColors.accent),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: widget.onDismiss,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: MeskColors.accent),
-                          ),
-                          child: const PixelIcon(
-                            PixelGlyph.starOutline,
-                            size: 18,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            child: Material(
+              color: MeskColors.surface,
+              shape: const PixelBorder(color: MeskColors.accent),
+              clipBehavior: Clip.hardEdge,
+              child: InkWell(
+                onTap: widget.onDismiss,
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: const ShapeDecoration(
+                          shape: PixelBorder(
                             color: MeskColors.accent,
+                            thickness: 2,
                           ),
                         ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              const MeskLabel('Başarım açıldı'),
-                              Text(def.name, style: MeskType.body15),
-                              Text(def.condition, style: MeskType.caption),
-                            ],
-                          ),
+                        child: const PixelIcon(
+                          PixelGlyph.starOutline,
+                          size: 18,
+                          color: MeskColors.accent,
                         ),
-                      ],
-                    ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            const MeskLabel('Başarım açıldı'),
+                            Text(def.name, style: MeskType.body15),
+                            Text(def.condition, style: MeskType.caption),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

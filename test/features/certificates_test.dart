@@ -20,6 +20,8 @@ import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/celebrations/cards.dart';
 import 'package:mesk/features/certificates/certificate_providers.dart';
 import 'package:mesk/features/certificates/certificate_screen.dart';
+import 'package:mesk/features/certificates/certificate_view.dart';
+import 'package:mesk/ui/theme.dart';
 import 'package:mesk/features/today/new_certificate_card.dart';
 
 import '../support/app_harness.dart';
@@ -208,6 +210,24 @@ Future<void> _top(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
+/// Every text colour inside [root], including those of rich-text spans.
+Set<Color> _textColors(WidgetTester t, Finder root) {
+  final colors = <Color>{};
+  for (final w in t.widgetList<Text>(
+    find.descendant(of: root, matching: find.byType(Text)),
+  )) {
+    final c = w.style?.color;
+    if (c != null) colors.add(c);
+    w.textSpan?.visitChildren((span) {
+      if (span is TextSpan && span.style?.color != null) {
+        colors.add(span.style!.color!);
+      }
+      return true;
+    });
+  }
+  return colors;
+}
+
 void main() {
   group('certificateKindIn', () {
     test('the highest certificate level in (from, to]', () {
@@ -218,6 +238,46 @@ void main() {
       expect(certificateKindIn(25, 49), isNull);
       expect(certificateKindIn(5, 8), isNull);
     });
+  });
+
+  testWidgets('every text colour on the paper meets contrast', (t) async {
+    final usta = Certificate(
+      skillId: 'ney',
+      kind: CertificateKind.usta,
+      at: DateTime.utc(2024, 10, 30),
+      startedAt: DateTime.utc(2019, 8, 5),
+      seals: [
+        TierReached(
+          skillId: 'ney',
+          tier: HiddenTier.cinar,
+          at: DateTime.utc(2024, 10, 30),
+        ),
+      ],
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildMeskTheme(),
+        home: Scaffold(
+          body: CertificateView(
+            certificate: usta,
+            name: 'Gezgin',
+            skillName: 'Ney',
+            date: '30 Ekim 2024',
+            startDate: '5 Ağustos 2019',
+          ),
+        ),
+      ),
+    );
+    final colors = _textColors(t, find.byType(CertificateView));
+    expect(colors, isNotEmpty);
+    for (final c in colors) {
+      // Text on the seal sits on the accent; everything else on the paper.
+      final ground = c == MeskColors.ink ? MeskColors.paper : MeskColors.ink;
+      expect(contrastRatio(c, ground), greaterThanOrEqualTo(4.5));
+    }
+    expect(colors, {MeskColors.ink});
+    expect(contrastRatio(MeskColors.ink, MeskColors.paper), greaterThan(12));
+    expect(contrastRatio(MeskColors.ink, MeskColors.accent), greaterThan(8));
   });
 
   testWidgets('certificate screen renders title and exact body', (t) async {
@@ -235,7 +295,14 @@ void main() {
     );
     expect(find.text('Başlangıç 4 Şubat 2026'), findsOneWidget);
     expect(find.text('Tarih 14 Eylül 2026'), findsOneWidget);
-    expect(find.text('M'), findsOneWidget);
+    // The seal shows the certificate's level.
+    expect(
+      find.descendant(
+        of: find.byType(CertificateSeal),
+        matching: find.text('25'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('saatte'), findsNothing);
     expect(find.text('Paylaş'), findsOneWidget);
   });

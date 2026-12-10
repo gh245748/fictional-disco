@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/kv_repo.dart';
@@ -8,6 +10,8 @@ import 'package:mesk/features/focus/focus_screen.dart';
 import 'package:mesk/features/mosaic/mosaic_card.dart';
 import 'package:mesk/features/mosaic/mosaic_painter.dart';
 import 'package:mesk/features/mosaic/mosaic_screen.dart';
+import 'package:mesk/ui/pixel/pixel_canvas.dart';
+import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
@@ -63,6 +67,38 @@ void main() {
       panelDateRange(DateTime(2026, 2, 1), DateTime(2026, 2, 1, 23)),
       '1 Şubat 2026',
     );
+  });
+
+  test('mosaic tiles are square with grout', () {
+    final panel = _panel({Stat.zihin: 20, Stat.beden: 15});
+    final px = PixelCanvas(Canvas(PictureRecorder()), cell: 1, record: true);
+    MosaicPainter(panel: panel).draw(px);
+    final cells = {for (final c in px.recorded) (c.x, c.y): c.color};
+    final pitch = MosaicPainter.pitch;
+    final side = pitch - 1;
+    // Never a painted cell in the grout: 1 cell between every two tiles.
+    for (final (x, y) in cells.keys) {
+      expect(x % pitch, lessThan(side), reason: 'grout column at $x');
+      expect(y % pitch, lessThan(side), reason: 'grout row at $y');
+    }
+    // A laid tile fills its whole side x side square, in two tones of its
+    // stat; an empty one is not a solid block.
+    final order = patternFor(panel.index).fillOrder;
+    for (var k = 0; k < panel.tiles.length; k++) {
+      final i = order[k];
+      final x0 = (i % panelColumns) * pitch;
+      final y0 = (i ~/ panelColumns) * pitch;
+      final tones = <Color>{};
+      for (var y = y0; y < y0 + side; y++) {
+        for (var x = x0; x < x0 + side; x++) {
+          final c = cells[(x, y)];
+          expect(c, isNotNull, reason: 'tile $k hole at $x,$y');
+          tones.add(c!);
+        }
+      }
+      final stat = panel.tiles[k].stat;
+      expect(tones, containsAll([MeskColors.statTile(stat), statColor(stat)]));
+    }
   });
 
   testWidgets('Today shows the mosaic card with Pano 1 · 2/120 karo', (

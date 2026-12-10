@@ -3,11 +3,14 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/mosaic.dart';
+import '../../ui/pixel/pixel_canvas.dart';
 import '../../ui/theme.dart';
 
-/// One mosaic panel: a 10 × 12 grid of glazed tiles in the stat colors,
-/// laid in the panel pattern's fill order, with the pattern's thin gold
-/// ornament on top. Empty cells show only a faint frame. Always 10:12.
+/// One mosaic panel: a 10 × 12 grid of square tiles, each a two-tone pixel
+/// pattern in its stat's colours, laid in the panel pattern's fill order with
+/// one cell of black grout between them. The pattern's ornament runs over
+/// the tiles: gold where tiles are laid, a dithered rust ghost over what is
+/// still to come. Always 10:12.
 class MosaicPanelView extends StatelessWidget {
   const MosaicPanelView({
     super.key,
@@ -37,132 +40,139 @@ class MosaicPainter extends CustomPainter {
   final MosaicPanel panel;
   final bool showOrnament;
 
+  /// Cells from one tile to the next: a tile is `pitch - 1` cells wide and
+  /// the last cell is grout.
+  static const int pitch = 6;
+
+  static const int _gridW = panelColumns * pitch;
+  static const int _gridH = panelRows * pitch;
+
+  /// The tile's two-tone patterns (# = the light tone), alternating like a
+  /// chessboard.
+  static const _diamond = ['..#..', '.###.', '#####', '.###.', '..#..'];
+  static const _cross = ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = math.min(size.width / panelColumns, size.height / panelRows);
+    final cell = math.min(size.width / _gridW, size.height / _gridH);
     final origin = Offset(
-      (size.width - cell * panelColumns) / 2,
-      (size.height - cell * panelRows) / 2,
+      (size.width - cell * _gridW) / 2,
+      (size.height - cell * _gridH) / 2,
     );
-    final bounds = origin & Size(cell * panelColumns, cell * panelRows);
-    final radius = Radius.circular(cell * 0.14);
-
-    // Grout.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds, radius),
-      Paint()..color = MeskColors.bg,
+    // Black grout under everything.
+    canvas.drawRect(
+      origin & Size(cell * _gridW, cell * _gridH),
+      Paint()
+        ..isAntiAlias = false
+        ..color = MeskColors.bg,
     );
+    final px = PixelCanvas(canvas, cell: cell, origin: origin);
+    draw(px);
+    px.flush();
+  }
 
+  /// Draws the panel into [px]: a grid of 60 × 72 cells.
+  void draw(PixelCanvas px) {
     final pattern = patternFor(panel.index);
     final filled = <int, int>{
       for (final (k, _) in panel.tiles.indexed) pattern.fillOrder[k]: k,
     };
-    final gap = math.max(0.5, cell * 0.09);
-    // Where tiles are laid (whole cells, so the grout between them counts),
-    // and, with even-odd filling, the rest of the panel.
-    final laid = Path();
-    final open = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(bounds);
-    final emptyFrame = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(0.5, cell * 0.035)
-      ..color = MeskColors.surfaceBorder;
     for (var i = 0; i < panelTiles; i++) {
-      final square = Rect.fromLTWH(
-        origin.dx + (i % panelColumns) * cell,
-        origin.dy + (i ~/ panelColumns) * cell,
-        cell,
-        cell,
-      );
-      final rect = square.deflate(gap / 2);
-      final tile = RRect.fromRectAndRadius(rect, radius);
+      final col = i % panelColumns;
+      final row = i ~/ panelColumns;
+      final x0 = col * pitch;
+      final y0 = row * pitch;
       final k = filled[i];
       if (k == null) {
-        canvas.drawRRect(tile.deflate(emptyFrame.strokeWidth / 2), emptyFrame);
+        // Not laid yet: a dithered frame.
+        for (var j = 0; j < pitch - 1; j++) {
+          for (final (dx, dy) in [
+            (j, 0),
+            (j, pitch - 2),
+            (0, j),
+            (pitch - 2, j),
+          ]) {
+            if ((dx + dy).isEven) {
+              px.cell(x0 + dx, y0 + dy, MeskColors.frameMuted);
+            }
+          }
+        }
         continue;
       }
-      laid.addRect(square);
-      open.addRect(square);
-      canvas.drawRRect(
-        tile,
-        Paint()
-          ..shader = _glaze(rect, MeskColors.statTile(panel.tiles[k].stat), i),
-      );
+      final stat = panel.tiles[k].stat;
+      px
+        ..rect(x0, y0, pitch - 1, pitch - 1, MeskColors.statTile(stat))
+        ..bitmap(
+          (col + row).isEven ? _diamond : _cross,
+          x0,
+          y0,
+          statColor(stat),
+        );
     }
-
-    if (!showOrnament) return;
-    final stroke = math.max(0.6, cell * 0.05);
-    final ornament = _ornament(pattern.name, origin, cell);
-    Paint line(Color color, double width) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeJoin = StrokeJoin.round
-      ..color = color;
-    // The gilding comes forward where tiles are laid: brighter, over a dark
-    // outline that keeps it legible on the glaze. Over the empty grout it
-    // stays a faint drawing of what is to come.
-    if (filled.isNotEmpty) {
-      canvas
-        ..save()
-        ..clipPath(laid)
-        ..drawPath(
-          ornament,
-          line(MeskColors.bg.withValues(alpha: 0.4), stroke * 2.6),
-        )
-        ..drawPath(
-          ornament,
-          line(MeskColors.accent.withValues(alpha: 0.8), stroke),
-        )
-        ..restore();
-    }
-    canvas
-      ..save()
-      ..clipPath(open)
-      ..drawPath(
-        ornament,
-        line(MeskColors.accent.withValues(alpha: 0.4), stroke),
-      )
-      ..restore();
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds.deflate(stroke / 2), radius),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..color = MeskColors.accent.withValues(alpha: 0.7),
-    );
+    if (showOrnament) _paintOrnament(px, filled.keys.toSet());
   }
 
-  /// A glazed tile: lighter at the top left, a touch darker at the bottom
-  /// right, with a small per-cell variation like hand-made çini.
-  static Shader _glaze(Rect rect, Color base, int cell) {
-    final jitter = ((cell * 2654435761) >> 8 & 0xff) / 255 - 0.5; // ±0.5
-    final tone = jitter >= 0
-        ? Color.lerp(base, const Color(0xFFFFFFFF), jitter * 0.12)!
-        : Color.lerp(base, const Color(0xFF000000), -jitter * 0.16)!;
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.lerp(tone, const Color(0xFFFFFFFF), 0.12)!,
-        tone,
-        Color.lerp(tone, const Color(0xFF000000), 0.18)!,
-      ],
-      stops: const [0, 0.45, 1],
-    ).createShader(rect);
+  void _paintOrnament(PixelCanvas px, Set<int> laid) {
+    final seen = <int>{};
+    for (final path in _ornament(patternFor(panel.index).name)) {
+      for (var n = 0; n + 1 < path.length; n++) {
+        final a = path[n];
+        final b = path[n + 1];
+        for (final (x, y) in _bresenham(a.x, a.y, b.x, b.y)) {
+          if (x < 0 || y < 0 || x >= _gridW || y >= _gridH) continue;
+          // Grout stays black.
+          if (x % pitch == pitch - 1 || y % pitch == pitch - 1) continue;
+          if (!seen.add(y * _gridW + x)) continue;
+          final tile = (y ~/ pitch) * panelColumns + x ~/ pitch;
+          if (laid.contains(tile)) {
+            px.cell(x, y, MeskColors.accent);
+          } else if ((x + y).isEven) {
+            px.cell(x, y, MeskColors.rust);
+          }
+        }
+      }
+    }
   }
 
-  /// The pattern's gold geometry, in panel coordinates (cell units, centre
-  /// at 5, 6).
-  static Path _ornament(String patternName, Offset origin, double cell) {
-    Offset p(double u, double v) => origin + Offset(u * cell, v * cell);
+  static Iterable<(int, int)> _bresenham(int x0, int y0, int x1, int y1) {
+    final out = <(int, int)>[];
+    final dx = (x1 - x0).abs();
+    final dy = (y1 - y0).abs();
+    final sx = x1 >= x0 ? 1 : -1;
+    final sy = y1 >= y0 ? 1 : -1;
+    var err = dx - dy;
+    var x = x0;
+    var y = y0;
+    while (true) {
+      out.add((x, y));
+      if (x == x1 && y == y1) break;
+      final e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        x += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        y += sy;
+      }
+    }
+    return out;
+  }
+
+  /// The pattern's geometry as polylines in cell coordinates.
+  static List<List<math.Point<int>>> _ornament(String patternName) {
+    math.Point<int> p(double u, double v) =>
+        math.Point((u * pitch).round(), (v * pitch).round());
     const cx = panelColumns / 2, cy = panelRows / 2;
-    final path = Path();
+    final paths = <List<math.Point<int>>>[];
 
-    void polygon(List<Offset> points) => path.addPolygon(points, true);
+    void polygon(List<math.Point<int>> points) =>
+        paths.add([...points, points.first]);
+
+    void line(math.Point<int> a, math.Point<int> b) => paths.add([a, b]);
 
     /// A star with [n] points, alternating radii [outer] and [inner].
-    List<Offset> star(
+    List<math.Point<int>> star(
       double u,
       double v,
       int n,
@@ -190,12 +200,16 @@ class MosaicPainter extends CustomPainter {
       }
     }
 
-    void circle(double u, double v, double r) =>
-        path.addOval(Rect.fromCircle(center: p(u, v), radius: r * cell));
+    void circle(double u, double v, double r) => polygon([
+      for (var i = 0; i < 32; i++)
+        p(
+          u + r * math.cos(i * math.pi / 16),
+          v + r * math.sin(i * math.pi / 16),
+        ),
+    ]);
 
     switch (patternName) {
       case 'Halka':
-        // Rings around an eight-pointed star; quarter rosettes in the corners.
         octagram(cx, cy, 3.6);
         octagram(cx, cy, 1.6);
         circle(cx, cy, 4.6);
@@ -209,35 +223,26 @@ class MosaicPainter extends CustomPainter {
           circle(u, v, 0.8);
         }
       case 'Çapraz':
-        // A diagonal trellis crossing at the centre, with a rosette in
-        // every diamond.
         for (var k = -13.0; k <= 25; k += 4) {
-          path
-            ..moveTo(p(k, 0).dx, p(k, 0).dy)
-            ..lineTo(p(k + 12, 12).dx, p(k + 12, 12).dy)
-            ..moveTo(p(k, 0).dx, p(k, 0).dy)
-            ..lineTo(p(k - 12, 12).dx, p(k - 12, 12).dy);
+          line(p(k, 0), p(k + 12, 12));
+          line(p(k, 0), p(k - 12, 12));
         }
         for (var u = 0; u <= panelColumns; u++) {
           for (var v = 0; v <= panelRows; v++) {
             if ((u - v) % 4 == 1 && (u + v) % 4 == 1) {
               circle(u.toDouble(), v.toDouble(), 0.55);
-              circle(u.toDouble(), v.toDouble(), 0.2);
             }
           }
         }
       case 'Yıldız':
-        // A great eight-pointed star whose rays run to the edges along the
-        // arms the tiles fill first.
         polygon(star(cx, cy, 8, 4.2, 2.0, turn: -math.pi / 2));
         octagram(cx, cy, 1.4);
         for (var i = 0; i < 8; i++) {
           final a = -math.pi / 2 + i * math.pi / 4;
-          final tip = p(cx + 4.2 * math.cos(a), cy + 4.2 * math.sin(a));
-          final edge = p(cx + 9 * math.cos(a), cy + 9 * math.sin(a));
-          path
-            ..moveTo(tip.dx, tip.dy)
-            ..lineTo(edge.dx, edge.dy);
+          line(
+            p(cx + 4.2 * math.cos(a), cy + 4.2 * math.sin(a)),
+            p(cx + 9 * math.cos(a), cy + 9 * math.sin(a)),
+          );
         }
       default:
         // A hexagon lattice, centred on the panel.
@@ -251,7 +256,7 @@ class MosaicPainter extends CustomPainter {
           }
         }
     }
-    return path;
+    return paths;
   }
 
   @override

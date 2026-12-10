@@ -16,18 +16,21 @@ import '../certificates/certificate_view.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 
 final TextStyle _kicker = MeskType.label.copyWith(
-  color: MeskColors.accent,
+  color: MeskColors.ink,
   letterSpacing: 2.4,
 );
 final TextStyle _title = MeskType.screenTitle.copyWith(
-  fontSize: 33,
-  color: MeskColors.accentHover,
+  fontSize: 30,
+  color: MeskColors.ink,
 );
 final TextStyle _dateLabel = MeskType.caption.copyWith(
-  fontSize: 10,
-  letterSpacing: 0.6,
+  fontSize: 15,
+  color: MeskColors.ink,
 );
-final TextStyle _dateValue = MeskType.titleItalic.copyWith(fontSize: 15.5);
+final TextStyle _dateValue = MeskType.titleItalic.copyWith(
+  fontSize: 14,
+  color: MeskColors.ink,
+);
 
 /// "Muradına erdin": a reached goal on the certificates' parchment, in the
 /// same gold border, laid out on the fixed [CertificateView.canvas] and
@@ -57,7 +60,7 @@ class MuratCard extends StatelessWidget {
           size: CertificateView.canvas,
           child: MediaQuery.withNoTextScaling(
             child: CustomPaint(
-              painter: const TezhipPainter(),
+              painter: const ScrollPainter(),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(54, 58, 54, 50),
                 child: Column(
@@ -73,8 +76,8 @@ class MuratCard extends StatelessWidget {
                     Center(
                       child: Container(
                         width: 120,
-                        height: 1,
-                        color: MeskColors.giltDeep,
+                        height: 2,
+                        color: MeskColors.ink,
                       ),
                     ),
                     Expanded(
@@ -83,7 +86,13 @@ class MuratCard extends StatelessWidget {
                         spacing: 6,
                         children: [
                           if (icon != null)
-                            Text(icon, style: const TextStyle(fontSize: 34)),
+                            Text(
+                              icon,
+                              style: const TextStyle(
+                                fontSize: 34,
+                                color: MeskColors.ink,
+                              ),
+                            ),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -91,13 +100,14 @@ class MuratCard extends StatelessWidget {
                               maxLines: 1,
                               style: MeskType.titleItalic.copyWith(
                                 fontSize: 26,
+                                color: MeskColors.ink,
                               ),
                             ),
                           ),
                           Text(
                             formatMoney(goal.targetKurus ?? 0),
                             style: MeskType.bigNumber.copyWith(
-                              color: MeskColors.accent,
+                              color: MeskColors.ink,
                             ),
                           ),
                         ],
