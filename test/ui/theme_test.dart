@@ -44,7 +44,13 @@ void main() {
     expect(MeskColors.statTile(Stat.irade), const Color(0xFFC84C0C));
   });
 
-  test('mosaic tile colors are distinct and darker than the accent', () {
+  test('rust is visible on bg; mosaic tiles are distinct and darker', () {
+    expect(
+      contrastRatio(MeskColors.rust, MeskColors.bg),
+      greaterThanOrEqualTo(3),
+    );
+    // Tile fills are decorative grounds, exempt from contrast: a stat's
+    // identity is carried by statColor, checked at >= 3 in 'contrast'.
     final tiles = [for (final s in Stat.values) MeskColors.statTile(s)];
     expect(tiles.toSet(), hasLength(6));
     for (final c in tiles) {

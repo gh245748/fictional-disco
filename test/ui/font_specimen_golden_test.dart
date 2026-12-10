@@ -8,6 +8,7 @@ import 'package:mesk/ui/theme.dart';
 import '../support/golden.dart';
 
 const _line = 'İngilizce Başlat ğüşıöç ÇĞŞÜÖİ 0123456789 %,·→';
+const _digits = 'Sv. 25 · 5 Ağustos 2S5';
 
 void main() {
   testWidgets('font specimen: every MeskType style', (t) async {
@@ -31,11 +32,13 @@ void main() {
             for (final e in styles.entries) ...[
               Text(e.key, style: MeskType.label),
               Text(_line, style: e.value),
+              Text(_digits, style: e.value),
               const SizedBox(height: 6),
             ],
           ],
         ),
       ),
+      height: 1150,
     );
     await expectGolden(t, 'font_specimen');
   });
