@@ -18,9 +18,6 @@ CertificateKind? certificateKindIn(int? from, int to) => [
 ].lastOrNull;
 
 /// "Sv. 5 → 8" for a jump of several levels, "Sv. 8" for one.
-/// The total hours a level needs, e.g. "192 saat".
-String levelHoursText(int level) => '${thresholdSeconds(level) ~/ 3600} saat';
-
 String levelChangeText(int? from, int to) =>
     from == null || to - from <= 1 ? 'Sv. $to' : 'Sv. $from → $to';
 
@@ -72,7 +69,7 @@ class CelebrationOverlay extends StatelessWidget {
           onDismiss: onDismiss,
           semanticsLabel:
               '$skillName ${levelChangeText(c.fromLevel, to)}, '
-              '${levelHoursText(to)}',
+              '${levelHoursLabel(to)}',
           action: showCertificate == null
               ? null
               : _CertificateButton(showCertificate),
@@ -310,7 +307,7 @@ class _LevelUpBody extends StatelessWidget {
       MeskLabel(skillName),
       Text(levelChangeText(fromLevel, toLevel), style: _cardLevel),
       Text(
-        levelHoursText(toLevel),
+        levelHoursLabel(toLevel),
         textAlign: TextAlign.center,
         style: _cardTitle,
       ),
@@ -357,7 +354,7 @@ class _MilestoneScreen extends StatelessWidget {
                   liveRegion: true,
                   label:
                       '$skillName ${levelChangeText(from, toLevel)}, '
-                      '${levelHoursText(toLevel)}',
+                      '${levelHoursLabel(toLevel)}',
                   child: _FadeIn(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -368,7 +365,7 @@ class _MilestoneScreen extends StatelessWidget {
                         MeskLabel(skillName),
                         Text(levelChangeText(from, toLevel), style: _cardLevel),
                         Text(
-                          levelHoursText(toLevel),
+                          levelHoursLabel(toLevel),
                           textAlign: TextAlign.center,
                           style: _cardTitle.copyWith(fontSize: 36),
                         ),

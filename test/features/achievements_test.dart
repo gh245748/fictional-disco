@@ -128,7 +128,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Rehber'), findsNothing);
     expect(find.textContaining('Yazılım · Sv. 47'), findsOneWidget);
-    expect(find.text('${thresholdSeconds(47) ~/ 3600} saat'), findsOneWidget);
+    expect(find.text(levelHoursLabel(47)), findsOneWidget);
   });
 
   testWidgets('hidden tiers show as hours once a skill reached level 99', (

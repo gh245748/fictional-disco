@@ -70,4 +70,13 @@ void main() {
   test('milestone levels', () {
     expect(milestoneLevels, {10, 25, 50, 75, 99});
   });
+
+  test('levelHoursLabel: minutes under an hour, grouped hours otherwise', () {
+    expect(levelHoursLabel(1), '0 dk');
+    expect(levelHoursLabel(2), '12 dk');
+    expect(levelHoursLabel(4), '46 dk');
+    expect(levelHoursLabel(5), '1 saat');
+    expect(levelHoursLabel(50), '183 saat');
+    expect(levelHoursLabel(99), '1.000 saat');
+  });
 }

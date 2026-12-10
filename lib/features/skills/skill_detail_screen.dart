@@ -145,7 +145,7 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
             const SizedBox(height: 24),
             _Links(skill: skill),
             const SizedBox(height: 20),
-            _NextTitle(view: view),
+            _NextLevel(view: view),
             const SizedBox(height: 24),
             const SectionHeader(title: 'Son 16 hafta'),
             const SizedBox(height: 12),
@@ -282,9 +282,9 @@ class _LevelCard extends StatelessWidget {
               if (tier != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: MeskLabel(
-                    hiddenTierLabel(tier),
-                    color: MeskColors.accent,
+                  child: Text(
+                    '${hiddenTierLabel(tier)} aşıldı',
+                    style: MeskType.label.copyWith(color: MeskColors.accent),
                   ),
                 ),
             ],
@@ -490,8 +490,8 @@ class _Links extends ConsumerWidget {
   }
 }
 
-class _NextTitle extends StatelessWidget {
-  const _NextTitle({required this.view});
+class _NextLevel extends StatelessWidget {
+  const _NextLevel({required this.view});
 
   final SkillView view;
 
@@ -499,8 +499,7 @@ class _NextTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     // From level 99 on, the level card already names the next tier.
     final String? next = view.level < maxLevel
-        ? 'Sv. ${view.level + 1} · '
-              '${thresholdSeconds(view.level + 1) ~/ 3600} saat'
+        ? 'Sv. ${view.level + 1} · ${levelHoursLabel(view.level + 1)}'
         : null;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -658,7 +657,7 @@ class _LevelAchievements extends ConsumerWidget {
                   gold: milestoneLevels.contains(r.level),
                   tooltip:
                       'Sv. ${r.level} · '
-                      '${thresholdSeconds(r.level) ~/ 3600} saat · '
+                      '${levelHoursLabel(r.level)} · '
                       '${date(r.at)}',
                 ),
             ],

@@ -173,7 +173,7 @@ List<Milestone> forwardMilestones({
           kind: MilestoneKind.level,
           xp: thresholdSeconds(next),
           level: next,
-          label: 'Sv. $next · ${thresholdSeconds(next) ~/ 3600} saat',
+          label: 'Sv. $next · ${levelHoursLabel(next)}',
         ),
       );
     }

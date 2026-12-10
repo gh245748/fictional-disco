@@ -71,7 +71,7 @@ void main() {
     expect(find.text('4 sa 41 dk kaldı'), findsOneWidget);
     expect(find.text('161 sa tecrübe · 161 sa gerçek'), findsOneWidget);
     expect(
-      find.text('Sıradaki: Sv. 48 · ${thresholdSeconds(48) ~/ 3600} saat'),
+      find.text('Sıradaki: Sv. 48 · ${levelHoursLabel(48)}'),
       findsOneWidget,
     );
     expect(find.textContaining('Unvan'), findsNothing);
@@ -127,7 +127,7 @@ void main() {
   ) async {
     final db = await openTestDb(t, seed: _neyWith(2600));
     await pumpMeskApp(t, db, '/yetenekler/ney');
-    expect(find.text('2.500 SAAT'), findsOneWidget); // level card label
+    expect(find.text('2.500 saat aşıldı'), findsOneWidget);
     expect(find.text('Sıradaki: 5.000 saat'), findsOneWidget);
     await t.scrollUntilVisible(find.text('2,5'), 300);
     await t.pumpAndSettle();

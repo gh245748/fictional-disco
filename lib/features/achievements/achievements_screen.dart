@@ -237,7 +237,7 @@ class _SkillsTab extends ConsumerWidget {
           children: [
             Text('${view.skill.name} · Sv. $level', style: MeskType.caption),
             Text(
-              '${thresholdSeconds(level) ~/ 3600} saat',
+              levelHoursLabel(level),
               style: MeskType.titleItalic.copyWith(
                 fontSize: 32,
                 color: milestoneLevels.contains(level)
@@ -274,8 +274,7 @@ class _SkillSection extends StatelessWidget {
             child: Text(view.skill.name, style: MeskType.sectionTitle),
           ),
           Text(
-            'Sv. ${view.level} · '
-            '${thresholdSeconds(view.level) ~/ 3600} saat'
+            'Sv. ${view.level} · ${levelHoursLabel(view.level)}'
             '${view.skill.archived ? ' · arşivde' : ''}',
             style: MeskType.caption,
           ),
@@ -319,7 +318,7 @@ class _LevelBadge extends StatelessWidget {
     final milestone = milestoneLevels.contains(level);
     return Semantics(
       button: true,
-      label: 'Seviye $level, ${thresholdSeconds(level) ~/ 3600} saat',
+      label: 'Seviye $level, ${levelHoursLabel(level)}',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

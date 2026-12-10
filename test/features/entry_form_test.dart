@@ -78,10 +78,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: card,
-        matching: find.text('${thresholdSeconds(7) ~/ 3600} saat'),
-      ),
+      find.descendant(of: card, matching: find.text(levelHoursLabel(7))),
       findsOneWidget,
     );
   });

@@ -93,7 +93,7 @@ void main() {
     expect(find.byType(CelebrationOverlay), findsOneWidget);
     expect(find.text('HİTABET'), findsOneWidget);
     expect(find.text('Sv. 5 → 8'), findsOneWidget);
-    expect(find.text('${thresholdSeconds(8) ~/ 3600} saat'), findsOneWidget);
+    expect(find.text(levelHoursLabel(8)), findsOneWidget);
     expect(find.textContaining('şükranla'), findsNothing);
     expect(find.textContaining('Sv. 6'), findsNothing);
     expect(find.textContaining('Sv. 7'), findsNothing);
@@ -250,7 +250,7 @@ void main() {
     ]);
     await t.pumpAndSettle();
     expect(find.text('Sv. 19'), findsOneWidget);
-    expect(find.text('${thresholdSeconds(19) ~/ 3600} saat'), findsOneWidget);
+    expect(find.text(levelHoursLabel(19)), findsOneWidget);
   });
 
   testWidgets('hidden tier reveals its hours', (t) async {

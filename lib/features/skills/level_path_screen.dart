@@ -45,7 +45,7 @@ class LevelPathScreen extends ConsumerWidget {
       rows.add(
         _LevelRow(
           name: 'Sv. $level',
-          hours: '${thresholdSeconds(level) ~/ 3600} saat',
+          hours: levelHoursLabel(level),
           date: at == null ? null : date(at),
           current: view?.tier == null && view?.level == level,
           milestone: milestoneLevels.contains(level),

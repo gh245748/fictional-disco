@@ -47,7 +47,7 @@ void main() {
       final ms = forwardMilestones(currentXp: 0, pace: _p60x7, today: _today);
       expect(ms.first.kind, MilestoneKind.level);
       expect(ms.first.level, 2);
-      expect(ms.first.label, 'Sv. 2 · ${thresholdSeconds(2) ~/ 3600} saat');
+      expect(ms.first.label, 'Sv. 2 · 12 dk');
       expect(ms.any((m) => m.certificate == CertificateKind.cirak), isTrue);
       expect(ms.any((m) => m.certificate == CertificateKind.kalfa), isTrue);
       final usta = ms.singleWhere((m) => m.certificate == CertificateKind.usta);
