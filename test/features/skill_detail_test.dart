@@ -10,10 +10,12 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/format.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/goals/goal_card.dart';
+import 'package:mesk/features/goals/goal_plan_providers.dart';
 import 'package:mesk/features/skills/activity_heatmap.dart';
 import 'package:mesk/features/skills/level_path_screen.dart';
 import 'package:mesk/features/skills/progress/progress_card.dart';
@@ -305,29 +307,123 @@ void main() {
       expect(shown(), ChartRange.all);
     });
 
-    testWidgets('a late goal offers the extend-deadline flow', (t) async {
+    /// English with a goal of [hours] due on [deadline] (demo today: Sat
+    /// 21 Nov 2026), on [weekdays] (empty: every day).
+    Future<MeskDb> pumpLateGoal(
+      WidgetTester t, {
+      required int hours,
+      required LocalDay deadline,
+      Set<int> weekdays = const {},
+    }) async {
       final db = await openTestDb(
         t,
         seed: (db) async {
           await seedDemo(db);
-          // Far more than the pace can reach by 30 Nov (demo today: 21 Nov).
           await GoalsRepo(db).put(
             Goal(
               id: 'g-ingilizce',
               skillId: 'ingilizce',
-              targetSeconds: 200 * 3600,
-              deadline: const LocalDay(2026, 11, 30),
+              targetSeconds: hours * 3600,
+              deadline: deadline,
               createdAt: DateTime.utc(2026, 11, 1),
+              planWeekdays: weekdays,
             ),
           );
         },
       );
+      setPhoneView(t, height: 3000);
       await pumpMeskApp(t, db, '/yetenekler/ingilizce');
-      final extend = find.descendant(
-        of: find.byType(ProgressCard),
-        matching: find.text('Tarihi uzat'),
+      t.view.physicalSize = const Size(780, 6000);
+      await t.pumpAndSettle();
+      return db;
+    }
+
+    Finder extendIn(Type card) => find.descendant(
+      of: find.byType(card),
+      matching: find.text('Tarihi uzat'),
+    );
+
+    String? chartLate(WidgetTester t) => t
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(ProgressCard),
+            matching: find.textContaining('Yetişmek için'),
+          ),
+        )
+        .map((w) => w.data)
+        .firstOrNull;
+
+    String? cardToday(WidgetTester t) => t
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(GoalCard),
+            matching: find.textContaining(' yeter'),
+          ),
+        )
+        .map((w) => w.data)
+        .firstOrNull;
+
+    testWidgets('deadline 3 days away: no minutes, one "Tarihi uzat"', (
+      t,
+    ) async {
+      await pumpLateGoal(t, hours: 200, deadline: const LocalDay(2026, 11, 24));
+      expect(find.textContaining('gün geç'), findsOneWidget);
+      expect(chartLate(t), isNull);
+      expect(find.textContaining('yeter'), findsNothing);
+      expect(find.textContaining('zor; son tarihi uzatmayı'), findsOneWidget);
+      expect(find.text('Tarihi uzat'), findsOneWidget);
+      expect(extendIn(GoalCard), findsOneWidget);
+      expect(extendIn(ProgressCard), findsNothing);
+    });
+
+    testWidgets('deadline 40 days away: chart and card say the same', (
+      t,
+    ) async {
+      await pumpLateGoal(t, hours: 125, deadline: const LocalDay(2026, 12, 31));
+      final chart = chartLate(t);
+      final card = cardToday(t);
+      expect(chart, isNotNull, reason: 'the chart is late');
+      expect(card, isNotNull);
+      final x = RegExp(r'günde (.*) yeter').firstMatch(chart!)!.group(1);
+      expect(card, 'Bugün $x yeter.');
+      // The card has no extend action of its own here, so the chart keeps its.
+      expect(extendIn(GoalCard), findsNothing);
+      expect(extendIn(ProgressCard), findsOneWidget);
+      expect(find.text('Tarihi uzat'), findsOneWidget);
+    });
+
+    testWidgets('Mon/Wed/Fri plan: the figure is per study day', (t) async {
+      await pumpLateGoal(
+        t,
+        hours: 125,
+        deadline: const LocalDay(2026, 12, 31),
+        weekdays: {1, 3, 5},
       );
-      await tapVisible(t, extend);
+      final chart = chartLate(t)!;
+      // Saturday is off the plan: the card gives no figure for today.
+      expect(cardToday(t), isNull);
+      expect(
+        find.text('Bugün plan dışı; çalışırsan öne geçersin.'),
+        findsOneWidget,
+      );
+      final plan = t.container().read(goalPlanProvider('g-ingilizce')).value!;
+      expect(
+        chart,
+        'Yetişmek için günde ${formatDuration(plan.plan.requiredPerPlanDaySeconds)} yeter.',
+      );
+      // Three study days a week ask for more per day than seven would.
+      expect(plan.plan.requiredPerPlanDaySeconds, greaterThan(2 * 3600));
+    });
+
+    testWidgets('a late goal offers the extend-deadline flow', (t) async {
+      final db = await pumpLateGoal(
+        t,
+        hours: 200,
+        deadline: const LocalDay(2026, 11, 30),
+      );
+      // The goal card offers it; the chart leaves it to the card.
+      expect(extendIn(ProgressCard), findsNothing);
+      await tapVisible(t, extendIn(GoalCard));
       await t.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
       await t.tap(find.text('Tamam'));

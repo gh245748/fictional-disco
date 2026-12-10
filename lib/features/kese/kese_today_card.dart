@@ -343,7 +343,7 @@ class _KarneCardView extends ConsumerWidget {
       child: Row(
         spacing: 12,
         children: [
-          CertificateSeal(letter: month.characters.first, size: 32),
+          CertificateSeal(mark: month.characters.first, size: 32),
           Expanded(child: Text('$month karnen hazır', style: MeskType.body15)),
           IconButton(
             key: const ValueKey('kese-karne-close'),

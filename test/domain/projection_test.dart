@@ -51,7 +51,7 @@ void main() {
       expect(ms.any((m) => m.certificate == CertificateKind.cirak), isTrue);
       expect(ms.any((m) => m.certificate == CertificateKind.kalfa), isTrue);
       final usta = ms.singleWhere((m) => m.certificate == CertificateKind.usta);
-      expect(usta.label, 'İcazetname · 1000 saat');
+      expect(usta.label, 'İcazetname · 1.000 saat');
       expect(usta.daysAway, 1000);
       expect(usta.date, _today.addDays(1000));
       expect(usta.tooFar, isFalse);

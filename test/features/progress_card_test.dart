@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/domain/certificates.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/goal_plan.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/progress_chart.dart';
 import 'package:mesk/features/skills/progress/progress_card.dart';
@@ -13,6 +14,32 @@ import '../support/golden.dart';
 const _today = LocalDay(2026, 12, 10);
 const _sep1 = LocalDay(2026, 9, 1);
 const _hour = 3600;
+
+/// A weekly plan with the given suggestion for today and requirement per
+/// study day (the other fields are neutral).
+GoalWeekPlan _plan(
+  int? suggestion, {
+  int perDay = 0,
+  bool hard = false,
+  bool hasDeadline = true,
+}) => GoalWeekPlan(
+  days: const [],
+  weekTargetSeconds: 0,
+  weekDoneSeconds: 0,
+  requiredPerPlanDaySeconds: perDay,
+  plannedPerDaySeconds: perDay,
+  todaySuggestionSeconds: suggestion,
+  todayIsPlanDay: suggestion != null,
+  pace: WeekPace.behind,
+  behindSeconds: 0,
+  catchUpHard: hard,
+  hasDeadline: hasDeadline,
+  streakWeeks: 0,
+  pastWeeks: const [],
+  upcomingWeeks: const [],
+);
+
+final _latePlan = _plan(57 * 60, perDay: 57 * 60);
 
 ChartTarget _goal(int hours, {LocalDay? deadline, LocalDay? planStart}) =>
     ChartTarget(
@@ -240,7 +267,7 @@ void main() {
         'Son 28 günün ortalaması 52 dk/gün. Yavaş haftalarınla 13 Haziran, '
         'hızlı haftalarınla 13 Nisan.',
       );
-      expect(chartLateLine(d), isNull);
+      expect(chartLateLine(d, null), isNull);
     });
 
     test('late: gap and the late line', () {
@@ -252,7 +279,51 @@ void main() {
       );
       expect(chartLabel(d), 'Hedef · 200 saat · 30 Nisan');
       expect(chartBigLine(d), '12 Mayıs · 12 gün geç');
-      expect(chartLateLine(d), 'Yetişmek için günde 57 dk yeter.');
+      expect(chartLateLine(d, null), isNull, reason: 'no plan, no figure');
+      expect(
+        chartLateLine(d, _plan(57 * 60, perDay: 57 * 60)),
+        'Yetişmek için günde 57 dk yeter.',
+      );
+    });
+
+    test('late line: the goal card\'s figure, capped, per study day', () {
+      final d = _data(
+        target: _goal(200, deadline: const LocalDay(2026, 12, 13)),
+        projected: const LocalDay(2027, 5, 12),
+        daysEarly: -150,
+        required: 900 * 60,
+      );
+      // Hard catch-up (3 days away): no minutes, like the goal card.
+      expect(
+        chartLateLine(d, _plan(null, perDay: 900 * 60, hard: true)),
+        isNull,
+      );
+      // Above a full working day even when the card flag is not set.
+      expect(
+        chartLateLine(d, _plan(null, perDay: fullWorkDaySeconds + 60)),
+        isNull,
+      );
+      // Exactly a working day is still said, in the card's own format.
+      expect(
+        chartLateLine(d, _plan(null, perDay: fullWorkDaySeconds)),
+        'Yetişmek için günde 8 sa yeter.',
+      );
+      expect(
+        chartLateLine(d, _plan(119 * 60, perDay: 88 * 60)),
+        'Yetişmek için günde 1 sa 59 dk yeter.',
+        reason: 'today\'s share first, as the card says "Bugün 1 sa 59 dk"',
+      );
+      // Off day: the requirement per study day, not per calendar day.
+      expect(
+        chartLateLine(d, _plan(null, perDay: 210 * 60)),
+        'Yetişmek için günde 3 sa 30 dk yeter.',
+      );
+      expect(chartLateLine(d, _plan(60, perDay: 0)), isNotNull);
+      expect(chartLateLine(d, _plan(null, perDay: 0)), isNull);
+      expect(
+        chartLateLine(d, _plan(60 * 60, perDay: 60 * 60, hasDeadline: false)),
+        isNull,
+      );
     });
 
     test('late with the deadline passed: no late line', () {
@@ -262,7 +333,7 @@ void main() {
         daysEarly: -162,
       );
       expect(chartBigLine(d), '12 Mayıs · 162 gün geç');
-      expect(chartLateLine(d), isNull);
+      expect(chartLateLine(d, null), isNull);
     });
 
     test('on time', () {
@@ -273,7 +344,7 @@ void main() {
         required: 3000,
       );
       expect(chartBigLine(d), '12 Mayıs · tam zamanında');
-      expect(chartLateLine(d), isNull);
+      expect(chartLateLine(d, null), isNull);
     });
 
     test('no deadline', () {
@@ -330,6 +401,25 @@ void main() {
       expect(chartSubLine(d), 'Tahmin için birkaç gün daha çalış.');
     });
 
+    test('far arrivals carry the year, like the goal card', () {
+      final d = _data(
+        target: _certificate(CertificateKind.usta),
+        projected: const LocalDay(2027, 11, 5),
+        slow: const LocalDay(2029, 1, 3),
+        fast: const LocalDay(2027, 9, 9),
+        hasFan: true,
+      );
+      expect(chartBigLine(d), '5 Kasım 2027');
+      expect(
+        chartSubLine(d),
+        'Son 28 günün ortalaması 52 dk/gün. Yavaş haftalarınla Ocak 2029, '
+        'hızlı haftalarınla 9 Eylül.',
+      );
+      // Within 300 days: no year.
+      final near = _data(projected: _today.addDays(300));
+      expect(chartBigLine(near), '6 Ekim');
+    });
+
     test('no recent work', () {
       final d = _data(pace: 0, noRecentWork: true);
       expect(chartBigLine(d), isNull);
@@ -366,6 +456,9 @@ void main() {
       expect(todayLabel(d), '7,5 sa');
       expect(shortDayMonth(const LocalDay(2027, 5, 12)), '12 May');
       expect(shortDayMonth(const LocalDay(2027, 8, 3)), '3 Ağu');
+      // The year appears beyond 300 days from today.
+      expect(shortDayMonth(_today.addDays(300), today: _today), '6 Eki');
+      expect(shortDayMonth(_today.addDays(301), today: _today), '7 Eki 2027');
     });
   });
 
@@ -536,12 +629,13 @@ void main() {
           data: late,
           range: ChartRange.all,
           onRange: (_) {},
+          plan: _latePlan,
           onExtendDeadline: () => extended++,
         ),
       );
       expect(find.text(chartBigLine(late)!), findsOneWidget);
       expect(chartBigLine(late), endsWith('gün geç'));
-      expect(find.text(chartLateLine(late)!), findsOneWidget);
+      expect(find.text(chartLateLine(late, _latePlan)!), findsOneWidget);
       await t.tap(find.text('Tarihi uzat'));
       expect(extended, 1);
     });
@@ -662,6 +756,7 @@ void main() {
           data: d,
           range: ChartRange.all,
           onRange: (_) {},
+          plan: _latePlan,
           onExtendDeadline: () {},
         ),
         height: 620,

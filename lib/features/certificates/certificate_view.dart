@@ -147,7 +147,7 @@ class _Content extends StatelessWidget {
             ),
             const Padding(
               padding: EdgeInsets.only(right: 6),
-              child: CertificateSeal(letter: 'M', size: 54),
+              child: CertificateSeal(mark: 'M', size: 54),
             ),
           ],
         ),
@@ -192,7 +192,7 @@ class _Seals extends StatelessWidget {
           child: Column(
             spacing: 5,
             children: [
-              CertificateSeal(letter: hiddenTierMark(s.tier), size: 34),
+              CertificateSeal(mark: hiddenTierMark(s.tier), size: 34),
               Text(sealLine(s), textAlign: TextAlign.center, style: _serh),
             ],
           ),
@@ -204,9 +204,10 @@ class _Seals extends StatelessWidget {
 /// A round gold seal with a scalloped rim and a dark mark, like gold
 /// pressed into the paper.
 class CertificateSeal extends StatelessWidget {
-  const CertificateSeal({super.key, required this.letter, required this.size});
+  const CertificateSeal({super.key, required this.mark, required this.size});
 
-  final String letter;
+  /// The short mark in the seal: a letter or a number such as "2,5".
+  final String mark;
   final double size;
 
   @override
@@ -216,7 +217,7 @@ class CertificateSeal extends StatelessWidget {
       painter: const _SealPainter(),
       child: Center(
         child: Text(
-          letter,
+          mark,
           textScaler: TextScaler.noScaling,
           style: MeskType.screenTitle.copyWith(
             fontSize: size * 0.46,

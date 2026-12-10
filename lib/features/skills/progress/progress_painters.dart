@@ -111,7 +111,9 @@ class CumulativeChartModel {
       planSeconds0: hasPlan ? t!.planStartSeconds : 0,
       deadlineX: x(deadline),
       projX: x(projected),
-      projLabel: projected == null ? null : shortDayMonth(projected),
+      projLabel: projected == null
+          ? null
+          : shortDayMonth(projected, today: d.today),
       hasFan: hasFan,
       fastX: hasFan ? x(d.fastDay) : null,
       slowX: hasFan && !d.slowOpen ? x(d.slowDay) : null,

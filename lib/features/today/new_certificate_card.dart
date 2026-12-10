@@ -47,7 +47,7 @@ class NewCertificateCard extends ConsumerWidget {
         spacing: 12,
         children: [
           CertificateSeal(
-            letter: unseen.length == 1
+            mark: unseen.length == 1
                 ? first.kind.shortName.characters.first
                 : 'M',
             size: 32,

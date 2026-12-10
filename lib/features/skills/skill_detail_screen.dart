@@ -26,13 +26,15 @@ import '../certificates/certificate_screen.dart';
 import '../entries/entry_form_screen.dart';
 import '../goals/extend_deadline.dart';
 import '../goals/goal_card.dart';
+import '../goals/goal_plan_providers.dart';
+import '../goals/pace_copy.dart';
 import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
 import 'activity_heatmap.dart';
 import 'progress/progress_card.dart';
 
 /// The skill screen (§5.12): level and progress, real and experience time,
-/// goal, links, next title, weekly chart, entries and level achievements.
+/// goal, links, next level, weekly chart, entries and level achievements.
 class SkillDetailScreen extends ConsumerWidget {
   const SkillDetailScreen({super.key, required this.skillId});
 
@@ -344,7 +346,6 @@ class _LevelCard extends StatelessWidget {
   }
 }
 
-/// The active goal's card, or a prompt to set a goal (§5.10).
 /// The chosen chart range of each skill page; kept while the app runs only.
 class ChartRangeNotifier extends Notifier<ChartRange> {
   ChartRangeNotifier(this.skillId);
@@ -373,9 +374,21 @@ class _ProgressCards extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(progressChartProvider(skillId)).value;
     if (data == null) return const SizedBox.shrink();
-    final goal = data.target?.kind == ChartTargetKind.goal
-        ? ref.watch(skillViewProvider(skillId)).value?.activeGoal
+    final view = data.target?.kind == ChartTargetKind.goal
+        ? ref.watch(skillViewProvider(skillId)).value
         : null;
+    final goal = view?.activeGoal;
+    final plan = goal == null || (view?.goal?.expired ?? false)
+        ? null
+        : ref.watch(goalPlanProvider(goal.id)).value?.plan;
+    // The goal card below offers "Tarihi uzat" itself in these cases.
+    final cardExtends =
+        goal != null &&
+        goalCardShowsExtend(
+          expired: view?.goal?.expired ?? false,
+          hasDeadline: goal.deadline != null,
+          plan: plan,
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -384,7 +397,8 @@ class _ProgressCards extends ConsumerWidget {
           range: ref.watch(chartRangeProvider(skillId)),
           onRange: (r) =>
               ref.read(chartRangeProvider(skillId).notifier).choose(r),
-          onExtendDeadline: goal == null
+          plan: plan,
+          onExtendDeadline: goal == null || cardExtends
               ? null
               : () => extendGoalDeadline(context, ref, goal),
         ),
@@ -396,6 +410,7 @@ class _ProgressCards extends ConsumerWidget {
   }
 }
 
+/// The active goal's card, or a prompt to set a goal (§5.10).
 class _GoalArea extends StatelessWidget {
   const _GoalArea({required this.view});
 

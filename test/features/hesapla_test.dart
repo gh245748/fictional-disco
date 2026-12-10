@@ -96,7 +96,7 @@ void main() {
       expect(find.text('Deneme'), findsOneWidget);
       // 30 min x 5 days = 9000 s a week; Sv. 11 is 3081 s away (3 days),
       // Çıraklık (Sv. 25, 122343 s) 106343 s away: 83 days -> 12 February.
-      expect(find.text('Sv. 11 · 5 saat'), findsOneWidget);
+      expect(find.text('Sv. 11 · 5,3 saat'), findsOneWidget);
       expect(find.text('Çıraklık Belgesi'), findsOneWidget);
       expect(find.textContaining('12 Şubat'), findsOneWidget);
       // Nothing tracked in 28 days: the default is named as such and there

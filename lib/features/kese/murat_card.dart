@@ -117,7 +117,7 @@ class MuratCard extends StatelessWidget {
                         ),
                         const Padding(
                           padding: EdgeInsets.only(right: 6),
-                          child: CertificateSeal(letter: 'M', size: 54),
+                          child: CertificateSeal(mark: 'M', size: 54),
                         ),
                       ],
                     ),

@@ -186,7 +186,7 @@ List<Milestone> forwardMilestones({
         xp: xp,
         certificate: c,
         label: c == CertificateKind.usta
-            ? '${c.title} · ${xp ~/ 3600} saat'
+            ? '${c.title} · ${levelHoursLabel(c.level)}'
             : c.title,
       ),
     );

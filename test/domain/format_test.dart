@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/format.dart';
 
 void main() {
@@ -91,5 +92,30 @@ void main() {
     expect(formatDayMonth(DateTime(2026, 11, 21)), '21 Kasım');
     expect(formatWeekday(DateTime(2026, 11, 21)), 'Cumartesi');
     expect(formatDate(DateTime(2026, 11, 21)), '21 Kasım 2026');
+  });
+
+  group('formatArrivalDate', () {
+    const today = LocalDay(2026, 12, 10);
+    String f(int days) => formatArrivalDate(today.addDays(days), today);
+
+    test('within 300 days: day and month', () {
+      expect(f(0), '10 Aralık');
+      expect(f(299), '5 Ekim');
+      expect(f(300), '6 Ekim');
+    });
+
+    test('301 to 730 days: with the year', () {
+      expect(f(301), '7 Ekim 2027');
+      expect(f(730), '9 Aralık 2028');
+    });
+
+    test('beyond 730 days: month and year', () {
+      expect(f(731), 'Aralık 2028');
+      expect(f(1800), 'Kasım 2031');
+    });
+
+    test('a day in the past keeps day and month', () {
+      expect(f(-20), '20 Kasım');
+    });
   });
 }

@@ -168,7 +168,7 @@ class _KarneBody extends StatelessWidget {
             const SizedBox(height: 20),
             Center(
               child: CertificateSeal(
-                letter: k.seal.label.characters.first,
+                mark: k.seal.label.characters.first,
                 size: 72,
               ),
             ),

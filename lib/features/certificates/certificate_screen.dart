@@ -161,7 +161,7 @@ class CertificateRow extends ConsumerWidget {
             spacing: 12,
             children: [
               CertificateSeal(
-                letter: c.kind.shortName.characters.first,
+                mark: c.kind.shortName.characters.first,
                 size: 30,
               ),
               Expanded(

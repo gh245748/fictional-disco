@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/views.dart';
 import '../../domain/format.dart';
 import '../../ui/theme.dart';
@@ -88,6 +89,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
     if (goal == null || status == null) return const SizedBox.shrink();
     final deadline = goal.deadline;
     final projected = status.projectedDay;
+    final todayDay = ref.watch(todayProvider).value;
     final plan = status.expired
         ? null
         : ref.watch(goalPlanProvider(goal.id)).value?.plan;
@@ -123,7 +125,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
           Text(
             projected == null
                 ? 'Bu hızla tahmin yok'
-                : 'Bu hızla ${formatDayMonth(projected.toDateTime())}',
+                : 'Bu hızla ${todayDay == null ? formatDayMonth(projected.toDateTime()) : formatArrivalDate(projected, todayDay)}',
             style: MeskType.caption,
           ),
           if (status.expired)
@@ -143,7 +145,11 @@ class _GoalCardState extends ConsumerState<GoalCard> {
               ],
             )
           else ...[
-            if (plan != null && plan.catchUpHard && deadline != null)
+            if (goalCardShowsExtend(
+              expired: false,
+              hasDeadline: deadline != null,
+              plan: plan,
+            ))
               Align(
                 alignment: Alignment.centerLeft,
                 child: MeskTextButton(

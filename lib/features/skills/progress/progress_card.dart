@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/day.dart';
+import '../../../domain/goal_plan.dart';
 import '../../../domain/progress_chart.dart';
 import '../../../ui/theme.dart';
 import '../../../ui/widgets/buttons.dart';
@@ -45,6 +46,7 @@ class ProgressCard extends StatelessWidget {
     required this.data,
     required this.range,
     required this.onRange,
+    this.plan,
     this.onExtendDeadline,
   });
 
@@ -52,15 +54,20 @@ class ProgressCard extends StatelessWidget {
   final ChartRange range;
   final ValueChanged<ChartRange> onRange;
 
-  /// "Tarihi uzat" under the late line; no button when null.
+  /// The goal's weekly plan, the source of the late line's figure; no late
+  /// line without it.
+  final GoalWeekPlan? plan;
+
+  /// "Tarihi uzat" under a late arrival; no button when null (also when the
+  /// goal card on the page already offers it).
   final VoidCallback? onExtendDeadline;
 
   @override
   Widget build(BuildContext context) {
     final model = CumulativeChartModel.of(data, chartStart(data, range));
     final big = chartBigLine(data);
-    final late = chartLateLine(data);
-    final extend = onExtendDeadline;
+    final late = chartLateLine(data, plan);
+    final extend = (data.daysEarly ?? 0) < 0 ? onExtendDeadline : null;
     return MeskCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,17 +121,16 @@ class ProgressCard extends StatelessWidget {
               if (model.hasFan) (LegendMark.fill, 'Aralık'),
             ]),
           ),
-          if (late != null) ...[
+          if (late != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(late, style: MeskType.body14),
             ),
-            if (extend != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: MeskTextButton('Tarihi uzat', onPressed: extend),
-              ),
-          ],
+          if (extend != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: MeskTextButton('Tarihi uzat', onPressed: extend),
+            ),
         ],
       ),
     );

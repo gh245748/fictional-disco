@@ -75,8 +75,27 @@ void main() {
     expect(levelHoursLabel(1), '0 dk');
     expect(levelHoursLabel(2), '12 dk');
     expect(levelHoursLabel(4), '46 dk');
-    expect(levelHoursLabel(5), '1 saat');
+    expect(levelHoursLabel(5), '1,1 saat');
     expect(levelHoursLabel(50), '183 saat');
     expect(levelHoursLabel(99), '1.000 saat');
+  });
+
+  test('levelHoursLabel: one decimal under 10 hours, whole from 10', () {
+    expect(levelHoursLabel(6), '1,6 saat');
+    for (var l = 1; l < 99; l++) {
+      final h = thresholdSeconds(l) / 3600;
+      if (h >= 9.95) continue;
+      expect(levelHoursLabel(l), matches(RegExp(r'^(\d+ dk|\d,\d saat)$')));
+    }
+    final firstWhole = [
+      for (var l = 1; l <= 99; l++)
+        if (thresholdSeconds(l) >= 10 * 3600) l,
+    ].first;
+    expect(levelHoursLabel(firstWhole), matches(RegExp(r'^\d+ saat$')));
+  });
+
+  test('levelHoursLabel: no two levels up to Sv. 30 read alike', () {
+    final labels = [for (var l = 1; l <= 30; l++) levelHoursLabel(l)];
+    expect(labels.toSet(), hasLength(labels.length), reason: '$labels');
   });
 }

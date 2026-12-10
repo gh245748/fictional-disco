@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'day.dart';
+
 /// Turkish-aware uppercase (i -> İ, ı -> I).
 String trUpper(String s) =>
     s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
@@ -76,6 +78,17 @@ String formatDayMonth(DateTime local) =>
 
 /// "21 Kasım 2026". Requires `initializeDateFormatting('tr')`.
 String formatDate(DateTime local) => DateFormat('d MMMM y', 'tr').format(local);
+
+/// The arrival date counted from [today]: "12 Mayıs" within 300 days,
+/// "12 Mayıs 2027" up to 730 days, "Mayıs 2028" beyond. Requires
+/// `initializeDateFormatting('tr')`.
+String formatArrivalDate(LocalDay day, LocalDay today) {
+  final away = today.daysUntil(day);
+  final date = day.toDateTime();
+  if (away > 730) return formatMonthYear(date);
+  if (away > 300) return formatDate(date);
+  return formatDayMonth(date);
+}
 
 /// Short weekday names, Monday first (index = `weekday - 1`).
 const weekdayShortNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];

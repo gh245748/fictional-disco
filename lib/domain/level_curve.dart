@@ -188,11 +188,15 @@ double hiddenTierProgress(int xp) {
 /// Levels that get a milestone celebration (spec Ek A, starred rows).
 const Set<int> milestoneLevels = {10, 25, 50, 75, 99};
 
-/// What a level needs in total, e.g. "12 dk" under an hour, otherwise whole
-/// hours with "." thousands: "183 saat", "1.000 saat".
+/// What a level needs in total: "12 dk" under an hour, one decimal with a
+/// comma under 10 hours ("1,2 saat"), otherwise whole hours with "."
+/// thousands: "183 saat", "1.000 saat".
 String levelHoursLabel(int level) {
   final seconds = thresholdSeconds(level);
   if (seconds < 3600) return '${seconds ~/ 60} dk';
+  final tenths = (seconds / 360).round();
+  if (tenths < 100) return '${tenths ~/ 10},${tenths % 10} saat';
+  if (seconds < 10 * 3600) return '10 saat';
   final hours = '${seconds ~/ 3600}'.replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+$)'),
     (_) => '.',

@@ -24,6 +24,15 @@ String paceLine(GoalWeekPlan plan) {
   };
 }
 
+/// Whether the goal card shows its own "Tarihi uzat": an expired goal, or a
+/// hard catch-up on a goal with a deadline. The progress chart skips its
+/// button when this is true, so the page never shows two.
+bool goalCardShowsExtend({
+  required bool expired,
+  required bool hasDeadline,
+  GoalWeekPlan? plan,
+}) => expired || (plan != null && plan.catchUpHard && hasDeadline);
+
 /// What is enough today, or why today has no share; null when there is
 /// nothing to say (a hard catch-up never claims an amount "yeter").
 String? suggestionLine(GoalWeekPlan plan) {
