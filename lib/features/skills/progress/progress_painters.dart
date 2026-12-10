@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/day.dart';
 import '../../../domain/format.dart';
 import '../../../domain/progress_chart.dart';
+import '../../../ui/pixel/pixel_canvas.dart';
 import '../../../ui/theme.dart';
 import 'progress_copy.dart';
 
@@ -47,7 +48,23 @@ abstract class InspectableChartPainter extends CustomPainter {
   /// Where the labels land at [size], without painting anywhere.
   @visibleForTesting
   ChartLabelRects debugLabelRects(Size size);
+
+  /// The cells the chart paints at [size], in paint order.
+  @visibleForTesting
+  List<PixelCell> debugCells(Size size);
 }
+
+/// One painted cell, as [PixelCanvas] records it.
+typedef PixelCell = ({int x, int y, Color color});
+
+/// The side of a chart cell in logical pixels.
+const double _cell = 3;
+
+/// The cell that holds the pixel [p].
+int _c(double p) => (p / _cell).floor();
+
+/// The cell corner nearest to the pixel [p].
+int _corner(double p) => (p / _cell).round();
 
 // ---------------------------------------------------------------------------
 // Models: pixel-independent.
@@ -248,19 +265,13 @@ class DailyChartModel {
 // Drawing helpers.
 
 const TextStyle _axisStyle = TextStyle(
-  fontFamily: MeskType.sans,
-  fontWeight: FontWeight.w500,
-  fontSize: 11,
+  fontFamily: MeskType.mono,
+  fontSize: 14,
+  height: 1,
   color: MeskColors.muted,
 );
-final TextStyle _todayStyle = _axisStyle.copyWith(
-  fontWeight: FontWeight.w600,
-  color: MeskColors.text,
-);
-final TextStyle _markStyle = _axisStyle.copyWith(
-  fontWeight: FontWeight.w700,
-  color: MeskColors.accent,
-);
+final TextStyle _todayStyle = _axisStyle.copyWith(color: MeskColors.text);
+final TextStyle _markStyle = _axisStyle.copyWith(color: MeskColors.accent);
 
 /// A label with a halo in the card colour, so lines under it stay apart.
 class _Label {
@@ -344,22 +355,6 @@ Rect? _place(
   return null;
 }
 
-/// [source] cut into [dash]-long pieces [gap] apart.
-Path _dashed(Path source, double dash, double gap) {
-  final out = Path();
-  for (final metric in source.computeMetrics()) {
-    var d = 0.0;
-    while (d < metric.length) {
-      out.addPath(
-        metric.extractPath(d, math.min(d + dash, metric.length)),
-        Offset.zero,
-      );
-      d += dash + gap;
-    }
-  }
-  return out;
-}
-
 /// Runs [paint] on a throwaway canvas.
 ChartLabelRects _dryRun(ChartLabelRects Function(Canvas) paint) {
   final recorder = ui.PictureRecorder();
@@ -368,9 +363,14 @@ ChartLabelRects _dryRun(ChartLabelRects Function(Canvas) paint) {
   return rects;
 }
 
-Path _line(Offset a, Offset b) => Path()
-  ..moveTo(a.dx, a.dy)
-  ..lineTo(b.dx, b.dy);
+/// Runs [paint] on a throwaway canvas and returns the cells it recorded.
+List<PixelCell> _dryCells(void Function(Canvas, List<PixelCell> sink) paint) {
+  final recorder = ui.PictureRecorder();
+  final sink = <PixelCell>[];
+  paint(Canvas(recorder), sink);
+  recorder.endRecording().dispose();
+  return sink;
+}
 
 /// Y-axis labels right-aligned left of the plot, each centred on its
 /// value, plus x-axis labels centred under their ticks, skipped when they
@@ -390,27 +390,36 @@ class _Axes {
 
   (List<Rect>, List<Rect>) paint(
     Canvas canvas,
+    PixelCanvas pc,
     Rect plot,
     Size size,
     double Function(double) y,
     double Function(double) x,
   ) {
-    final grid = Paint()
-      ..color = MeskColors.surfaceBorder
-      ..strokeWidth = 1;
     final yRects = <Rect>[];
     for (final (label, v) in yLabels) {
       final py = y(v);
-      canvas.drawLine(Offset(plot.left, py), Offset(plot.right, py), grid);
-      final s = label.size;
-      final r = Rect.fromLTWH(
-        plot.left - 6 - s.width,
-        py - s.height / 2,
-        s.width,
-        s.height,
+      pc.dotted(
+        _c(plot.left),
+        _c(py),
+        _c(plot.right) - 1,
+        _c(py),
+        MeskColors.frameMuted,
+        every: 3,
       );
-      label.paint(canvas, r.topLeft);
-      yRects.add(r);
+      final s = label.size;
+      yRects.add(
+        Rect.fromLTWH(
+          plot.left - 6 - s.width,
+          py - s.height / 2,
+          s.width,
+          s.height,
+        ),
+      );
+    }
+    pc.flush();
+    for (var i = 0; i < yRects.length; i++) {
+      yLabels[i].$1.paint(canvas, yRects[i].topLeft);
     }
     final xRects = <Rect>[];
     var lastRight = double.negativeInfinity;
@@ -498,12 +507,18 @@ class CumulativeChartPainter extends InspectableChartPainter {
   @override
   ChartLabelRects debugLabelRects(Size size) => _dryRun((c) => _paint(c, size));
 
-  ChartLabelRects _paint(Canvas canvas, Size size) {
+  @override
+  List<PixelCell> debugCells(Size size) =>
+      _dryCells((c, sink) => _paint(c, size, sink));
+
+  ChartLabelRects _paint(Canvas canvas, Size size, [List<PixelCell>? sink]) {
     final (:plot, :axes) = _frame(size);
     double x(num d) => _x(plot, d);
     double y(num s) => _y(plot, s);
+    final pc = PixelCanvas(canvas, cell: _cell, record: sink != null);
     final (yRects, xRects) = axes.paint(
       canvas,
+      pc,
       plot,
       size,
       (v) => y(v),
@@ -512,6 +527,8 @@ class CumulativeChartPainter extends InspectableChartPainter {
     final m = model;
     final target = m.target;
     final today = Offset(x(m.todayX), y(m.history.last));
+    int cx(num d) => _c(x(d));
+    int cy(num s) => _c(y(s));
 
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(plot.left, 0, plot.right, plot.bottom + 1));
@@ -519,157 +536,114 @@ class CumulativeChartPainter extends InspectableChartPainter {
     // Deadline and plan.
     final deadlineX = m.deadlineX;
     if (deadlineX != null && deadlineX <= m.spanDays) {
-      final dx = x(deadlineX);
-      canvas.drawPath(
-        _dashed(_line(Offset(dx, plot.top), Offset(dx, plot.bottom)), 2, 3),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = MeskColors.heat2,
+      pc.dotted(
+        cx(deadlineX),
+        _c(plot.top),
+        cx(deadlineX),
+        _c(plot.bottom) - 1,
+        MeskColors.heat2,
       );
     }
     if (m.hasPlan) {
-      canvas.drawPath(
-        _dashed(
-          _line(
-            Offset(x(m.planX0!), y(m.planSeconds0)),
-            Offset(x(deadlineX!), y(target!)),
-          ),
-          1.5,
-          3.5,
-        ),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = MeskColors.muted,
+      pc.dotted(
+        cx(m.planX0!),
+        cy(m.planSeconds0),
+        cx(deadlineX!),
+        cy(target!),
+        MeskColors.info,
       );
     }
 
     // The fan.
     if (m.hasFan && target != null) {
-      final fast = Offset(x(m.fastX!), y(target));
       final slowX = m.slowX;
-      final edge = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = MeskColors.giltDeep;
-      final wedge = Path()
-        ..moveTo(today.dx, today.dy)
-        ..lineTo(fast.dx, fast.dy);
-      Offset slowEnd;
+      final wedge = [
+        math.Point(_corner(today.dx), _corner(today.dy)),
+        math.Point(_corner(x(m.fastX!)), _corner(y(target))),
+      ];
       if (slowX != null) {
-        slowEnd = Offset(x(slowX), y(target));
-        wedge.lineTo(slowEnd.dx, slowEnd.dy);
+        wedge.add(math.Point(_corner(x(slowX)), _corner(y(target))));
       } else {
         // Open: the slow edge stays flat to the axis end.
-        slowEnd = Offset(plot.right, today.dy);
         wedge
-          ..lineTo(plot.right, y(target))
-          ..lineTo(slowEnd.dx, slowEnd.dy);
+          ..add(math.Point(_corner(plot.right), _corner(y(target))))
+          ..add(math.Point(_corner(plot.right), _corner(today.dy)));
       }
-      wedge.close();
-      canvas
-        ..drawPath(
-          wedge,
-          Paint()..color = MeskColors.accent.withValues(alpha: 0.16),
-        )
-        ..drawLine(today, fast, edge)
-        ..drawLine(today, slowEnd, edge);
+      pc.fillPolygon(wedge, MeskColors.info, dither: true);
     }
 
     // What has been collected.
-    final history = Path();
-    for (var i = 0; i < m.history.length; i++) {
-      final p = Offset(x(i), y(m.history[i]));
-      if (i == 0) {
-        history.moveTo(p.dx, p.dy);
-      } else {
-        history.lineTo(p.dx, p.dy);
-      }
-    }
-    final fill = Path.from(history)
-      ..lineTo(today.dx, plot.bottom)
-      ..lineTo(x(0), plot.bottom)
-      ..close();
-    canvas
-      ..drawPath(
-        fill,
-        Paint()..color = MeskColors.accent.withValues(alpha: 0.22),
-      )
-      ..drawPath(
-        history,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..strokeJoin = StrokeJoin.round
-          ..color = MeskColors.accent,
+    final fill = [
+      for (var i = 0; i < m.history.length; i++)
+        math.Point(_corner(x(i)), _corner(y(m.history[i]))),
+      math.Point(_corner(today.dx), _corner(plot.bottom)),
+      math.Point(_corner(x(0)), _corner(plot.bottom)),
+    ];
+    pc.fillPolygon(fill, MeskColors.heat1, dither: true);
+    for (var i = 1; i < m.history.length; i++) {
+      pc.line(
+        cx(i - 1),
+        cy(m.history[i - 1]),
+        cx(i),
+        cy(m.history[i]),
+        MeskColors.xp,
       );
+    }
 
     // The projection.
     final projX = m.projX;
     if (projX != null && target != null) {
-      canvas.drawPath(
-        _dashed(_line(today, Offset(x(projX), y(target))), 6, 4),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = MeskColors.accent,
+      pc.dotted(
+        _c(today.dx),
+        _c(today.dy),
+        cx(projX),
+        cy(target),
+        MeskColors.xp,
       );
     }
 
     // The target.
     if (target != null) {
-      canvas.drawLine(
-        Offset(plot.left, y(target)),
-        Offset(plot.right, y(target)),
-        Paint()
-          ..strokeWidth = 1
-          ..color = MeskColors.giltDeep,
+      pc.dotted(
+        _c(plot.left),
+        cy(target),
+        _c(plot.right),
+        cy(target),
+        MeskColors.text,
       );
     }
 
     // The inspect marker.
     final inspect = this.inspect;
     if (inspect != null && inspect >= 0 && inspect < m.history.length) {
-      final ix = x(inspect);
-      canvas
-        ..drawLine(
-          Offset(ix, plot.top),
-          Offset(ix, plot.bottom),
-          Paint()
-            ..strokeWidth = 1
-            ..color = MeskColors.muted.withValues(alpha: 0.7),
-        )
-        ..drawCircle(
-          Offset(ix, y(m.history[inspect])),
-          3,
-          Paint()..color = MeskColors.text,
-        );
+      pc.dotted(
+        cx(inspect),
+        _c(plot.top),
+        cx(inspect),
+        _c(plot.bottom) - 1,
+        MeskColors.muted,
+      );
+      _block(pc, Offset(x(inspect), y(m.history[inspect])), MeskColors.text);
     }
+    pc.flush();
     canvas.restore();
 
-    // Dots and their labels.
+    // Markers and their labels.
     final bounds = Rect.fromLTRB(plot.left, 0, size.width, plot.bottom);
     final marks = <Rect>[];
-    canvas.drawCircle(today, 4, Paint()..color = MeskColors.text);
+    _block(pc, today, MeskColors.text, halo: true);
     final todayText = _Label(m.todayText, _todayStyle, textScaler);
     final todayRect = _place(todayText.size, today, bounds, marks);
+    if (projX != null && target != null && projX <= m.spanDays) {
+      _block(pc, Offset(x(projX), y(target)), MeskColors.accent, halo: true);
+    }
+    pc.flush();
     if (todayRect != null) {
       todayText.paint(canvas, todayRect.topLeft);
       marks.add(todayRect);
     }
     if (projX != null && target != null && projX <= m.spanDays) {
       final arrival = Offset(x(projX), y(target));
-      canvas
-        ..drawCircle(arrival, 5, Paint()..color = MeskColors.accent)
-        ..drawCircle(
-          arrival,
-          5,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = MeskColors.surface,
-        );
       final text = _Label(m.projLabel!, _markStyle, textScaler);
       final r = _place(text.size, arrival, bounds, marks, gapX: 8);
       if (r != null) {
@@ -692,7 +666,21 @@ class CumulativeChartPainter extends InspectableChartPainter {
         marks.add(r);
       }
     }
+    sink?.addAll(pc.recorded);
     return ChartLabelRects(yAxis: yRects, xAxis: xRects, marks: marks);
+  }
+
+  /// A 2x2-cell marker centred on [p], on a black 4x4 halo when [halo].
+  static void _block(
+    PixelCanvas pc,
+    Offset p,
+    Color color, {
+    bool halo = false,
+  }) {
+    final x = _corner(p.dx) - 1;
+    final y = _corner(p.dy) - 1;
+    if (halo) pc.rect(x - 1, y - 1, 4, 4, MeskColors.bg);
+    pc.rect(x, y, 2, 2, color);
   }
 
   @override
@@ -769,7 +757,11 @@ class DailyChartPainter extends InspectableChartPainter {
   @override
   ChartLabelRects debugLabelRects(Size size) => _dryRun((c) => _paint(c, size));
 
-  ChartLabelRects _paint(Canvas canvas, Size size) {
+  @override
+  List<PixelCell> debugCells(Size size) =>
+      _dryCells((c, sink) => _paint(c, size, sink));
+
+  ChartLabelRects _paint(Canvas canvas, Size size, [List<PixelCell>? sink]) {
     final (:plot, :axes) = _frame(size);
     final inspect = this.inspect;
     final w = _slot(plot);
@@ -779,79 +771,67 @@ class DailyChartPainter extends InspectableChartPainter {
             DailyChartModel.maxMinutes *
             plot.height;
     double cx(num slot) => plot.left + slot * w;
-    final (yRects, xRects) = axes.paint(canvas, plot, size, y, (v) => cx(v));
+    final pc = PixelCanvas(canvas, cell: _cell, record: sink != null);
+    final (yRects, xRects) = axes.paint(
+      canvas,
+      pc,
+      plot,
+      size,
+      y,
+      (v) => cx(v),
+    );
 
-    final bar = Paint()..color = MeskColors.heat2;
-    final picked = Paint()..color = MeskColors.giltDeep;
-    final cap = Paint()
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round
-      ..color = MeskColors.muted;
+    final bottom = _c(plot.bottom);
     for (var s = 0; s < DailyChartModel.slots; s++) {
       final m = model.minutes[s];
       if (m == null || m <= 0) continue;
-      final left = cx(s) + w * 0.18;
-      final right = cx(s) + w * 0.82;
-      final top = y(m);
-      canvas.drawRRect(
-        RRect.fromLTRBAndCorners(
-          left,
-          top,
-          right,
-          plot.bottom,
-          topLeft: const Radius.circular(1.5),
-          topRight: const Radius.circular(1.5),
-        ),
-        s == inspect ? picked : bar,
+      final x0 = _corner(cx(s + 0.15));
+      final x1 = math.max(x0 + 1, _corner(cx(s + 0.85)));
+      final top = math.min(_c(y(m)), bottom - 1);
+      pc.rect(
+        x0,
+        top,
+        x1 - x0,
+        bottom - top,
+        s == inspect ? MeskColors.text : MeskColors.xp,
       );
       if (m > DailyChartModel.maxMinutes) {
-        canvas.drawLine(
-          Offset(left - 1, top - 3.5),
-          Offset(right + 1, top - 3.5),
-          cap,
-        );
+        pc.rect(x0 - 1, top - 2, x1 - x0 + 2, 1, MeskColors.muted);
       }
     }
 
     if (inspect != null) {
-      final ix = cx(inspect + 0.5);
-      canvas.drawLine(
-        Offset(ix, plot.top),
-        Offset(ix, plot.bottom),
-        Paint()
-          ..strokeWidth = 1
-          ..color = MeskColors.muted.withValues(alpha: 0.7),
-      );
+      final ix = _c(cx(inspect + 0.5));
+      pc.dotted(ix, _c(plot.top), ix, bottom - 1, MeskColors.muted);
     }
 
-    final average = Path();
-    var started = false;
+    int? lastX;
+    int? lastY;
     for (var s = 0; s < DailyChartModel.slots; s++) {
       final a = model.average[s];
       if (a == null) continue;
-      final p = Offset(cx(s + 0.5), y(a));
-      if (started) {
-        average.lineTo(p.dx, p.dy);
-      } else {
-        average.moveTo(p.dx, p.dy);
-        started = true;
-      }
+      final px = _c(cx(s + 0.5));
+      final py = _c(y(a));
+      if (lastX != null) pc.line(lastX, lastY!, px, py, MeskColors.accent);
+      lastX = px;
+      lastY = py;
     }
-    canvas.drawPath(
-      average,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = MeskColors.accent,
-    );
 
     final marks = <Rect>[];
     final lastAverage = model.average.last;
     if (lastAverage != null) {
       final last = Offset(cx(DailyChartModel.slots - 0.5), y(lastAverage));
-      canvas.drawCircle(last, 3.5, Paint()..color = MeskColors.accent);
+      pc.rect(
+        _corner(last.dx) - 1,
+        _corner(last.dy) - 1,
+        2,
+        2,
+        MeskColors.accent,
+      );
+    }
+    pc.flush();
+    if (lastAverage != null) {
+      final last = Offset(cx(DailyChartModel.slots - 0.5), y(lastAverage));
       final text = _Label(model.lastLabel, _markStyle, textScaler);
       final r = _place(
         text.size,
@@ -864,6 +844,7 @@ class DailyChartPainter extends InspectableChartPainter {
         marks.add(r);
       }
     }
+    sink?.addAll(pc.recorded);
     return ChartLabelRects(yAxis: yRects, xAxis: xRects, marks: marks);
   }
 

@@ -18,10 +18,10 @@ Color _heatColor(int level) => switch (level) {
   2 => MeskColors.heat2,
   3 => MeskColors.heat3,
   4 => MeskColors.heat4,
-  _ => MeskColors.track,
+  _ => MeskColors.heat0,
 };
 
-/// Weeks × 7 days of tracked time, five gold tones, today outlined; tapping
+/// Weeks × 7 days of tracked time, five green tones, today outlined; tapping
 /// a day shows its date and duration in a SnackBar. Build the data with
 /// `trackedByDay`.
 class ActivityHeatmap extends StatelessWidget {
@@ -37,7 +37,7 @@ class ActivityHeatmap extends StatelessWidget {
   final int weeks;
 
   static const double cell = 14;
-  static const double gap = 3;
+  static const double gap = 2;
   static const double _labelWidth = 30;
   static const double _monthHeight = 16;
 
@@ -72,7 +72,7 @@ class ActivityHeatmap extends StatelessWidget {
     final months = _months(first);
     const pitch = cell + gap;
     // Tiny labels keep their size; they would clip at large text scales.
-    final label = MeskType.caption.copyWith(fontSize: 10, height: 1);
+    final label = MeskType.caption.copyWith(fontSize: 14, height: 1);
     return MediaQuery.withNoTextScaling(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,9 +153,8 @@ class ActivityHeatmap extends StatelessWidget {
               height: cell,
               decoration: BoxDecoration(
                 color: _heatColor(level),
-                borderRadius: BorderRadius.circular(3),
                 border: isToday
-                    ? Border.all(color: MeskColors.text, width: 1.5)
+                    ? Border.all(color: MeskColors.text, width: 2)
                     : null,
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/stat_calc.dart';
 import '../../domain/stats.dart';
+import '../pixel/pixel_canvas.dart';
 import '../theme.dart';
 
 /// Hexagonal stat radar (spec §5.6): axes clockwise from Zihin at the top,
@@ -55,65 +56,58 @@ class _RadarPainter extends CustomPainter {
   /// Geometry of the mockup's 110-unit viewBox.
   static const double _box = 110;
   static const double _radius = 46;
-  static const Color _outerGrid = Color(0xFF302D29);
+  static const double _cell = 2;
 
   @override
   void paint(Canvas canvas, Size size) {
     final k = size.shortestSide / _box;
-    final center = size.center(Offset.zero);
-    final r = _radius * k;
+    final r = _radius * k / _cell;
+    final c = size.shortestSide / 2 / _cell;
+    final pc = PixelCanvas(canvas, cell: _cell);
 
-    Offset vertex(int i, double fraction) {
+    math.Point<int> vertex(int i, double fraction) {
       final angle = -math.pi / 2 + i * math.pi / 3;
-      return center + Offset(math.cos(angle), math.sin(angle)) * (r * fraction);
+      return math.Point(
+        (c + math.cos(angle) * r * fraction).round(),
+        (c + math.sin(angle) * r * fraction).round(),
+      );
     }
 
-    Path polygon(double Function(int i) fraction) {
-      final path = Path()
-        ..moveTo(vertex(0, fraction(0)).dx, vertex(0, fraction(0)).dy);
-      for (var i = 1; i < radarOrder.length; i++) {
-        final p = vertex(i, fraction(i));
-        path.lineTo(p.dx, p.dy);
+    void outline(double Function(int i) fraction, Color color) {
+      for (var i = 0; i < radarOrder.length; i++) {
+        final a = vertex(i, fraction(i));
+        final b = vertex((i + 1) % radarOrder.length, fraction(i + 1));
+        pc.line(a.x, a.y, b.x, b.y, color);
       }
-      return path..close();
     }
 
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = k;
-    canvas
-      ..drawPath(polygon((_) => 1), line..color = _outerGrid)
-      ..drawPath(polygon((_) => 0.5), line..color = MeskColors.surfaceBorder);
+    final centre = math.Point(c.round(), c.round());
+    outline((_) => 1, MeskColors.frameMuted);
+    outline((_) => 0.5, MeskColors.frameMuted);
     for (var i = 0; i < radarOrder.length; i++) {
-      canvas.drawLine(center, vertex(i, 1), line);
+      final v = vertex(i, 1);
+      pc.dotted(centre.x, centre.y, v.x, v.y, MeskColors.frameMuted);
     }
 
     final scale = radarScale([for (final s in radarOrder) values[s] ?? 0]);
-    double fraction(int i) => radarRadius(values[radarOrder[i]] ?? 0, scale);
-    final shape = polygon(fraction);
-    canvas
-      ..drawPath(
-        shape,
-        Paint()..color = MeskColors.accent.withValues(alpha: 0.15),
-      )
-      ..drawPath(
-        shape,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4 * k
-          ..strokeJoin = StrokeJoin.round
-          ..color = MeskColors.accent,
-      );
+    double fraction(int i) =>
+        radarRadius(values[radarOrder[i % radarOrder.length]] ?? 0, scale);
+    pc.fillPolygon(
+      [for (var i = 0; i < radarOrder.length; i++) vertex(i, fraction(i))],
+      MeskColors.xp,
+      dither: true,
+    );
+    outline(fraction, MeskColors.xp);
 
     final top = highest;
     if (top != null) {
-      final i = radarOrder.indexOf(top);
-      canvas.drawCircle(
-        vertex(i, fraction(i)),
-        2.5 * k,
-        Paint()..color = MeskColors.accent,
+      final p = vertex(
+        radarOrder.indexOf(top),
+        fraction(radarOrder.indexOf(top)),
       );
+      pc.rect(p.x - 1, p.y - 1, 2, 2, MeskColors.accent);
     }
+    pc.flush();
   }
 
   @override

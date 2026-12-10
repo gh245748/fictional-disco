@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/finance/terazi.dart';
+import '../../ui/pixel/pixel_canvas.dart';
 import '../../ui/theme.dart';
 
 /// How far the beam tips for a verdict: Değer pulls the right pan down,
@@ -32,8 +33,8 @@ class TeraziScale extends StatelessWidget {
   );
 }
 
-/// A line-drawn balance: a post on a stepped base, a beam pivoting on a
-/// gold finial and two pans hanging level from the beam's ends. [tilt] runs
+/// A pixel-sprite balance: a post on a stepped base, a beam pivoting on a
+/// square finial and two pans hanging level from the beam's ends. [tilt] runs
 /// from −1 (left pan down) to 1 (right pan down).
 class ScalePainter extends CustomPainter {
   const ScalePainter({required this.tilt});
@@ -43,59 +44,55 @@ class ScalePainter extends CustomPainter {
   /// The beam's angle at full tilt.
   static const double maxAngle = 14 * math.pi / 180;
 
+  static const double _cell = 3;
+
+  static const List<String> _bowl = [
+    '#################',
+    '.###############.',
+    '..#############..',
+    '....#########....',
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..color = MeskColors.accent;
-    final thin = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = MeskColors.giltDeep;
-    final w = size.width;
-    final h = size.height;
-    final pivot = Offset(w / 2, h * 0.22);
-    final baseY = h - 2;
+    final pc = PixelCanvas(canvas, cell: _cell);
+    const gold = MeskColors.accent;
+    const string = MeskColors.frameMuted;
+    final w = size.width / _cell;
+    final h = size.height / _cell;
+    final cx = (w / 2).floor();
+    final pivot = (x: cx, y: (h * 0.22).round());
+    final baseY = h.floor() - 1;
 
     // Post and stepped base.
-    canvas.drawLine(pivot, Offset(w / 2, baseY - 6), line);
-    canvas.drawLine(Offset(w / 2 - 22, baseY), Offset(w / 2 + 22, baseY), line);
-    canvas.drawLine(
-      Offset(w / 2 - 12, baseY - 6),
-      Offset(w / 2 + 12, baseY - 6),
-      line,
-    );
+    pc.rect(cx, pivot.y, 2, baseY - 2 - pivot.y, gold);
+    pc.rect(cx - 6, baseY - 2, 14, 2, gold);
+    pc.rect(cx - 11, baseY, 24, 1, gold);
 
     // The beam, rotated about the pivot.
-    final half = w * 0.5 - 26;
+    final half = w / 2 - 9;
     final angle = tilt.clamp(-1.2, 1.2) * maxAngle;
-    final dir = Offset(math.cos(angle), math.sin(angle));
-    final left = pivot - dir * half;
-    final right = pivot + dir * half;
-    canvas.drawLine(left, right, line);
+    final dx = math.cos(angle) * half;
+    final dy = math.sin(angle) * half;
+    final left = (x: (cx - dx).round(), y: (pivot.y - dy).round());
+    final right = (x: (cx + dx).round(), y: (pivot.y + dy).round());
+    pc.line(left.x, left.y, right.x, right.y, gold);
+    pc.line(left.x, left.y + 1, right.x, right.y + 1, gold);
 
+    final drop = (h * 0.42).round();
     for (final end in [left, right]) {
-      canvas.drawCircle(end, 2, Paint()..color = MeskColors.accent);
-      _pan(canvas, end, h * 0.42, line, thin);
+      pc.rect(end.x - 1, end.y - 1, 3, 3, gold);
+      final rim = end.y + drop;
+      pc.line(end.x, end.y, end.x - 8, rim, string);
+      pc.line(end.x, end.y, end.x + 8, rim, string);
+      pc.bitmap(_bowl, end.x - 8, rim, gold);
     }
 
     // The finial over the pivot.
-    canvas.drawCircle(pivot, 4.5, Paint()..color = MeskColors.accent);
-    canvas.drawCircle(pivot, 1.6, Paint()..color = MeskColors.bg);
-  }
-
-  /// A pan hanging [drop] below [hook] on two strings.
-  void _pan(Canvas canvas, Offset hook, double drop, Paint line, Paint thin) {
-    const halfWidth = 24.0;
-    final rimY = hook.dy + drop;
-    canvas.drawLine(hook, Offset(hook.dx - halfWidth, rimY), thin);
-    canvas.drawLine(hook, Offset(hook.dx + halfWidth, rimY), thin);
-    final bowl = Path()
-      ..moveTo(hook.dx - halfWidth, rimY)
-      ..quadraticBezierTo(hook.dx, rimY + 16, hook.dx + halfWidth, rimY);
-    canvas.drawPath(bowl, line);
+    pc.rect(cx - 1, pivot.y - 2, 4, 5, gold);
+    pc.cell(cx, pivot.y, MeskColors.bg);
+    pc.cell(cx + 1, pivot.y, MeskColors.bg);
+    pc.flush();
   }
 
   @override
