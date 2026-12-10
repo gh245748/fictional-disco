@@ -119,7 +119,7 @@ class ProgressCard extends StatelessWidget {
             child: _Legend([
               (LegendMark.line, 'Biriken'),
               if (model.hasPlan) (LegendMark.dotted, 'Plan'),
-              if (model.projX != null) (LegendMark.dashed, 'Tahmin'),
+              if (model.projX != null) (LegendMark.projection, 'Tahmin'),
               if (model.hasFan) (LegendMark.fill, 'Aralık'),
             ]),
           ),
@@ -333,13 +333,13 @@ class _InspectLabel extends StatelessWidget {
 }
 
 /// How a legend entry is marked.
-enum LegendMark { line, dotted, dashed, fill, average }
+enum LegendMark { line, dotted, projection, fill, average }
 
 /// The chart colour a [mark] stands for.
 Color legendMarkColor(LegendMark mark) => switch (mark) {
   LegendMark.line => ChartColors.line,
   LegendMark.dotted => ChartColors.plan,
-  LegendMark.dashed => ChartColors.projection,
+  LegendMark.projection => ChartColors.projection,
   LegendMark.fill => ChartColors.fan,
   LegendMark.average => ChartColors.average,
 };
@@ -399,9 +399,8 @@ class LegendMarkPainter extends CustomPainter {
         pc.rect(0, 2, _w, 1, c);
       case LegendMark.dotted:
         pc.dotted(0, 2, _w - 1, 2, c);
-      case LegendMark.dashed:
-        pc.rect(0, 2, 3, 1, c);
-        pc.rect(5, 2, 2, 1, c);
+      case LegendMark.projection:
+        pc.dotted(0, 2, _w - 1, 2, c);
       case LegendMark.fill:
         pc.rect(0, 0, _w, _h, c, dither: true);
     }

@@ -21,6 +21,9 @@ class ProgressRing extends StatelessWidget {
   final double value;
   final double size;
   final Color color;
+
+  /// No longer sets the thickness (rings of 120 px and more are 2 cells
+  /// thick, smaller ones 1); kept for API compatibility.
   final double strokeWidth;
   final Color trackColor;
   final Widget? child;

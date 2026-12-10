@@ -469,7 +469,7 @@ class _Axes {
 // The cumulative chart.
 
 /// The top chart: the gilt cumulative line with its fill and today dot, the
-/// target line, the plan and deadline of a goal, the dashed projection with
+/// target line, the plan and deadline of a goal, the dotted projection with
 /// its arrival dot, and the range fan.
 class CumulativeChartPainter extends InspectableChartPainter {
   const CumulativeChartPainter({

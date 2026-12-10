@@ -131,6 +131,19 @@ void main() {
     for (final b in boxes) {
       expect(b.borderRadius, isNull);
     }
+    // Rendered: each cell is a square, and cells sit 2 px apart.
+    final cells = find.byWidgetPredicate(
+      (w) => w is Container && w.decoration is BoxDecoration,
+    );
+    final first = cells.at(0);
+    final second = cells.at(1);
+    final size = t.getSize(first);
+    expect(size.width, size.height);
+    expect(size.width, ActivityHeatmap.cell);
+    final a = t.getRect(first);
+    final b = t.getRect(second);
+    expect(b.top - a.bottom, 2);
+    expect(b.left, a.left);
     expect(ActivityHeatmap.gap, 2);
   });
 }
@@ -140,7 +153,7 @@ void legendAndRingTests() {
     final expected = {
       LegendMark.line: ChartColors.line,
       LegendMark.dotted: ChartColors.plan,
-      LegendMark.dashed: ChartColors.projection,
+      LegendMark.projection: ChartColors.projection,
       LegendMark.fill: ChartColors.fan,
       LegendMark.average: ChartColors.average,
     };
@@ -149,6 +162,12 @@ void legendAndRingTests() {
       expect(cells, isNotEmpty, reason: '${e.key}');
       expect(cells.map((c) => c.color).toSet(), {e.value}, reason: '${e.key}');
     }
+    // The projection swatch is dotted like the chart's projection line:
+    // every other cell of one row, never two cells in a row.
+    final dots = const LegendMarkPainter(LegendMark.projection).debugCells;
+    expect(dots.map((c) => c.y).toSet().length, 1);
+    final xs = dots.map((c) => c.x).toList()..sort();
+    expect(xs, [0, 2, 4, 6]);
     // The fan swatch is dithered like the fan.
     for (final c in const LegendMarkPainter(LegendMark.fill).debugCells) {
       expect((c.x + c.y).isEven, isTrue);
