@@ -1,0 +1,133 @@
+<title>Meşk Retro Seçenekleri</title>
+<meta name="claude:search" content="Meşk uygulamasının yetenek ekranını beş farklı retro oyun tarzında gösteren karşılaştırma sayfası: piksel brütalist, 8-bit macera, cep konsolu yeşili, 16-bit RPG menüsü ve neon arcade. Her telefon taslağında piksel yazı, bölmeli tecrübe çubuğu, pikselli grafik ve piksel simgeli alt menü var.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&family=Jersey+10&family=Tiny5&family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a swatch book of retro game skins for one habit app
+   IDEA a cartridge shelf: one screen, five consoles
+   PICTURE five phones, same İngilizce skill page, drawn on a pixel grid
+   COLOUR page neutral; each phone brings its console palette
+   TYPE Manrope for the page; Turkish-safe pixel faces inside the phones
+   LAYOUT wrapped grid of phone+notes cards; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#f1f0ed,#121212);--ink:light-dark(#1b1b1a,#ecebe8);--mut:light-dark(#5e5c57,#a9a7a1);--card:light-dark(#fff,#1c1c1b);--edge:light-dark(#dddad3,#2c2c2a);--tag:light-dark(#ecebe6,#262624)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+.lead{color:var(--mut);max-width:64ch;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:22px;margin-top:28px}
+.opt{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.opt h2{font-size:21px;line-height:1.15;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.opt h2 b{font-size:14px;color:var(--mut)}
+.pick{font-size:13px;background:var(--tag);border-radius:99px;padding:2px 10px;font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+dt{color:var(--mut);font-weight:600}dd{margin:0}
+.stage{display:flex;justify-content:center}
+.foot{color:var(--mut);font-size:14px;margin-top:26px;max-width:72ch}
+/* ---------- phone ---------- */
+.ph{width:300px;max-width:100%;height:620px;border-radius:30px;overflow:hidden;position:relative;background:var(--bg2);color:var(--tx);font-family:var(--fb);font-size:var(--fs);box-shadow:0 0 0 8px #0c0c0c,0 0 0 9px #333}
+.scr{position:absolute;inset:0;padding:12px 18px 72px;display:flex;flex-direction:column;gap:14px}
+.sb{display:flex;justify-content:space-between;font:16px/1 VT323,monospace;opacity:.85;padding:2px 4px}
+.chips{display:flex;gap:12px;font:var(--chf);color:var(--mu);text-transform:uppercase}
+.chips i{display:inline-block;width:7px;height:7px;margin-right:5px;vertical-align:1px}
+.name{font:var(--dw) 30px/1 var(--fd);margin:0}
+.cd{background:var(--sf);padding:12px;margin:3px;box-shadow:0 -3px 0 0 var(--bd),0 3px 0 0 var(--bd),-3px 0 0 0 var(--bd),3px 0 0 0 var(--bd),var(--sh)}
+.top{display:flex;justify-content:space-between;align-items:baseline}
+.lv{font:var(--dw) 34px/1 var(--fd)}
+.xp{font:var(--lvf);color:var(--mu)}
+.bar{height:14px;margin:10px 0 6px;background:var(--tk);box-shadow:0 0 0 2px var(--bd);position:relative}
+.bar i{position:absolute;inset:0 49% 0 0;background:repeating-linear-gradient(90deg,var(--ac2) 0 9px,transparent 9px 12px)}
+.row{display:flex;justify-content:space-between;color:var(--mu)}
+.big{margin-top:6px;font-weight:600}
+.btn{margin-top:12px;height:42px;background:var(--ac);color:var(--aci);display:flex;align-items:center;justify-content:center;font:var(--dw) 18px/1 var(--fd);letter-spacing:.04em;margin-inline:3px;box-shadow:0 -3px 0 0 var(--bbd),0 3px 0 0 var(--bbd),-3px 0 0 0 var(--bbd),3px 0 0 0 var(--bbd),var(--bsh)}
+.lbl{color:var(--mu)}
+.arr{font:var(--dw) 20px/1.15 var(--fd);margin:4px 0 2px}
+.arr em{font-style:normal;color:var(--hl)}
+.ch{display:block;width:100%;height:96px;margin-top:8px;shape-rendering:crispEdges}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;justify-content:space-around;align-items:center;background:var(--nv);box-shadow:0 -3px 0 0 var(--bd);font:var(--nf);color:var(--mu)}
+.nav span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav svg{width:21px;height:21px;shape-rendering:crispEdges}
+.nav .on{color:var(--hl)}
+/* ---------- skins ---------- */
+.t-pxb{--bg2:#f6efdf;--sf:#fff;--bd:#000;--tx:#000;--mu:#3b3b3b;--ac:#ffd23f;--ac2:#000;--aci:#000;--hl:#000;--tk:#fff;--sh:6px 6px 0 0 #000;--bbd:#000;--bsh:5px 5px 0 0 #000;--fd:'Pixelify Sans',monospace;--fb:'Space Grotesk',sans-serif;--fs:12px;--dw:700;--chf:600 11px/1 'Space Grotesk',sans-serif;--lvf:600 12px 'Space Grotesk';--nf:600 10px 'Space Grotesk';--nv:#ffd23f;--line:#000;--fan:#ff6b9d;--plan:#8a8a8a;--tgt:#000}
+.t-pxb .arr em{background:#ff6b9d;padding:0 4px}
+.t-nes{--bg2:#000;--sf:#000;--bd:#fcfcfc;--tx:#fcfcfc;--mu:#bcbcbc;--ac:#f8b800;--ac2:#58d854;--aci:#000;--hl:#f8b800;--tk:#203018;--sh:0 0 0 0 transparent;--bbd:#fcfcfc;--bsh:0 0 0 0 transparent;--fd:'Pixelify Sans',monospace;--fb:VT323,monospace;--fs:18px;--dw:600;--chf:16px/1 VT323,monospace;--lvf:18px VT323;--nf:15px/1 VT323,monospace;--nv:#000;--line:#58d854;--fan:#3c7cfc;--plan:#7c7c7c;--tgt:#fcfcfc}
+.t-nes .name::before{content:"▶ ";color:#f8b800;font-size:20px;vertical-align:4px}
+.t-nes .row,.t-nes .big,.t-nes .lbl{line-height:1.05}
+.t-gb{--bg2:#9bbc0f;--sf:#8bac0f;--bd:#0f380f;--tx:#0f380f;--mu:#306230;--ac:#0f380f;--ac2:#0f380f;--aci:#9bbc0f;--hl:#0f380f;--tk:#9bbc0f;--sh:4px 4px 0 0 #306230;--bbd:#0f380f;--bsh:0 0 0 0 transparent;--fd:'Tiny5',monospace;--fb:'Pixelify Sans',monospace;--fs:13px;--dw:400;--chf:12px/1 'Pixelify Sans',monospace;--lvf:13px 'Pixelify Sans';--nf:11px/1 'Pixelify Sans',monospace;--nv:#8bac0f;--line:#0f380f;--fan:#306230;--plan:#306230;--tgt:#0f380f}
+.t-gb .ph-in,.t-gb{background-image:radial-gradient(rgba(15,56,15,.08) 1px,transparent 1.2px);background-size:3px 3px}
+.t-gb .chips i{background:#306230!important}
+.t-rpg{--bg2:#141a33;--sf:linear-gradient(#2a4bb3,#122570);--bd:transparent;--tx:#fff;--mu:#c8d2ff;--ac:#ffd75e;--ac2:#7cf29a;--aci:#1a1400;--hl:#ffd75e;--tk:#0a1240;--sh:none;--bbd:transparent;--bsh:none;--fd:'Pixelify Sans',monospace;--fb:'Pixelify Sans',monospace;--fs:13px;--dw:400;--chf:12px/1 'Pixelify Sans',monospace;--lvf:13px 'Pixelify Sans';--nf:11px/1 'Pixelify Sans',monospace;--nv:linear-gradient(#2a4bb3,#122570);--line:#7cf29a;--fan:#5b7cff;--plan:#9aa8e6;--tgt:#fff}
+.t-rpg{background:linear-gradient(#1b2450 0 55%,#203a2a 55%)}
+.t-rpg .cd{border:3px solid #fff;border-radius:8px;box-shadow:inset 0 0 0 2px #6d86ff,0 4px 0 #000;margin:0}
+.t-rpg .cd,.t-rpg .name,.t-rpg .chips{text-shadow:2px 2px 0 #000}
+.t-rpg .btn{border-radius:6px;box-shadow:0 0 0 3px #fff,0 4px 0 3px #000;text-shadow:none}
+.t-rpg .nav{border-top:3px solid #fff;box-shadow:none}
+.t-rpg .bar{box-shadow:0 0 0 2px #fff;border-radius:3px}
+.t-arc{--bg2:#05010d;--sf:#0b0420;--bd:#ff3df2;--tx:#e9fbff;--mu:#8fb7c9;--ac:#2de2e6;--ac2:#2de2e6;--aci:#05010d;--hl:#ff3df2;--tk:#1a0b3a;--sh:0 0 14px 2px rgba(255,61,242,.45);--bbd:#2de2e6;--bsh:0 0 14px 2px rgba(45,226,230,.5);--fd:'Jersey 10',monospace;--fb:VT323,monospace;--fs:18px;--dw:400;--chf:16px/1 VT323,monospace;--lvf:18px VT323;--nf:15px/1 VT323,monospace;--nv:#0b0420;--line:#2de2e6;--fan:#ff3df2;--plan:#5f6b8f;--tgt:#ff3df2}
+.t-arc .name,.t-arc .lv{text-shadow:0 0 8px #ff3df2;font-size:38px}
+.t-arc .lv{color:#2de2e6;text-shadow:0 0 8px #2de2e6}
+.t-arc .arr{font-size:26px}
+.t-arc .row,.t-arc .big,.t-arc .lbl{line-height:1.05}
+.t-arc::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px);pointer-events:none}
+</style>
+
+<div class="band">
+  <h1>Retro oyun tarzında Meşk</h1>
+  <p class="lead">E'deki sert, iddialı çizgiyi beş farklı oyun dönemine taşıdım. Hepsinde aynı ekran var. Tecrübe çubuğu oyunlardaki can çubuğu gibi bölmeli, grafik de piksel ızgarasına oturuyor; tahmin aralığı eski oyunlardaki gibi noktalı tarama ile doluyor.</p>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Yazı tiplerinin hepsi İ, ı, ş, ğ, ç harflerini doğru basıyor. Uzun metinlerde piksel yazı yorabilir; o yüzden istersen başlıklar ve rakamlar piksel, açıklamalar düz yazı kalabilir (A'da olduğu gibi). Seviye atlama kutlaması, belgeler ve mozaik de seçilen tarza göre yeniden çizilir.</p>
+</div>
+
+<script>
+{
+const opts=[
+ {k:'pxb',n:'Piksel Brütalist',pick:'E\'nin devamı',feel:'E\'nin sarı, pembe ve kalın siyah kenarları; köşeler piksel basamaklı, başlıklar piksel yazı.',era:'Modern "indie" oyun arayüzleri',plus:'E\'yi sevdiysen en yakını; açıklamalar düz yazı olduğu için en okunaklı retro seçenek',minus:'Retro hissi diğerlerine göre hafif'},
+ {k:'nes',n:'8-bit Macera',feel:'Simsiyah zemin, beyaz piksel çerçeveli konuşma kutuları, sarı ok imleç, yeşil can çubuğu.',era:'80\'lerin ev konsolu platform ve macera oyunları',plus:'En "oyun" hissi; gece için ideal, renkler canlı',minus:'Her yer piksel yazı; uzun listelerde göz yorabilir'},
+ {k:'gb',n:'Cep Konsolu',feel:'Dört tonlu yeşil LCD ekran. Her şey aynı yeşilin tonlarında, ekranın üzerinde hafif nokta dokusu.',era:'90\'ların el konsolları',plus:'Çok güçlü nostalji, bütünlüklü ve sakin',minus:'Yetenek renkleri (Zihin, Karizma…) kaybolur; karşıtlık düşük'},
+ {k:'rpg',n:'16-bit RPG Menüsü',feel:'Mavi geçişli pencereler, beyaz çerçeve, sarı el imleci. Rol yapma oyunlarının durum ekranı gibi.',era:'90\'ların rol yapma oyunları',plus:'Seviye, tecrübe ve özellikler (Zihin, Karizma) zaten bir RPG karakter ekranı; tema uygulamanın özüyle örtüşüyor',minus:'Mavi pencereler ekranın tamamını kaplayınca yoğun durabilir'},
+ {k:'arc',n:'Neon Arcade',feel:'Kapkara ekran, tarama çizgileri, pembe ve camgöbeği neon parıltı, iri skor rakamları.',era:'80\'lerin salon oyun makineleri',plus:'Çok gösterişli, rakamlar skor tablosu gibi öne çıkar',minus:'Parıltı uzun kullanımda yorar; en "bağırgan" seçenek'}
+];
+const icons={
+ 'Bugün':['...#...','.#...#.','..###..','#.###.#','..###..','.#...#.','...#...'],
+ 'Yetenekler':['...#...','...#...','#######','.#####.','..###..','.##.##.','##...##'],
+ 'Odak':['#######','.#####.','..###..','...#...','..#.#..','.#...#.','#######'],
+ 'Hesapla':['#######','#.....#','#######','#.#.#.#','#######','#.#.#.#','#######'],
+ 'Kese':['..###..','...#...','..###..','.#####.','#######','#######','.#####.']};
+const icon=rows=>`<svg viewBox="0 0 7 7" aria-hidden="true">${rows.map((r,y)=>[...r].map((c,x)=>c==='#'?`<rect x="${x}" y="${y}" width="1" height="1" fill="currentColor"/>`:'').join('')).join('')}</svg>`;
+/* pixel chart on a 65 x 24 grid */
+const chart=()=>{
+  const W=65,H=24,T=3,px=[],put=(x,y,c)=>px.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="var(${c})"/>`);
+  const cum=x=>Math.round(23-8*Math.pow(x/30,1.3)),lin=(x0,y0,x1,y1,x)=>Math.round(y0+(y1-y0)*(x-x0)/(x1-x0));
+  for(let x=0;x<W;x+=2)put(x,T,'--tgt');
+  for(let x=0;x<=60;x+=3)put(x,lin(0,23,60,T,x),'--plan');
+  for(let x=31;x<=63;x++){const f=x<=50?lin(30,15,50,T,x):T,s=lin(30,15,63,T,x);for(let y=f+1;y<s;y++)if((x+y)%2===0)put(x,y,'--fan');}
+  for(let x=0;x<=30;x++){const y=cum(x);for(let yy=y+1;yy<H;yy++)if((x+yy)%2===0)put(x,yy,'--fan');}
+  let prev=cum(0);for(let x=0;x<=30;x++){const y=cum(x);for(let yy=Math.min(y,prev);yy<=Math.max(y,prev);yy++)put(x,yy,'--line');prev=y;}
+  for(let x=31;x<=55;x+=2)put(x,lin(30,15,55,T,x),'--line');
+  put(29,14,'--line');put(30,14,'--line');put(29,15,'--line');put(30,15,'--line');
+  put(55,T-1,'--hl');put(56,T-1,'--hl');put(55,T,'--hl');put(56,T,'--hl');
+  return `<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${px.join('')}</svg>`;
+};
+const phone=k=>`<div class="ph t-${k}" lang="tr"><div class="scr">
+<div class="sb"><span>9:41</span><span>▮▮▮ ▮</span></div>
+<div class="chips"><span><i style="background:#7891b4"></i>Zihin</span><span><i style="background:#c995a4"></i>Karizma</span></div>
+<div class="name">İngilizce</div>
+<div class="cd"><div class="top"><span class="lv">Sv. 23</span><span class="xp">%51</span></div>
+<div class="bar"><i></i></div>
+<div class="row"><span>1 sa 26 dk kaldı</span><span>Sv. 24 →</span></div>
+<div class="big">29,4 sa tecrübe · 27,1 sa gerçek</div>
+<div class="btn">▶ BAŞLAT</div></div>
+<div class="cd"><div class="lbl">Hedef · 100 saat · 31 Mart</div>
+<div class="arr">24 Aralık · <em>97 gün erken</em></div>${chart()}</div>
+</div>
+<div class="nav">${Object.keys(icons).map(s=>`<span class="${s==='Yetenekler'?'on':''}">${icon(icons[s])}${s}</span>`).join('')}</div></div>`;
+document.getElementById('grid').innerHTML=opts.map((o,i)=>`<section class="opt">
+<h2><b>${i+1}</b>${o.n}${o.pick?`<span class="pick">${o.pick}</span>`:''}</h2>
+<div class="stage">${phone(o.k)}</div>
+<dl><dt>Hissi</dt><dd>${o.feel}</dd><dt>Esin</dt><dd>${o.era}</dd><dt>Artısı</dt><dd>${o.plus}</dd><dt>Eksisi</dt><dd>${o.minus}</dd></dl>
+</section>`).join('');
+}
+</script>
