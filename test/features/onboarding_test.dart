@@ -74,6 +74,13 @@ void main() {
     );
   });
 
+  testWidgets('welcome copy mentions level and map, no titles', (t) async {
+    final db = await _freshDb(t);
+    await _pumpApp(t, db);
+    expect(find.textContaining('emeğin seviyeye ve haritaya'), findsOneWidget);
+    expect(find.textContaining('unvan'), findsNothing);
+  });
+
   testWidgets('creates selected skills and only links among them', (t) async {
     final db = await _freshDb(t);
     await _pumpApp(t, db);

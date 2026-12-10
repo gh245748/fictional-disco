@@ -57,4 +57,17 @@ void main() {
     expect(hiddenTierProgress(1750 * 3600), closeTo(0.5, 1e-9));
     expect(nextHiddenTier(10000 * 3600), isNull);
   });
+
+  test('hidden tier labels and marks are hours only', () {
+    expect(HiddenTier.values.map(hiddenTierLabel), [
+      '2.500 saat',
+      '5.000 saat',
+      '10.000 saat',
+    ]);
+    expect(HiddenTier.values.map(hiddenTierMark), ['2,5', '5', '10']);
+  });
+
+  test('milestone levels', () {
+    expect(milestoneLevels, {10, 25, 50, 75, 99});
+  });
 }

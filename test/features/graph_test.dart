@@ -16,7 +16,6 @@ import 'package:mesk/domain/graph_layout.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
-import 'package:mesk/domain/titles.dart';
 import 'package:mesk/domain/xp.dart';
 import 'package:mesk/features/graph/graph_controller.dart';
 import 'package:mesk/features/graph/graph_painter.dart';
@@ -32,8 +31,6 @@ SkillView _view(Skill skill, int level, {HiddenTier? tier}) => SkillView(
   skill: skill,
   totals: SkillTotals.zero,
   level: level,
-  title: titleForLevel(level),
-  band: bandForLevel(level),
   progress: 0,
   secondsToNext: 0,
   tier: tier,
@@ -450,7 +447,7 @@ void main() {
       expect(find.text('Sv. 47'), findsOneWidget);
       expect(
         find.text(
-          'Rehber · Zihin · 161 sa · sıradaki seviyeye 4,7 sa',
+          'Zihin · 161 sa · sıradaki seviyeye 4,7 sa',
           findRichText: true,
         ),
         findsOneWidget,

@@ -441,21 +441,11 @@ class _RecentRow extends StatelessWidget {
                 spacing: 8,
                 children: [
                   Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: MeskType.caption,
-                        children: [
-                          TextSpan(
-                            text: view.title,
-                            style: MeskType.titleItalic,
-                          ),
-                          TextSpan(
-                            text: ' · ${formatHours(view.totals.xpSeconds)}',
-                          ),
-                        ],
-                      ),
+                    child: Text(
+                      formatHours(view.totals.xpSeconds),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: MeskType.caption,
                     ),
                   ),
                   Text(

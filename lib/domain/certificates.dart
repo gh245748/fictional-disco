@@ -1,6 +1,5 @@
 import 'level_curve.dart';
 import 'models.dart';
-import 'titles.dart';
 
 enum CertificateKind { cirak, kalfa, usta }
 
@@ -115,14 +114,11 @@ String certificateBody(
 }) {
   final body =
       '$name, $skillName meşkinde ${c.hours} saatlik emekle '
-      'Sv. ${c.kind.level} · «${titleForLevel(c.kind.level)}» '
-      'mertebesine ulaşmıştır.';
+      'Sv. ${c.kind.level} mertebesine ulaşmıştır.';
   return c.kind == CertificateKind.usta
       ? '$body Bu yolda başkalarına meşk ettirmeye ehil görülmüştür.'
       : body;
 }
 
-/// The şerh line of a seal, e.g. "2500 saatte Çınar mertebesi".
-String sealLine(TierReached t) =>
-    '${hiddenTierThresholdSeconds(t.tier) ~/ 3600} saatte '
-    '${hiddenTierName(t.tier)} mertebesi';
+/// The şerh line of a seal, e.g. "2.500 saat mertebesi".
+String sealLine(TierReached t) => '${hiddenTierLabel(t.tier)} mertebesi';

@@ -6,7 +6,6 @@ import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/level_events.dart';
 import '../../domain/mosaic.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
@@ -19,6 +18,9 @@ CertificateKind? certificateKindIn(int? from, int to) => [
 ].lastOrNull;
 
 /// "Sv. 5 → 8" for a jump of several levels, "Sv. 8" for one.
+/// The total hours a level needs, e.g. "192 saat".
+String levelHoursText(int level) => '${thresholdSeconds(level) ~/ 3600} saat';
+
 String levelChangeText(int? from, int to) =>
     from == null || to - from <= 1 ? 'Sv. $to' : 'Sv. $from → $to';
 
@@ -70,7 +72,7 @@ class CelebrationOverlay extends StatelessWidget {
           onDismiss: onDismiss,
           semanticsLabel:
               '$skillName ${levelChangeText(c.fromLevel, to)}, '
-              '${titleForLevel(to)}',
+              '${levelHoursText(to)}',
           action: showCertificate == null
               ? null
               : _CertificateButton(showCertificate),
@@ -91,7 +93,7 @@ class CelebrationOverlay extends StatelessWidget {
         ),
         CelebrationKind.hiddenTier => _ModalCard(
           onDismiss: onDismiss,
-          semanticsLabel: '$skillName: ${hiddenTierName(c.tier!)}',
+          semanticsLabel: '$skillName: ${hiddenTierLabel(c.tier!)}',
           child: _HiddenTierBody(skillName: skillName, tier: c.tier!),
         ),
         CelebrationKind.goalCompleted => _ModalCard(
@@ -308,14 +310,9 @@ class _LevelUpBody extends StatelessWidget {
       MeskLabel(skillName),
       Text(levelChangeText(fromLevel, toLevel), style: _cardLevel),
       Text(
-        titleForLevel(toLevel),
+        levelHoursText(toLevel),
         textAlign: TextAlign.center,
         style: _cardTitle,
-      ),
-      Text(
-        descriptionForLevel(toLevel),
-        textAlign: TextAlign.center,
-        style: _cardText,
       ),
       if (viaBonus) const Text('(bağ bonusu)', style: MeskType.caption),
     ],
@@ -345,8 +342,6 @@ class _MilestoneScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final from = fromLevel;
     final showCertificate = onShowCertificate;
-    final newBand = bandForLevel(toLevel);
-    final bandChanged = from != null && bandForLevel(from) != newBand;
     return BlockSemantics(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -362,7 +357,7 @@ class _MilestoneScreen extends StatelessWidget {
                   liveRegion: true,
                   label:
                       '$skillName ${levelChangeText(from, toLevel)}, '
-                      '${titleForLevel(toLevel)}',
+                      '${levelHoursText(toLevel)}',
                   child: _FadeIn(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -373,23 +368,10 @@ class _MilestoneScreen extends StatelessWidget {
                         MeskLabel(skillName),
                         Text(levelChangeText(from, toLevel), style: _cardLevel),
                         Text(
-                          titleForLevel(toLevel),
+                          levelHoursText(toLevel),
                           textAlign: TextAlign.center,
                           style: _cardTitle.copyWith(fontSize: 36),
                         ),
-                        Text(
-                          descriptionForLevel(toLevel),
-                          textAlign: TextAlign.center,
-                          style: _cardText,
-                        ),
-                        if (bandChanged)
-                          Text(
-                            '${newBand.label} kademesine geçtin',
-                            textAlign: TextAlign.center,
-                            style: MeskType.body14.copyWith(
-                              color: MeskColors.accent,
-                            ),
-                          ),
                         if (viaBonus)
                           const Text('(bağ bonusu)', style: MeskType.caption),
                         if (showCertificate != null)
@@ -466,7 +448,7 @@ class _FadeInState extends State<_FadeIn> with SingleTickerProviderStateMixin {
       FadeTransition(opacity: _controller, child: widget.child);
 }
 
-/// "???" that slowly turns into the tier's name, then its description.
+/// "???" that slowly turns into the tier's hours, then what they mean.
 class _HiddenTierBody extends StatefulWidget {
   const _HiddenTierBody({required this.skillName, required this.tier});
 
@@ -520,7 +502,7 @@ class _HiddenTierBodyState extends State<_HiddenTierBody>
             FadeTransition(
               opacity: _name,
               child: Text(
-                hiddenTierName(widget.tier),
+                hiddenTierLabel(widget.tier),
                 textAlign: TextAlign.center,
                 style: style.copyWith(color: MeskColors.accent),
               ),
@@ -530,7 +512,7 @@ class _HiddenTierBodyState extends State<_HiddenTierBody>
         FadeTransition(
           opacity: _description,
           child: Text(
-            hiddenTierDescription(widget.tier),
+            'Bu yetenekte ${hiddenTierLabel(widget.tier)} emeği geçtin.',
             textAlign: TextAlign.center,
             style: _cardText,
           ),

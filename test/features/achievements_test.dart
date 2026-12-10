@@ -7,6 +7,7 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/achievements.dart';
+import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/achievements/achievements_screen.dart';
@@ -120,16 +121,17 @@ void main() {
     // Level 48 of Yazılım is not reached yet.
     expect(find.byKey(const ValueKey('level-yazilim-48')), findsNothing);
     // Nothing is said about hidden tiers before level 99.
-    expect(find.text('???', skipOffstage: false), findsNothing);
+    expect(find.text('2.500 saat', skipOffstage: false), findsNothing);
     expect(find.textContaining('Gizli', skipOffstage: false), findsNothing);
 
     await t.tap(find.byKey(const ValueKey('level-yazilim-47')));
     await t.pumpAndSettle();
-    expect(find.text('Rehber'), findsOneWidget);
+    expect(find.text('Rehber'), findsNothing);
     expect(find.textContaining('Yazılım · Sv. 47'), findsOneWidget);
+    expect(find.text('${thresholdSeconds(47) ~/ 3600} saat'), findsOneWidget);
   });
 
-  testWidgets('hidden tiers show as ??? once a skill reached level 99', (
+  testWidgets('hidden tiers show as hours once a skill reached level 99', (
     t,
   ) async {
     final db = await openTestDb(t, seed: _neyWith(2600));
@@ -141,14 +143,18 @@ void main() {
     await t.tap(find.text('Yetenekler'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
-      find.text('Çınar'),
+      find.text('2.500 saat'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('Çınar'), findsOneWidget);
-    expect(find.text('???', skipOffstage: false), findsNWidgets(2));
-    expect(find.text('Zümrüdüanka', skipOffstage: false), findsNothing);
-    expect(find.text('Efsane', skipOffstage: false), findsNothing);
+    expect(find.text('2.500 saat'), findsOneWidget);
+    expect(find.text('5.000 saat', skipOffstage: false), findsOneWidget);
+    expect(find.text('10.000 saat', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Henüz ulaşılmadı', skipOffstage: false),
+      findsNWidgets(2),
+    );
+    expect(find.text('???', skipOffstage: false), findsNothing);
   });
 
   testWidgets('skill tab empty state', (t) async {

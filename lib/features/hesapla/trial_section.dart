@@ -149,7 +149,7 @@ class _TrialSectionState extends State<TrialSection> {
   }
 }
 
-/// Horizon, total hours, level and title, one row per horizon.
+/// Horizon, total hours, level, one row per horizon.
 class _TrialTable extends StatelessWidget {
   const _TrialTable(this.rows);
 
@@ -162,8 +162,7 @@ class _TrialTable extends StatelessWidget {
     columnWidths: const {
       0: IntrinsicColumnWidth(),
       1: IntrinsicColumnWidth(),
-      2: IntrinsicColumnWidth(),
-      3: FlexColumnWidth(),
+      2: FlexColumnWidth(),
     },
     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
     border: const TableBorder(
@@ -174,10 +173,9 @@ class _TrialTable extends StatelessWidget {
         children: [
           Padding(padding: _cell, child: MeskLabel('Süre')),
           Padding(padding: _cell, child: MeskLabel('Toplam')),
-          Padding(padding: _cell, child: MeskLabel('Sv.')),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
-            child: MeskLabel('Unvan'),
+            child: MeskLabel('Seviye'),
           ),
         ],
       ),
@@ -196,16 +194,12 @@ class _TrialTable extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: _cell,
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 'Sv. ${r.level}',
                 key: ValueKey('trial-level-${r.horizon}'),
                 style: MeskType.body14.copyWith(color: MeskColors.accent),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(r.title, style: MeskType.titleItalic),
             ),
           ],
         ),

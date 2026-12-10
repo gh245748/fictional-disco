@@ -4,15 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 
-/// "Unvan yolu" (§5.5): all 99 titles by band, reached ones bright with
-/// their date, future ones faint. From level 99 on, the three hidden tiers
-/// follow as "???" until reached; before that they are not mentioned at all
-/// (§5.3, Ruling R16).
-class TitlePathScreen extends ConsumerWidget {
-  const TitlePathScreen({super.key, required this.skillId});
+/// "Seviye yolu" (§5.5): Sv. 1-99 with the total hours each needs, reached
+/// ones bright with their date, future ones faint. From level 99 on, the
+/// three hidden tiers follow as hours; before that they are not mentioned at
+/// all (§5.3, Ruling R16).
+class LevelPathScreen extends ConsumerWidget {
+  const LevelPathScreen({super.key, required this.skillId});
 
   final String skillId;
 
@@ -41,18 +40,12 @@ class TitlePathScreen extends ConsumerWidget {
           ),
         ),
     ];
-    Band? band;
     for (var level = 1; level <= maxLevel; level++) {
-      final b = bandForLevel(level);
-      if (b != band) {
-        band = b;
-        rows.add(_BandHeader(b));
-      }
       final at = levelDates[level];
       rows.add(
-        _TitleRow(
-          number: '$level',
-          title: titleForLevel(level),
+        _LevelRow(
+          name: 'Sv. $level',
+          hours: '${thresholdSeconds(level) ~/ 3600} saat',
           date: at == null ? null : date(at),
           current: view?.tier == null && view?.level == level,
           milestone: milestoneLevels.contains(level),
@@ -63,9 +56,8 @@ class TitlePathScreen extends ConsumerWidget {
     for (final t in showTiers ? HiddenTier.values : const <HiddenTier>[]) {
       final at = tierDates[t];
       rows.add(
-        _TitleRow(
-          number: '·',
-          title: at == null ? '???' : hiddenTierName(t),
+        _LevelRow(
+          name: hiddenTierLabel(t),
           date: at == null ? null : date(at),
           current: view?.tier == t,
           milestone: true,
@@ -75,7 +67,7 @@ class TitlePathScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Unvan yolu', style: MeskType.sectionTitle),
+        title: const Text('Seviye yolu', style: MeskType.sectionTitle),
       ),
       body: SafeArea(
         top: false,
@@ -88,49 +80,22 @@ class TitlePathScreen extends ConsumerWidget {
   }
 }
 
-class _BandHeader extends StatelessWidget {
-  const _BandHeader(this.band);
-
-  final Band band;
-
-  @override
-  Widget build(BuildContext context) {
-    final levels = [
-      for (var l = 1; l <= maxLevel; l++)
-        if (bandForLevel(l) == band) l,
-    ];
-    final range = levels.length == 1
-        ? 'Sv. ${levels.first}'
-        : 'Sv. ${levels.first}–${levels.last}';
-    return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 6),
-      child: Semantics(
-        header: true,
-        child: Row(
-          spacing: 8,
-          children: [
-            MeskLabel(band.label),
-            Text(range, style: MeskType.caption),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TitleRow extends StatelessWidget {
-  const _TitleRow({
-    required this.number,
-    required this.title,
+class _LevelRow extends StatelessWidget {
+  const _LevelRow({
+    required this.name,
+    this.hours,
     required this.date,
     required this.current,
     required this.milestone,
   });
 
-  final String number;
-  final String title;
+  final String name;
 
-  /// Local date the title was first reached; null while it is ahead.
+  /// Total hours the level needs; null for a hidden tier, whose name is
+  /// already its hours.
+  final String? hours;
+
+  /// Local date the level was first reached; null while it is ahead.
   final String? date;
   final bool current;
   final bool milestone;
@@ -149,22 +114,17 @@ class _TitleRow extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          SizedBox(
-            width: 30,
+          Expanded(
             child: Text(
-              number,
+              name,
               style: MeskType.levelNumber.copyWith(
                 fontSize: 17,
                 color: milestone && reached ? MeskColors.accent : color,
               ),
             ),
           ),
-          Expanded(
-            child: Text(
-              title,
-              style: MeskType.titleItalic.copyWith(fontSize: 18, color: color),
-            ),
-          ),
+          if (hours case final h?)
+            Text(h, style: MeskType.body14.copyWith(color: color)),
           if (date case final d?) Text(d, style: MeskType.caption),
         ],
       ),

@@ -96,7 +96,7 @@ void main() {
       expect(find.text('Deneme'), findsOneWidget);
       // 30 min x 5 days = 9000 s a week; Sv. 11 is 3081 s away (3 days),
       // Çıraklık (Sv. 25, 122343 s) 106343 s away: 83 days -> 12 February.
-      expect(find.text('Sv. 11 · Azimli'), findsOneWidget);
+      expect(find.text('Sv. 11 · 5 saat'), findsOneWidget);
       expect(find.text('Çıraklık Belgesi'), findsOneWidget);
       expect(find.textContaining('12 Şubat'), findsOneWidget);
       // Nothing tracked in 28 days: the default is named as such and there
@@ -160,7 +160,7 @@ void main() {
       (t) async {
         final db = await _db(t);
         await pumpMeskApp(t, db, '/hesapla?skill=hat');
-        expect(find.text('Çınar · 2500 saat'), findsOneWidget);
+        expect(find.text('2.500 saat'), findsOneWidget);
         expect(find.textContaining('Belgesi'), findsNothing);
         expect(find.textContaining('İcazetname'), findsNothing);
         // The yardstick (Sv. 99) is behind it: no comparison line.
@@ -202,7 +202,7 @@ void main() {
       await pumpMeskApp(t, db, '/hesapla?skill=deneme');
       await _mode(t, 'Ne kadar gerekir');
       // Defaults: Sv. 25 (the next certificate), 90 days ahead, 5 days.
-      expect(find.text('Sv. 25 · Kalfa'), findsOneWidget);
+      expect(find.text('Sv. 25'), findsOneWidget);
       expect(
         find.textContaining(RegExp(r'^Günde .+, haftada 5 gün — haftalık ')),
         findsOneWidget,
@@ -335,6 +335,8 @@ void main() {
         'Sv. 43',
       );
       expect(find.textContaining('Çıraklık Belgesi'), findsOneWidget);
+      expect(find.text('SEVİYE'), findsOneWidget);
+      expect(find.text('UNVAN'), findsNothing);
     });
 
     testWidgets('the first certificate line says how far away it is', (
@@ -485,12 +487,12 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tapVisible(t, find.byKey(const ValueKey('level-plus')));
     }
-    expect(find.textContaining(RegExp(r'^Sv\. 28 · ')), findsOneWidget);
+    expect(find.text('Sv. 28'), findsOneWidget);
 
     await mode('Yeni bir şey');
     await scrollDownAndBack();
     await mode('Ne kadar gerekir');
-    expect(find.textContaining(RegExp(r'^Sv\. 28 · ')), findsOneWidget);
+    expect(find.text('Sv. 28'), findsOneWidget);
     await scrollDownAndBack();
     await mode('Ne zaman varırım');
     expect(find.text('35 dk'), findsOneWidget);

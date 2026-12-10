@@ -13,7 +13,6 @@ import '../../domain/heatmap.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
@@ -269,9 +268,6 @@ class _LevelCard extends StatelessWidget {
     final tier = view.tier;
     final nextTier = view.nextTier;
     final xp = view.totals.xpSeconds;
-    final band = tier == null
-        ? view.band.label
-        : '${view.band.label} · ${hiddenTierName(tier)}';
     return MeskCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -283,24 +279,14 @@ class _LevelCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               Text('Sv. ${view.level}', style: MeskType.bigNumber),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      view.title,
-                      style: MeskType.titleItalic.copyWith(fontSize: 24),
-                    ),
-                    MeskLabel(
-                      band,
-                      color: tier == null ? null : MeskColors.accent,
-                    ),
-                  ],
+              if (tier != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: MeskLabel(
+                    hiddenTierLabel(tier),
+                    color: MeskColors.accent,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -319,8 +305,10 @@ class _LevelCard extends StatelessWidget {
               ],
             ),
           ] else if (nextTier != null) ...[
-            // The tier's name stays hidden until it is reached (§5.3).
-            const Text('Sıradaki: ???', style: MeskType.body14),
+            Text(
+              'Sıradaki: ${hiddenTierLabel(nextTier)}',
+              style: MeskType.body14,
+            ),
             const SizedBox(height: 8),
             MeskProgressBar(
               value: view.tierProgress,
@@ -509,19 +497,19 @@ class _NextTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // From level 99 on, the level card already names the next tier.
     final String? next = view.level < maxLevel
-        ? titleForLevel(view.level + 1)
-        : view.nextTier == null
-        ? null
-        : '???';
+        ? 'Sv. ${view.level + 1} · '
+              '${thresholdSeconds(view.level + 1) ~/ 3600} saat'
+        : null;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       children: [
-        if (next != null) Text('Sıradaki unvan: $next', style: MeskType.body14),
+        if (next != null) Text('Sıradaki: $next', style: MeskType.body14),
         _SmallButton(
-          'Unvan yolu',
+          'Seviye yolu',
           onPressed: () =>
               context.push('/yetenekler/${view.skill.id}/unvanlar'),
         ),
@@ -660,16 +648,17 @@ class _LevelAchievements extends ConsumerWidget {
             children: [
               for (final t in tiers)
                 _Badge(
-                  text: hiddenTierName(t.tier).characters.first,
+                  text: hiddenTierMark(t.tier),
                   gold: true,
-                  tooltip: '${hiddenTierName(t.tier)} · ${date(t.at)}',
+                  tooltip: '${hiddenTierLabel(t.tier)} · ${date(t.at)}',
                 ),
               for (final r in levels)
                 _Badge(
                   text: '${r.level}',
                   gold: milestoneLevels.contains(r.level),
                   tooltip:
-                      'Sv. ${r.level} · ${titleForLevel(r.level)} · '
+                      'Sv. ${r.level} · '
+                      '${thresholdSeconds(r.level) ~/ 3600} saat · '
                       '${date(r.at)}',
                 ),
             ],

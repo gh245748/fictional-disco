@@ -5,11 +5,12 @@ import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
+import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/skills/activity_heatmap.dart';
+import 'package:mesk/features/skills/level_path_screen.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
-import 'package:mesk/features/skills/title_path_screen.dart';
 import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
@@ -60,16 +61,20 @@ Color? _color(WidgetTester t, String text) =>
     t.widget<Text>(find.text(text)).style?.color;
 
 void main() {
-  testWidgets('detail shows level, title, remaining', (t) async {
+  testWidgets('detail shows level, no level name, remaining', (t) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/yetenekler/yazilim');
     expect(find.text('Yazılım'), findsOneWidget);
     expect(find.text('Sv. 47'), findsOneWidget);
-    expect(find.text('Rehber'), findsOneWidget);
-    expect(find.text('KALFALIK'), findsOneWidget);
+    expect(find.text('Rehber'), findsNothing);
+    expect(find.text('KALFALIK'), findsNothing);
     expect(find.text('4 sa 41 dk kaldı'), findsOneWidget);
     expect(find.text('161 sa tecrübe · 161 sa gerçek'), findsOneWidget);
-    expect(find.text('Sıradaki unvan: Öncü'), findsOneWidget);
+    expect(
+      find.text('Sıradaki: Sv. 48 · ${thresholdSeconds(48) ~/ 3600} saat'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Unvan'), findsNothing);
     expect(find.text('Başlat'), findsOneWidget);
     // Linked skills as chips.
     for (final name in ['İngilizce', 'Okuma', 'Satranç']) {
@@ -84,68 +89,91 @@ void main() {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/yetenekler/ingilizce');
     expect(find.text('Sv. 23'), findsOneWidget);
-    expect(find.text('Marifetli'), findsOneWidget);
+    expect(find.text('Marifetli'), findsNothing);
     expect(find.text('29,4 sa tecrübe · 27,1 sa gerçek'), findsOneWidget);
   });
 
-  testWidgets('hidden tier name hidden before reached', (t) async {
+  testWidgets('next level is shown as level and hours', (t) async {
+    // 62 h is level 32 (Sv. 33 starts at 66 h).
+    final db = await openTestDb(t, seed: _neyWith(62));
+    await pumpMeskApp(t, db, '/yetenekler/ney');
+    expect(find.text('Sv. 32'), findsOneWidget);
+    expect(find.text('Sıradaki: Sv. 33 · 66 saat'), findsOneWidget);
+    expect(find.text('Seviye yolu'), findsOneWidget);
+    expect(find.textContaining('Unvan'), findsNothing);
+  });
+
+  testWidgets('next hidden tier is shown by its hours', (t) async {
     final db = await openTestDb(t, seed: _neyWith(1500));
     await pumpMeskApp(t, db, '/yetenekler/ney');
     expect(find.text('Sv. 99'), findsOneWidget);
-    expect(find.text('Pir'), findsOneWidget);
-    expect(find.text('Sıradaki: ???'), findsOneWidget);
+    expect(find.text('Pir'), findsNothing);
+    expect(find.text('Sıradaki: 2.500 saat'), findsOneWidget);
     // 500 of the 1500 h between level 99 and 2500 h.
     expect(find.text('%33 · 1.000 sa kaldı'), findsOneWidget);
-    expect(find.textContaining('Çınar'), findsNothing);
 
-    await tapVisible(t, find.text('Unvan yolu'));
+    await tapVisible(t, find.text('Seviye yolu'));
     expect(currentLocation(t), '/yetenekler/ney/unvanlar');
-    await t.scrollUntilVisible(find.text('Pir'), 400);
+    await t.scrollUntilVisible(find.text('10.000 saat'), 400);
     await t.pumpAndSettle();
-    expect(find.text('???'), findsNWidgets(3));
-    expect(find.textContaining('Çınar'), findsNothing);
+    for (final label in ['2.500 saat', '5.000 saat', '10.000 saat']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(_color(t, '2.500 saat'), MeskColors.faint);
   });
 
-  testWidgets('hidden tier name revealed once reached', (t) async {
+  testWidgets('reached hidden tier shows as a label and a gold mark', (
+    t,
+  ) async {
     final db = await openTestDb(t, seed: _neyWith(2600));
     await pumpMeskApp(t, db, '/yetenekler/ney');
-    expect(find.text('PİR · ÇINAR'), findsOneWidget);
-    expect(find.text('Sıradaki: ???'), findsOneWidget);
-    expect(find.textContaining('Zümrüdüanka'), findsNothing);
-
-    await tapVisible(t, find.text('Unvan yolu'));
-    await t.scrollUntilVisible(find.text('Çınar'), 400);
+    expect(find.text('2.500 SAAT'), findsOneWidget); // level card label
+    expect(find.text('Sıradaki: 5.000 saat'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('2,5'), 300);
     await t.pumpAndSettle();
-    expect(find.text('???'), findsNWidgets(2));
-    expect(_color(t, 'Çınar'), MeskColors.text);
+    expect(find.text('2,5'), findsOneWidget);
   });
 
-  testWidgets('title path hides hidden tiers before level 99', (t) async {
+  testWidgets('reached hidden tier is a bright row on the level path', (
+    t,
+  ) async {
+    final db = await openTestDb(t, seed: _neyWith(2600));
+    await pumpMeskApp(t, db, '/yetenekler/ney');
+    await tapVisible(t, find.text('Seviye yolu'));
+    await t.scrollUntilVisible(find.text('2.500 saat'), 400);
+    await t.pumpAndSettle();
+    expect(_color(t, '2.500 saat'), MeskColors.accent);
+  });
+
+  testWidgets('level path hides hidden tiers before level 99', (t) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/yetenekler/ingilizce/unvanlar');
-    await t.scrollUntilVisible(find.text('Pir'), 400);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -20000));
     await t.pumpAndSettle();
-    await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-    await t.pumpAndSettle();
-    expect(find.text('Pir'), findsOneWidget);
-    expect(find.text('???'), findsNothing);
+    expect(find.text('Sv. 99'), findsOneWidget);
+    expect(find.textContaining('2.500 saat'), findsNothing);
   });
 
-  testWidgets('title path shows reached titles bright and future faint', (
+  testWidgets('level path lists Sv. 1-99 with hours, reached bright', (
     t,
   ) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/yetenekler/ingilizce/unvanlar');
-    expect(find.text('Unvan yolu'), findsOneWidget);
-    expect(find.text('UYANIŞ'), findsOneWidget);
-    expect(_color(t, 'Meraklı'), MeskColors.text);
+    expect(find.text('Seviye yolu'), findsOneWidget);
+    expect(find.text('Sv. 1'), findsOneWidget);
+    expect(_color(t, 'Sv. 1'), MeskColors.text);
     // Level rows were written by the demo seed at the demo clock's time.
     expect(find.text('21 Kasım 2026'), findsWidgets);
-    await t.scrollUntilVisible(find.text('Marifetli'), 300);
+    await t.scrollUntilVisible(find.text('Sv. 23'), 300);
     await t.pumpAndSettle();
-    expect(_color(t, 'Marifetli'), MeskColors.text); // current level
-    expect(_color(t, 'Yetkin'), MeskColors.faint);
-    expect(_color(t, 'Kalfa'), MeskColors.faint);
+    expect(_color(t, 'Sv. 23'), MeskColors.text); // current level
+    await t.scrollUntilVisible(find.text('Sv. 25'), 100);
+    await t.pumpAndSettle();
+    expect(_color(t, 'Sv. 25'), MeskColors.faint);
+    await t.scrollUntilVisible(find.text('Sv. 50'), 300);
+    await t.pumpAndSettle();
+    expect(thresholdSeconds(50) ~/ 3600, 183);
+    expect(find.text('183 saat'), findsOneWidget);
   });
 
   testWidgets('Başlat opens focus with the skill', (t) async {
@@ -219,14 +247,14 @@ void main() {
     await expectGolden(t, 'skill_detail');
   }, tags: 'golden');
 
-  testWidgets('title path', (t) async {
+  testWidgets('level path', (t) async {
     final db = await openTestDb(t);
     await pumpPhone(
       t,
-      const TitlePathScreen(skillId: 'ingilizce'),
+      const LevelPathScreen(skillId: 'ingilizce'),
       overrides: appOverrides(db, demoClock()),
     );
-    await expectGolden(t, 'title_path');
+    await expectGolden(t, 'level_path');
   }, tags: 'golden');
 
   testWidgets('heatmap section: summary lines and tap snack', (t) async {

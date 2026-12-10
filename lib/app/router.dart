@@ -27,7 +27,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/skills/skill_detail_screen.dart';
 import '../features/skills/skill_edit_screen.dart';
 import '../features/skills/skills_screen.dart';
-import '../features/skills/title_path_screen.dart';
+import '../features/skills/level_path_screen.dart';
 import '../features/today/today_screen.dart';
 import '../ui/theme.dart';
 import 'providers.dart';
@@ -179,7 +179,7 @@ GoRouter buildRouter(Ref ref) {
           GoRoute(
             path: 'unvanlar',
             builder: (_, state) =>
-                TitlePathScreen(skillId: state.pathParameters['id']!),
+                LevelPathScreen(skillId: state.pathParameters['id']!),
           ),
         ],
       ),

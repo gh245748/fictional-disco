@@ -296,7 +296,7 @@ class _WelcomePage extends StatelessWidget {
       Text("Meşk'e hoş geldin", style: MeskType.screenTitle),
       Text(
         'Çalıştığın her dakika bir yeteneği büyütür. Sayma, biriktir; '
-        'emeğin seviyeye, unvana ve haritaya dönüşsün.',
+        'emeğin seviyeye ve haritaya dönüşsün.',
         style: TextStyle(
           fontFamily: MeskType.sans,
           fontSize: 15,

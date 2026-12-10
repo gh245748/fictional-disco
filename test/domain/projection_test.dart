@@ -47,7 +47,7 @@ void main() {
       final ms = forwardMilestones(currentXp: 0, pace: _p60x7, today: _today);
       expect(ms.first.kind, MilestoneKind.level);
       expect(ms.first.level, 2);
-      expect(ms.first.label, startsWith('Sv. 2 · '));
+      expect(ms.first.label, 'Sv. 2 · ${thresholdSeconds(2) ~/ 3600} saat');
       expect(ms.any((m) => m.certificate == CertificateKind.cirak), isTrue);
       expect(ms.any((m) => m.certificate == CertificateKind.kalfa), isTrue);
       final usta = ms.singleWhere((m) => m.certificate == CertificateKind.usta);
@@ -83,6 +83,17 @@ void main() {
       );
     });
 
+    test('next level label is level and hours', () {
+      final ms = forwardMilestones(
+        currentXp: thresholdSeconds(32),
+        pace: _p60x7,
+        today: _today,
+      );
+      // Sv. 33 starts at 238461 s.
+      expect(thresholdSeconds(33), 238461);
+      expect(ms.first.label, 'Sv. 33 · 66 saat');
+    });
+
     test('hidden tier only from 99', () {
       final at99 = forwardMilestones(
         currentXp: thresholdSeconds(99),
@@ -92,7 +103,7 @@ void main() {
       expect(at99, hasLength(1));
       expect(at99.single.kind, MilestoneKind.hiddenTier);
       expect(at99.single.tier, HiddenTier.cinar);
-      expect(at99.single.label, 'Çınar · 2500 saat');
+      expect(at99.single.label, '2.500 saat');
       final below = forwardMilestones(
         currentXp: thresholdSeconds(99) - 1,
         pace: _p60x7,
@@ -408,7 +419,6 @@ void main() {
       final year = rows[2];
       expect(year.totalSeconds, 365 * 1800);
       expect(year.level, levelForXp(365 * 1800));
-      expect(year.title, isNotEmpty);
       expect(rows[0].totalSeconds, 30 * 1800);
       expect(rows[3].totalSeconds, 1826 * 1800);
     });

@@ -9,7 +9,6 @@ import '../../app/views.dart';
 import '../../domain/certificates.dart';
 import '../../domain/format.dart';
 import '../../domain/stats.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
@@ -21,7 +20,7 @@ import '../certificates/certificate_screen.dart';
 import 'character_controller.dart';
 import 'stat_detail_sheet.dart';
 
-/// Karakter (§5.6): name, display title, total level, radar and the six
+/// Karakter (§5.6): name, total level, radar and the six
 /// stats. A page above the tabs, opened from Bugün's character chip.
 class CharacterScreen extends ConsumerWidget {
   const CharacterScreen({super.key});
@@ -137,7 +136,7 @@ class _Identity extends ConsumerWidget {
               spacing: 12,
               children: [
                 const Text(
-                  'Unvanın ilk yeteneğinle birlikte gelir.',
+                  'Seviyen ilk yeteneğinle birlikte başlar.',
                   style: MeskType.caption,
                 ),
                 MeskPrimaryButton(
@@ -146,37 +145,6 @@ class _Identity extends ConsumerWidget {
                   onPressed: () => context.push('/yetenekler/yeni'),
                 ),
               ],
-            ),
-          )
-        else
-          Tooltip(
-            message: 'Unvanı değiştir',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => _pickTitle(context),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        view.displayTitle,
-                        style: MeskType.titleItalic.copyWith(
-                          fontSize: 24,
-                          color: MeskColors.accent,
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.expand_more,
-                      size: 20,
-                      color: MeskColors.muted,
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
       ],
@@ -191,14 +159,6 @@ class _Identity extends ConsumerWidget {
     if (name == null || name.trim().isEmpty) return;
     await ref.read(characterControllerProvider).setName(name);
   }
-
-  Future<void> _pickTitle(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: MeskColors.surface,
-    builder: (_) => const _TitlePicker(),
-  );
 }
 
 class _NameDialog extends StatefulWidget {
@@ -243,111 +203,6 @@ class _NameDialogState extends State<_NameDialog> {
       ),
     ],
   );
-}
-
-/// Every title the user has reached (a [LevelReached] row of any skill),
-/// highest level first, plus "Otomatik" for the default.
-class _TitlePicker extends ConsumerWidget {
-  const _TitlePicker();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reached = ref.watch(levelReachedProvider).value ?? const [];
-    final names = {
-      for (final s in ref.watch(skillsProvider).value ?? const []) s.id: s.name,
-    };
-    final character = ref.watch(characterProvider).value;
-    final chosenId = character?.titleSkillId;
-    final chosenLevel = character?.titleLevel;
-    final rows =
-        [
-          for (final r in reached)
-            if (names.containsKey(r.skillId)) r,
-        ]..sort((a, b) {
-          final c = b.level.compareTo(a.level);
-          return c != 0 ? c : trCompare(names[a.skillId]!, names[b.skillId]!);
-        });
-    final controller = ref.read(characterControllerProvider);
-
-    Widget option({
-      required Key key,
-      required String title,
-      required String caption,
-      required bool selected,
-      required VoidCallback onTap,
-    }) => InkWell(
-      key: key,
-      onTap: () {
-        onTap();
-        Navigator.of(context).pop();
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          child: Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: MeskType.titleItalic.copyWith(fontSize: 18),
-                    ),
-                    Text(caption, style: MeskType.caption),
-                  ],
-                ),
-              ),
-              if (selected)
-                const Icon(Icons.check, size: 18, color: MeskColors.accent),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Unvanını seç', style: MeskType.sectionTitle),
-            ),
-            option(
-              key: const ValueKey('title-auto'),
-              title: 'Otomatik',
-              caption: 'En yüksek seviyeli yeteneğinin unvanı',
-              selected: chosenId == null || chosenLevel == null,
-              onTap: controller.clearTitle,
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final r in rows)
-                    option(
-                      key: ValueKey('title-${r.skillId}-${r.level}'),
-                      title: titleForLevel(r.level),
-                      caption: '${names[r.skillId]} · Sv. ${r.level}',
-                      selected: r.skillId == chosenId && r.level == chosenLevel,
-                      onTap: () => controller.setTitle(r.skillId, r.level),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// The radar with each stat's name and value at its axis.

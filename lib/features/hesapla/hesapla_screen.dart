@@ -78,10 +78,7 @@ class _HesaplaScreenState extends ConsumerState<HesaplaScreen> {
             ListTile(
               minTileHeight: 48,
               title: Text(v.skill.name, style: MeskType.body15),
-              subtitle: Text(
-                'Sv. ${v.level} · ${v.title}',
-                style: MeskType.caption,
-              ),
+              subtitle: Text('Sv. ${v.level}', style: MeskType.caption),
               trailing: v.skill.id == selected
                   ? const Icon(Icons.check, color: MeskColors.accent)
                   : null,
@@ -213,7 +210,7 @@ class _SkillSelector extends StatelessWidget {
                 children: [
                   Text(view.skill.name, style: MeskType.sectionTitle),
                   Text(
-                    'Şu an Sv. ${view.level} · ${view.title} · '
+                    'Şu an Sv. ${view.level} · '
                     '${formatHours(view.totals.xpSeconds)}',
                     style: MeskType.caption,
                   ),

@@ -445,24 +445,10 @@ class _InfoCard extends StatelessWidget {
               Text('Sv. ${view.level}', style: MeskType.levelNumber),
             ],
           ),
-          Text.rich(
-            TextSpan(
-              style: MeskType.caption,
-              children: [
-                TextSpan(
-                  text: view.title,
-                  style: MeskType.titleItalic.copyWith(
-                    fontSize: 14,
-                    color: MeskColors.muted,
-                  ),
-                ),
-                TextSpan(
-                  text:
-                      ' · ${skill.primary.label} · '
-                      '${formatHours(view.totals.xpSeconds)}$next',
-                ),
-              ],
-            ),
+          Text(
+            '${skill.primary.label} · '
+            '${formatHours(view.totals.xpSeconds)}$next',
+            style: MeskType.caption,
           ),
           Text(
             neighbors.isEmpty

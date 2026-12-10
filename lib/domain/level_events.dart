@@ -1,5 +1,4 @@
 import 'level_curve.dart';
-import 'titles.dart';
 
 /// A change of one skill's level (and hidden tier) between two XP snapshots.
 class LevelChange {

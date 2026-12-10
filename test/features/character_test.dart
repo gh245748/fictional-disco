@@ -4,15 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mesk/app/providers.dart';
 import 'package:mesk/app/shell.dart';
 import 'package:mesk/data/kv_repo.dart';
+import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/character/character_screen.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
-
-Finder _inSheet(Finder f) =>
-    find.descendant(of: find.byType(BottomSheet), matching: f);
 
 /// Scrolls [f] into view, lets the scroll finish, then taps it.
 Future<void> _tap(WidgetTester t, Finder f) async {
@@ -30,37 +28,36 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 }
 
 void main() {
-  testWidgets('title defaults to highest skill title and can change', (
+  testWidgets('header shows name and total level, no title or chooser', (
     t,
   ) async {
     final db = await openTestDb(t);
+    await t.runAsync(
+      () => KvRepo(db).saveCharacter(
+        const Character(name: 'Gezgin', titleSkillId: 'okuma', titleLevel: 31),
+      ),
+    );
     await pumpMeskApp(t, db, '/karakter');
     expect(find.text('Gezgin'), findsOneWidget);
-    expect(find.text('Rehber'), findsOneWidget);
+    expect(find.text('TOPLAM SEVİYE'), findsOneWidget);
+    expect(find.text('220'), findsOneWidget);
+    for (final gone in ['Rehber', 'Zanaatkâr']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    expect(find.text('Unvanını seç'), findsNothing);
+    expect(find.byTooltip('Unvanı değiştir'), findsNothing);
 
-    await t.tap(find.byTooltip('Unvanı değiştir'));
+    // The stored choice is ignored, not erased; renaming keeps it.
+    await t.tap(find.byTooltip('Adı değiştir'));
     await t.pumpAndSettle();
-    final okuma31 = find.byKey(const ValueKey('title-okuma-31'));
-    await t.scrollUntilVisible(
-      okuma31,
-      200,
-      scrollable: _inSheet(find.byType(Scrollable)).first,
-    );
-    await t.tap(okuma31);
+    await t.enterText(find.byType(TextField), 'Yolcu');
+    await t.tap(find.text('Kaydet'));
     await t.pumpAndSettle();
-
-    expect(find.text('Zanaatkâr'), findsOneWidget);
-    expect(find.text('Rehber'), findsNothing);
     final saved = (await t.runAsync(() => KvRepo(db).character()))!;
-    expect((saved.titleSkillId, saved.titleLevel), ('okuma', 31));
-    expect(saved.name, 'Gezgin');
-
-    // "Otomatik" goes back to the highest skill's title.
-    await t.tap(find.byTooltip('Unvanı değiştir'));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('title-auto')));
-    await t.pumpAndSettle();
-    expect(find.text('Rehber'), findsOneWidget);
+    expect(
+      (saved.name, saved.titleSkillId, saved.titleLevel),
+      ('Yolcu', 'okuma', 31),
+    );
   });
 
   testWidgets('character name can be edited', (t) async {

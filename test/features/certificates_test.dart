@@ -17,7 +17,6 @@ import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/level_events.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
-import 'package:mesk/domain/titles.dart';
 import 'package:mesk/features/celebrations/cards.dart';
 import 'package:mesk/features/certificates/certificate_providers.dart';
 import 'package:mesk/features/certificates/certificate_screen.dart';
@@ -229,8 +228,8 @@ void main() {
     expect(find.text('Çıraklık Belgesi'), findsOneWidget);
     expect(
       find.text(
-        'Gezgin, İngilizce meşkinde 33 saatlik emekle Sv. 25 · '
-        '«${titleForLevel(25)}» mertebesine ulaşmıştır.',
+        'Gezgin, İngilizce meşkinde 33 saatlik emekle Sv. 25 '
+        'mertebesine ulaşmıştır.',
       ),
       findsOneWidget,
     );
@@ -249,14 +248,14 @@ void main() {
     expect(find.text('İcazetname'), findsOneWidget);
     expect(
       find.text(
-        'Gezgin, Ney meşkinde 1000 saatlik emekle Sv. 99 · '
-        '«${titleForLevel(99)}» mertebesine ulaşmıştır. '
+        'Gezgin, Ney meşkinde 1000 saatlik emekle Sv. 99 '
+        'mertebesine ulaşmıştır. '
         'Bu yolda başkalarına meşk ettirmeye ehil görülmüştür.',
       ),
       findsOneWidget,
     );
-    expect(find.text('2500 saatte Çınar mertebesi'), findsOneWidget);
-    expect(find.text('5000 saatte Zümrüdüanka mertebesi'), findsOneWidget);
+    expect(find.text('2.500 saat mertebesi'), findsOneWidget);
+    expect(find.text('5.000 saat mertebesi'), findsOneWidget);
     expect(find.text('Tarih 30 Ekim 2024'), findsOneWidget);
     expect(find.text('Başlangıç 5 Ağustos 2019'), findsOneWidget);
   });

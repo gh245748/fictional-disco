@@ -5,7 +5,6 @@ import '../domain/level_curve.dart';
 import '../domain/models.dart';
 import '../domain/stat_calc.dart';
 import '../domain/stats.dart';
-import '../domain/titles.dart';
 import '../domain/xp.dart';
 
 /// Everything a screen shows about one skill.
@@ -14,8 +13,6 @@ class SkillView {
     required this.skill,
     required this.totals,
     required this.level,
-    required this.title,
-    required this.band,
     required this.progress,
     required this.secondsToNext,
     required this.tier,
@@ -29,8 +26,6 @@ class SkillView {
   final Skill skill;
   final SkillTotals totals;
   final int level;
-  final String title;
-  final Band band;
 
   /// Progress (0..1) toward the next level; 1 at level 99.
   final double progress;
@@ -120,8 +115,6 @@ SkillView _view(
     skill: skill,
     totals: totals,
     level: level,
-    title: titleForLevel(level),
-    band: bandForLevel(level),
     progress: levelProgress(xp),
     secondsToNext: secondsToNextLevel(xp),
     tier: hiddenTierForXp(xp),
@@ -141,7 +134,6 @@ class CharacterView {
     required this.skillCount,
     required this.stats,
     required this.name,
-    required this.displayTitle,
   });
 
   /// Sum of all skill levels, archived skills included (§5.6).
@@ -156,9 +148,6 @@ class CharacterView {
   /// Display values (rounded) of all six stats.
   final Map<Stat, int> stats;
   final String name;
-
-  /// The title the user picked, or the title of the highest skill.
-  final String displayTitle;
 }
 
 /// [skills] must include archived skills; [iradePoints] is the habit score
@@ -179,28 +168,5 @@ CharacterView buildCharacterView({
     skillCount: skills.length,
     stats: {for (final s in Stat.values) s: displayStatValue(raw[s] ?? 0)},
     name: character?.name ?? '',
-    displayTitle: _displayTitle(skills, character),
   );
-}
-
-String _displayTitle(List<SkillView> skills, Character? character) {
-  final chosenId = character?.titleSkillId;
-  final chosenLevel = character?.titleLevel;
-  if (chosenId != null && chosenLevel != null) {
-    for (final v in skills) {
-      // Only titles still earned count; otherwise fall back to the default.
-      if (v.skill.id == chosenId && v.level >= chosenLevel) {
-        return titleForLevel(chosenLevel);
-      }
-    }
-  }
-  SkillView? best;
-  for (final v in skills) {
-    if (best == null ||
-        v.level > best.level ||
-        (v.level == best.level && v.totals.xpSeconds > best.totals.xpSeconds)) {
-      best = v;
-    }
-  }
-  return best == null ? '' : best.title;
 }

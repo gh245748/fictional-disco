@@ -6,7 +6,6 @@ import 'heatmap.dart';
 import 'level_curve.dart';
 import 'models.dart';
 import 'rust.dart';
-import 'titles.dart';
 
 /// Milestones further away than this many days (50 years) have no date.
 const int maxProjectionDays = 18262;
@@ -174,7 +173,7 @@ List<Milestone> forwardMilestones({
           kind: MilestoneKind.level,
           xp: thresholdSeconds(next),
           level: next,
-          label: 'Sv. $next · ${titleForLevel(next)}',
+          label: 'Sv. $next · ${thresholdSeconds(next) ~/ 3600} saat',
         ),
       );
     }
@@ -200,7 +199,7 @@ List<Milestone> forwardMilestones({
         kind: MilestoneKind.hiddenTier,
         xp: xp,
         tier: tier,
-        label: '${hiddenTierName(tier)} · ${xp ~/ 3600} saat',
+        label: hiddenTierLabel(tier),
       ),
     );
   }
@@ -310,13 +309,11 @@ class TrialRow {
     required this.horizon,
     required this.totalSeconds,
     required this.level,
-    required this.title,
   });
 
   final String horizon;
   final int totalSeconds;
   final int level;
-  final String title;
 }
 
 const _trialHorizons = <(String, int)>[
@@ -332,12 +329,7 @@ List<TrialRow> trialRows({required int priorSeconds, required Pace pace}) => [
     () {
       final total = priorSeconds + days * pace.weeklySeconds ~/ 7;
       final level = levelForXp(total);
-      return TrialRow(
-        horizon: label,
-        totalSeconds: total,
-        level: level,
-        title: titleForLevel(level),
-      );
+      return TrialRow(horizon: label, totalSeconds: total, level: level);
     }(),
 ];
 

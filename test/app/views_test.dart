@@ -7,7 +7,6 @@ import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/format.dart';
 import 'package:mesk/domain/level_events.dart';
 import 'package:mesk/domain/stats.dart';
-import 'package:mesk/domain/titles.dart';
 
 import '../support/demo_data.dart';
 import '../support/golden.dart';
@@ -36,10 +35,7 @@ void main() {
     final views = await watch(skillViewsProvider.future);
     expect(views, hasLength(13));
     final yazilim = views.singleWhere((v) => v.skill.id == 'yazilim');
-    expect(
-      (yazilim.level, yazilim.title, yazilim.band),
-      (47, 'Rehber', Band.kalfalik),
-    );
+    expect(yazilim.level, 47);
 
     final character = await watch(characterViewProvider.future);
     expect(character.totalLevel, 220);
@@ -53,7 +49,6 @@ void main() {
       Stat.irade: 4,
     });
     expect(character.name, 'Gezgin');
-    expect(character.displayTitle, 'Rehber');
     expect(character.skillCount, 13);
     expect(formatHours(character.totalRealSeconds), '348 sa');
   });
@@ -70,7 +65,6 @@ void main() {
 
     final ingilizce = (await watch(skillViewProvider('ingilizce').future))!;
     expect(ingilizce.level, 23);
-    expect(ingilizce.title, 'Marifetli');
     expect(formatHours(ingilizce.totals.xpSeconds), '29,4 sa');
     expect(formatHours(ingilizce.secondsToNext), '1,4 sa');
     expect(ingilizce.progress, closeTo(0.51, 0.01));
@@ -80,7 +74,6 @@ void main() {
     expect(ingilizce.nextTier, isNull);
 
     final okuma = (await watch(skillViewProvider('okuma').future))!;
-    expect(okuma.title, 'Zanaatkâr');
     expect(formatHours(okuma.secondsToNext), '2,9 sa');
     expect(okuma.goal, isNull);
 

@@ -93,13 +93,8 @@ void main() {
     expect(find.byType(CelebrationOverlay), findsOneWidget);
     expect(find.text('HİTABET'), findsOneWidget);
     expect(find.text('Sv. 5 → 8'), findsOneWidget);
-    expect(find.text('Talebe'), findsOneWidget);
-    expect(
-      find.text(
-        'Kendini öğrenmeye adadın; her dersi bir şükranla karşılıyorsun.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('${thresholdSeconds(8) ~/ 3600} saat'), findsOneWidget);
+    expect(find.textContaining('şükranla'), findsNothing);
     expect(find.textContaining('Sv. 6'), findsNothing);
     expect(find.textContaining('Sv. 7'), findsNothing);
 
@@ -223,39 +218,42 @@ void main() {
     expect(t.container().read(celebrationQueueProvider), isEmpty);
   });
 
-  testWidgets('milestone names the new band', (t) async {
+  testWidgets('milestone shows level and hours, no band line', (t) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/bugun');
     _push(t, [
       const Celebration(
         kind: CelebrationKind.milestone,
         skillId: 'cizim',
-        fromLevel: 9,
-        toLevel: 10,
+        fromLevel: 49,
+        toLevel: 50,
       ),
     ]);
     await t.pumpAndSettle();
-    expect(find.text('Sv. 10'), findsWidgets);
-    expect(find.text('Çırak'), findsOneWidget);
-    expect(find.text('Çıraklık kademesine geçtin'), findsOneWidget);
-  });
-
-  testWidgets('milestone within a band has no band line', (t) async {
-    final db = await openTestDb(t);
-    await pumpMeskApp(t, db, '/bugun');
-    _push(t, [
-      const Celebration(
-        kind: CelebrationKind.milestone,
-        skillId: 'cizim',
-        fromLevel: 10,
-        toLevel: 10,
-      ),
-    ]);
-    await t.pumpAndSettle();
+    expect(find.text('Sv. 50'), findsWidgets);
+    expect(thresholdSeconds(50) ~/ 3600, 183);
+    expect(find.text('183 saat'), findsOneWidget);
     expect(find.textContaining('kademesine geçtin'), findsNothing);
+    expect(find.text('Usta'), findsNothing);
   });
 
-  testWidgets('hidden tier reveals its name', (t) async {
+  testWidgets('level up card shows hours instead of a title', (t) async {
+    final db = await openTestDb(t);
+    await pumpMeskApp(t, db, '/bugun');
+    _push(t, [
+      const Celebration(
+        kind: CelebrationKind.levelUp,
+        skillId: 'gitar',
+        fromLevel: 18,
+        toLevel: 19,
+      ),
+    ]);
+    await t.pumpAndSettle();
+    expect(find.text('Sv. 19'), findsOneWidget);
+    expect(find.text('${thresholdSeconds(19) ~/ 3600} saat'), findsOneWidget);
+  });
+
+  testWidgets('hidden tier reveals its hours', (t) async {
     final db = await openTestDb(t);
     await pumpMeskApp(t, db, '/bugun');
     _push(t, [
@@ -268,16 +266,16 @@ void main() {
     await t.pump();
     expect(find.text('???'), findsOneWidget);
     await t.pumpAndSettle();
-    final name = t.widget<FadeTransition>(
+    final label = t.widget<FadeTransition>(
       find
           .ancestor(
-            of: find.text('Çınar'),
+            of: find.text('2.500 saat'),
             matching: find.byType(FadeTransition),
           )
           .first,
     );
-    expect(name.opacity.value, 1);
-    expect(find.text('Kökleri derinde, gölgesi geniş.'), findsOneWidget);
+    expect(label.opacity.value, 1);
+    expect(find.text('Bu yetenekte 2.500 saat emeği geçtin.'), findsOneWidget);
   });
 
   testWidgets('level up vibrates when enabled', (t) async {

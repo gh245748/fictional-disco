@@ -11,7 +11,6 @@ import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
 import '../../domain/projection.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
@@ -209,12 +208,7 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
         textBaseline: TextBaseline.alphabetic,
         spacing: 12,
         children: [
-          Expanded(
-            child: Text(
-              'Sv. $_level · ${titleForLevel(_level)}',
-              style: MeskType.body15,
-            ),
-          ),
+          Expanded(child: Text('Sv. $_level', style: MeskType.body15)),
           Text(formatHours(thresholdSeconds(_level)), style: MeskType.caption),
         ],
       ),

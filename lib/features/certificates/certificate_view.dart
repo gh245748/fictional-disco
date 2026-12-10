@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/certificates.dart';
 import '../../domain/format.dart';
-import '../../domain/titles.dart';
+import '../../domain/level_curve.dart';
 import '../../ui/theme.dart';
 
 /// The certificate document: a fixed 3:4 portrait inside a gold illumination
@@ -192,10 +192,7 @@ class _Seals extends StatelessWidget {
           child: Column(
             spacing: 5,
             children: [
-              CertificateSeal(
-                letter: hiddenTierName(s.tier).characters.first,
-                size: 34,
-              ),
+              CertificateSeal(letter: hiddenTierMark(s.tier), size: 34),
               Text(sealLine(s), textAlign: TextAlign.center, style: _serh),
             ],
           ),
@@ -204,7 +201,7 @@ class _Seals extends StatelessWidget {
   );
 }
 
-/// A round gold seal with a scalloped rim and a dark letter, like gold
+/// A round gold seal with a scalloped rim and a dark mark, like gold
 /// pressed into the paper.
 class CertificateSeal extends StatelessWidget {
   const CertificateSeal({super.key, required this.letter, required this.size});

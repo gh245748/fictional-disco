@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/domain/certificates.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
-import 'package:mesk/domain/titles.dart';
 
 DateTime _at(int day) => DateTime.utc(2026, 1, day);
 
@@ -96,8 +95,17 @@ void main() {
         name: 'Burak',
         skillName: 'İngilizce',
       ),
-      'Burak, İngilizce meşkinde 33 saatlik emekle Sv. 25 · '
-      '«${titleForLevel(25)}» mertebesine ulaşmıştır.',
+      'Burak, İngilizce meşkinde 33 saatlik emekle Sv. 25 '
+      'mertebesine ulaşmıştır.',
+    );
+    expect(
+      certificateBody(
+        _cert(CertificateKind.kalfa),
+        name: 'Ada',
+        skillName: 'Gitar',
+      ),
+      'Ada, Gitar meşkinde 183 saatlik emekle Sv. 50 '
+      'mertebesine ulaşmıştır.',
     );
     final usta = certificateBody(
       _cert(CertificateKind.usta),
@@ -116,10 +124,10 @@ void main() {
 
   test('sealLine', () {
     final t = TierReached(skillId: 's', tier: HiddenTier.cinar, at: _at(1));
-    expect(sealLine(t), '2500 saatte Çınar mertebesi');
+    expect(sealLine(t), '2.500 saat mertebesi');
     expect(
       sealLine(TierReached(skillId: 's', tier: HiddenTier.efsane, at: _at(1))),
-      '10000 saatte Efsane mertebesi',
+      '10.000 saat mertebesi',
     );
   });
 

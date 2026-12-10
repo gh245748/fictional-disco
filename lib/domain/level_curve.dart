@@ -184,3 +184,20 @@ double hiddenTierProgress(int xp) {
   final end = hiddenTierThresholdSeconds(next);
   return (xp - start) / (end - start);
 }
+
+/// Levels that get a milestone celebration (spec Ek A, starred rows).
+const Set<int> milestoneLevels = {10, 25, 50, 75, 99};
+
+/// A hidden tier is shown by its hours only: "2.500 saat".
+String hiddenTierLabel(HiddenTier t) => switch (t) {
+  HiddenTier.cinar => '2.500 saat',
+  HiddenTier.zumruduanka => '5.000 saat',
+  HiddenTier.efsane => '10.000 saat',
+};
+
+/// Short numeric mark for seals and badges: "2,5", "5", "10" (thousand hours).
+String hiddenTierMark(HiddenTier t) => switch (t) {
+  HiddenTier.cinar => '2,5',
+  HiddenTier.zumruduanka => '5',
+  HiddenTier.efsane => '10',
+};

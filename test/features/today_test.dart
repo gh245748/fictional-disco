@@ -150,10 +150,7 @@ void main() {
     expect(find.text('bugün 1 / 3'), findsOneWidget);
     // Once in the week card, once in the recent list.
     expect(find.text('Sv. 23'), findsNWidgets(2));
-    expect(
-      find.textContaining('Marifetli', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Marifetli', findRichText: true), findsNothing);
     // The radar card left Today; the summary line keeps the total level.
     expect(find.text('TOPLAM SEVİYE'), findsNothing);
     expect(find.text('Toplam Sv. 220'), findsOneWidget);

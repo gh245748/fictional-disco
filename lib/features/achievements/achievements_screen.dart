@@ -8,7 +8,6 @@ import '../../domain/achievements.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
-import '../../domain/titles.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../skills/skills_screen.dart';
@@ -238,7 +237,7 @@ class _SkillsTab extends ConsumerWidget {
           children: [
             Text('${view.skill.name} · Sv. $level', style: MeskType.caption),
             Text(
-              titleForLevel(level),
+              '${thresholdSeconds(level) ~/ 3600} saat',
               style: MeskType.titleItalic.copyWith(
                 fontSize: 32,
                 color: milestoneLevels.contains(level)
@@ -246,7 +245,6 @@ class _SkillsTab extends ConsumerWidget {
                     : MeskColors.text,
               ),
             ),
-            Text(descriptionForLevel(level), style: MeskType.body14),
             Text(_localDate(ref, at), style: MeskType.caption),
           ],
         ),
@@ -276,7 +274,8 @@ class _SkillSection extends StatelessWidget {
             child: Text(view.skill.name, style: MeskType.sectionTitle),
           ),
           Text(
-            'Sv. ${view.level} · ${view.title}'
+            'Sv. ${view.level} · '
+            '${thresholdSeconds(view.level) ~/ 3600} saat'
             '${view.skill.archived ? ' · arşivde' : ''}',
             style: MeskType.caption,
           ),
@@ -320,7 +319,7 @@ class _LevelBadge extends StatelessWidget {
     final milestone = milestoneLevels.contains(level);
     return Semantics(
       button: true,
-      label: 'Seviye $level, ${titleForLevel(level)}',
+      label: 'Seviye $level, ${thresholdSeconds(level) ~/ 3600} saat',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -350,7 +349,7 @@ class _LevelBadge extends StatelessWidget {
   }
 }
 
-/// The three hidden tiers; names stay "???" until some skill reached them.
+/// The three hidden tiers, by hours; unreached ones are marked as such.
 class _HiddenTiers extends StatelessWidget {
   const _HiddenTiers(this.rows, this.skillNames);
 
@@ -376,7 +375,7 @@ class _HiddenTiers extends StatelessWidget {
           for (final t in HiddenTier.values)
             _BadgeTile(
               key: ValueKey('tier-${t.name}'),
-              name: first[t] == null ? '???' : hiddenTierName(t),
+              name: hiddenTierLabel(t),
               caption: first[t] == null
                   ? 'Henüz ulaşılmadı'
                   : '${skillNames[first[t]!.skillId] ?? ''} · '

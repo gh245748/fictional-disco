@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/celebrations/cards.dart';
 import 'package:mesk/features/entries/entry_form_screen.dart';
@@ -77,7 +78,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: card, matching: find.text('Yolcu')),
+      find.descendant(
+        of: card,
+        matching: find.text('${thresholdSeconds(7) ~/ 3600} saat'),
+      ),
       findsOneWidget,
     );
   });

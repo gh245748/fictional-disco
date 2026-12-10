@@ -406,16 +406,6 @@ class _SkillRow extends ConsumerWidget {
               Row(
                 spacing: 8,
                 children: [
-                  Expanded(
-                    child: Text(
-                      view.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MeskType.titleItalic.copyWith(
-                        color: MeskColors.muted,
-                      ),
-                    ),
-                  ),
                   Text(
                     formatHours(view.totals.xpSeconds),
                     style: MeskType.caption,
