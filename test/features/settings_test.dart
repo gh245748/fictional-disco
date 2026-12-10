@@ -276,6 +276,11 @@ void main() {
       }
     });
 
+    test('this release is 0.5.0 (build 5)', () {
+      expect(appVersion, '0.5.0');
+      expect(appBuild, '5');
+    });
+
     testWidgets('Pomodoro setleri opens the presets page', (t) async {
       final db = await openTestDb(t);
       await _pump(t, db);

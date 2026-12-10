@@ -15,6 +15,7 @@ import '../domain/finance/money.dart';
 import '../domain/habits.dart';
 import '../domain/level_events.dart';
 import '../domain/models.dart';
+import '../domain/progress_chart.dart';
 import '../services/notifications.dart';
 import 'views.dart';
 
@@ -294,3 +295,51 @@ class CelebrationQueue extends Notifier<List<Celebration>> {
 
 final celebrationQueueProvider =
     NotifierProvider<CelebrationQueue, List<Celebration>>(CelebrationQueue.new);
+
+// ---------------------------------------------------------------------------
+// Progress chart of the skill page.
+
+/// The progress chart of the skill [id]: only its own entries and awards
+/// count, as on the goal card. Null when the skill has no entries yet.
+final progressChartProvider =
+    Provider.family<AsyncValue<ProgressChartData?>, String>((ref, id) {
+      final entries = ref.watch(entriesProvider);
+      final awards = ref.watch(awardsProvider);
+      final goals = ref.watch(goalsProvider);
+      final today = ref.watch(todayProvider);
+      final settings = ref.watch(settingsProvider);
+      final clock = ref.watch(clockProvider);
+      for (final a in [entries, awards, goals, today, settings]) {
+        if (a.hasError) return AsyncError(a.error!, a.stackTrace!);
+      }
+      if (!entries.hasValue ||
+          !awards.hasValue ||
+          !goals.hasValue ||
+          !today.hasValue ||
+          !settings.hasValue) {
+        return const AsyncLoading();
+      }
+      final all = entries.requireValue;
+      Goal? active;
+      for (final g in goals.requireValue) {
+        if (g.skillId != id || !g.active) continue;
+        if (active == null || g.createdAt.isAfter(active.createdAt)) active = g;
+      }
+      return AsyncData(
+        progressChart(
+          entries: [
+            for (final e in all)
+              if (e.skillId == id) e,
+          ],
+          awards: [
+            for (final a in awards.requireValue)
+              if (a.skillId == id) a,
+          ],
+          entriesById: {for (final e in all) e.id: e},
+          activeGoal: active,
+          clock: clock,
+          today: today.requireValue,
+          dayStartHour: settings.requireValue.dayStartHour,
+        ),
+      );
+    });

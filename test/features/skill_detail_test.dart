@@ -1,15 +1,22 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mesk/app/app.dart';
+import 'package:mesk/app/router.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
+import 'package:mesk/data/goals_repo.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/skills_repo.dart';
+import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
+import 'package:mesk/features/goals/goal_card.dart';
 import 'package:mesk/features/skills/activity_heatmap.dart';
 import 'package:mesk/features/skills/level_path_screen.dart';
+import 'package:mesk/features/skills/progress/progress_card.dart';
 import 'package:mesk/features/skills/skill_detail_screen.dart';
 import 'package:mesk/ui/theme.dart';
 
@@ -70,12 +77,12 @@ void main() {
     expect(find.text('KALFALIK'), findsNothing);
     expect(find.text('4 sa 41 dk kaldı'), findsOneWidget);
     expect(find.text('161 sa tecrübe · 161 sa gerçek'), findsOneWidget);
-    expect(
-      find.text('Sıradaki: Sv. 48 · ${levelHoursLabel(48)}'),
-      findsOneWidget,
-    );
     expect(find.textContaining('Unvan'), findsNothing);
     expect(find.text('Başlat'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Sıradaki: Sv. 48 · ${levelHoursLabel(48)}'),
+      300,
+    );
     // Linked skills as chips.
     for (final name in ['İngilizce', 'Okuma', 'Satranç']) {
       expect(
@@ -98,6 +105,7 @@ void main() {
     final db = await openTestDb(t, seed: _neyWith(62));
     await pumpMeskApp(t, db, '/yetenekler/ney');
     expect(find.text('Sv. 32'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Seviye yolu'), 300);
     expect(find.text('Sıradaki: Sv. 33 · 66 saat'), findsOneWidget);
     expect(find.text('Seviye yolu'), findsOneWidget);
     expect(find.textContaining('Unvan'), findsNothing);
@@ -235,14 +243,108 @@ void main() {
     expect(find.text('Henüz kayıt yok. İlk çalışmanı ekle.'), findsOneWidget);
   });
 
+  group('progress cards', () {
+    testWidgets('sit below the level card and above the goal area', (t) async {
+      final db = await openTestDb(t);
+      setPhoneView(t, height: 3000);
+      await pumpMeskApp(t, db, '/yetenekler/ingilizce');
+      t.view.physicalSize = const Size(780, 6000);
+      await t.pumpAndSettle();
+      expect(find.byType(ProgressCard), findsOneWidget);
+      expect(find.byType(DailyCard), findsOneWidget);
+      final level = t.getTopLeft(find.text('Sv. 23')).dy;
+      final progress = t.getTopLeft(find.byType(ProgressCard)).dy;
+      final daily = t.getTopLeft(find.byType(DailyCard)).dy;
+      final goal = t.getTopLeft(find.byType(GoalCard)).dy;
+      expect(level, lessThan(progress));
+      expect(progress, lessThan(daily));
+      expect(daily, lessThan(goal));
+    });
+
+    testWidgets('a skill without entries shows neither card', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await _neyWith(1)(db);
+          await EntriesRepo(db).delete('ney-1');
+          await LogPipeline(db, demoClock()).recomputeAll();
+        },
+      );
+      await pumpMeskApp(t, db, '/yetenekler/ney');
+      expect(find.byType(ProgressCard), findsNothing);
+      expect(find.byType(DailyCard), findsNothing);
+      await t.scrollUntilVisible(
+        find.text('Henüz kayıt yok. İlk çalışmanı ekle.'),
+        300,
+      );
+      expect(find.text('Henüz kayıt yok. İlk çalışmanı ekle.'), findsOneWidget);
+    });
+
+    testWidgets('the chosen range survives leaving and reopening', (t) async {
+      final db = await openTestDb(t);
+      await pumpMeskApp(t, db, '/yetenekler/ingilizce');
+      ChartRange shown() =>
+          t.widget<ProgressCard>(find.byType(ProgressCard)).range;
+      expect(shown(), ChartRange.all);
+      await tapVisible(t, find.text('3 ay'));
+      await t.pumpAndSettle();
+      expect(shown(), ChartRange.months3);
+
+      final router = ProviderScope.containerOf(t.element(find.byType(MeskApp)))
+          .read(routerProvider);
+      router.go('/yetenekler');
+      await t.pumpAndSettle();
+      expect(find.byType(ProgressCard), findsNothing);
+      router.go('/yetenekler/ingilizce');
+      await t.pumpAndSettle();
+      expect(shown(), ChartRange.months3);
+
+      // Another skill keeps its own default.
+      router.go('/yetenekler/yazilim');
+      await t.pumpAndSettle();
+      expect(shown(), ChartRange.all);
+    });
+
+    testWidgets('a late goal offers the extend-deadline flow', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await seedDemo(db);
+          // Far more than the pace can reach by 30 Nov (demo today: 21 Nov).
+          await GoalsRepo(db).put(
+            Goal(
+              id: 'g-ingilizce',
+              skillId: 'ingilizce',
+              targetSeconds: 200 * 3600,
+              deadline: const LocalDay(2026, 11, 30),
+              createdAt: DateTime.utc(2026, 11, 1),
+            ),
+          );
+        },
+      );
+      await pumpMeskApp(t, db, '/yetenekler/ingilizce');
+      final extend = find.descendant(
+        of: find.byType(ProgressCard),
+        matching: find.text('Tarihi uzat'),
+      );
+      await tapVisible(t, extend);
+      await t.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await t.tap(find.text('Tamam'));
+      await t.pumpAndSettle();
+      final saved = (await t.runAsync(() => GoalsRepo(db).get('g-ingilizce')))!;
+      expect(saved.deadline, const LocalDay(2026, 12, 7));
+    });
+  });
+
   testWidgets('skill detail', (t) async {
     final db = await openTestDb(t);
     await pumpPhone(
       t,
       const SkillDetailScreen(skillId: 'ingilizce'),
       overrides: appOverrides(db, demoClock()),
-      // Tall enough to show the 16-week heatmap under the goal card.
-      height: 1500,
+      // Tall enough to show the cards and the 16-week heatmap.
+      height: 2300,
     );
     await expectGolden(t, 'skill_detail');
   }, tags: 'golden');

@@ -12,6 +12,7 @@ import '../../domain/goal_plan.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
+import '../../domain/progress_chart.dart';
 import '../../domain/stats.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
@@ -23,10 +24,12 @@ import '../celebrations/celebration_host.dart';
 import '../certificates/certificate_providers.dart';
 import '../certificates/certificate_screen.dart';
 import '../entries/entry_form_screen.dart';
+import '../goals/extend_deadline.dart';
 import '../goals/goal_card.dart';
 import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
 import 'activity_heatmap.dart';
+import 'progress/progress_card.dart';
 
 /// The skill screen (§5.12): level and progress, real and experience time,
 /// goal, links, next title, weekly chart, entries and level achievements.
@@ -139,6 +142,7 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
             const SizedBox(height: 16),
             _LevelCard(view: view, color: color),
             const SizedBox(height: 12),
+            _ProgressCards(skillId: skill.id),
             _GoalArea(view: view),
             _CompletedGoals(skillId: skill.id),
             _Certificates(skillId: skill.id),
@@ -341,6 +345,57 @@ class _LevelCard extends StatelessWidget {
 }
 
 /// The active goal's card, or a prompt to set a goal (§5.10).
+/// The chosen chart range of each skill page; kept while the app runs only.
+class ChartRangeNotifier extends Notifier<ChartRange> {
+  ChartRangeNotifier(this.skillId);
+
+  final String skillId;
+
+  @override
+  ChartRange build() => ChartRange.all;
+
+  void choose(ChartRange range) => state = range;
+}
+
+final chartRangeProvider =
+    NotifierProvider.family<ChartRangeNotifier, ChartRange, String>(
+      ChartRangeNotifier.new,
+    );
+
+/// The progress and daily cards (each followed by a gap); nothing for a
+/// skill without entries.
+class _ProgressCards extends ConsumerWidget {
+  const _ProgressCards({required this.skillId});
+
+  final String skillId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(progressChartProvider(skillId)).value;
+    if (data == null) return const SizedBox.shrink();
+    final goal = data.target?.kind == ChartTargetKind.goal
+        ? ref.watch(skillViewProvider(skillId)).value?.activeGoal
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProgressCard(
+          data: data,
+          range: ref.watch(chartRangeProvider(skillId)),
+          onRange: (r) =>
+              ref.read(chartRangeProvider(skillId).notifier).choose(r),
+          onExtendDeadline: goal == null
+              ? null
+              : () => extendGoalDeadline(context, ref, goal),
+        ),
+        const SizedBox(height: 12),
+        DailyCard(data: data),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
 class _GoalArea extends StatelessWidget {
   const _GoalArea({required this.view});
 

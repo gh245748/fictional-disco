@@ -1,11 +1,11 @@
 # Meşk
 
-Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir telefon uygulamasıdır. Çalıştığın her dakika o yeteneğin seviyesine dönüşür; seviyeler, unvanlar ve başarımlar ilerlediğini gözle görmeni sağlar. Her şey telefonunda kalır, internet bağlantısı ya da hesap gerekmez.
+Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir telefon uygulamasıdır. Çalıştığın her dakika o yeteneğin seviyesine dönüşür; seviyeler ve başarımlar ilerlediğini gözle görmeni sağlar. Her şey telefonunda kalır, internet bağlantısı ya da hesap gerekmez.
 
 ## Neler yapabilir?
 
 - **Yetenekler ve seviyeler:** Her yetenek 1–99 arasında seviye atlar. 99. seviye 1000 saat demektir. 99'dan sonra, ancak oraya varınca ortaya çıkan gizli kademeler gelir.
-- **Unvanlar ve başarımlar:** 99 seviyenin her birinin kendine ait bir unvanı vardır. Ayrıca genel başarımlar açılır.
+- **Başarımlar:** Seviyeler yalnızca sayı ve saat olarak gösterilir; her seviye için bir başarım, ayrıca genel başarımlar açılır.
 - **Bağlı yetenekler:** İki yeteneği birbirine bağlarsan birine harcadığın süre, diğerine küçük bir bonus olarak da yazılır.
 - **Yetenek ağı:** Bütün yeteneklerini ve bağlantılarını bir ağ görünümünde görürsün. Ağ artık ayrı bir sekme değil; Yetenekler ekranında "Liste / Ağ" anahtarıyla açılır.
 - **Hesapla:** Üç bölümü var: "Ne zaman varırım" (şu hızla hedefe ne zaman ulaşırsın), "Ne kadar gerekir" (belli bir tarihe yetişmek için günde ne kadar çalışmalısın) ve "Yeni bir şey" (henüz başlamadığın bir şeyi denemek için hesap). İstersen sonucu hedefine ya da yeni bir yeteneğe dönüştürürsün.
@@ -19,6 +19,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Hedefler:** Bir yetenek için saat hedefi koyarsın; uygulama bu hızla ne zaman varacağını gösterir.
 - **"Bu hafta" kartı ve haftalık plan:** Bugün ekranındaki kart, hedefin için bu haftanın payını, günlere dağılımını ve bugün ne kadarının yeteceğini gösterir. Çalışma günlerini istersen seçersin; seçmezsen plan her güne yayılır. Kart kıyaslarken suçlamaz: biraz geride kalırsan "toparlamak kolay" der; son tarihe yetişmek gerçekçi değilse bunu sakin bir dille söyler ve tarihi uzatmayı önerir.
 - **Hedef planı:** Bugün'deki "Bu hafta" kartına ya da yetenek sayfasındaki "Haftalık plan" düğmesine dokununca açılan ekranda haftalık ilerlemeni, geçen haftaları, gelecek haftaları ve üst üste kaç hafta hedefi tamamladığını görürsün.
+- **İlerleme grafiği:** Yetenek sayfasında seviye kartının altında iki kart görünür. İlki, hedefine ya da hedef yoksa sıradaki belgene (en sonunda gizli kademelere) doğru ilerlemeni gösterir: biriken süreyi bir çizgiyle, son 28 günün ortalamasından çıkan varış tahminini kesikli bir çizgiyle çizer; varış tarihini hedefe göre "N gün erken" ya da "N gün geç" diye yazar. En yavaş ve en hızlı haftalarına göre bir aralık da gösterir. İkincisi, son 30 günün günlük çalışmasını sütunlarla ve 7 günlük ortalamayla gösterir. Grafiğin aralığını "30 gün", "3 ay" ya da "Tümü" ile seçersin.
 - **16 haftalık ısı haritası:** Her yeteneğin sayfasında son 16 haftanın hangi günlerinde çalıştığını gösteren bir ısı haritası ve bu haftanın haftalık ortalamayla karşılaştırması bulunur.
 - **Çini mozaiği:** Her 25 dakikalık çalışman panoya bir çini karosu ekler; karo, yeteneğinin statına göre renklenir. 120 karo bir pano eder. Pano dolunca bir kutlama görürsün; tamamlanan panolar Mozaik ekranında saklanır.
 - **Pas göstergesi:** Uzun süredir dokunmadığın yeteneklerin yanında listede bir pas halkası belirir; Bugün ekranı da "dinleniyor" diyerek nazikçe hatırlatır. Biraz çalışınca işaret kaybolur; hiçbir şey kaybetmezsin.

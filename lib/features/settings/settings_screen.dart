@@ -21,8 +21,8 @@ import 'kese_settings.dart';
 import 'testflight_reminder.dart';
 
 /// Shown in "Hakkında"; keep in step with `version:` in pubspec.yaml.
-const String appVersion = '0.4.0';
-const String appBuild = '4';
+const String appVersion = '0.5.0';
+const String appBuild = '5';
 
 /// Largest bonus rate the slider offers, in percent.
 const int maxBonusPercent = 25;
