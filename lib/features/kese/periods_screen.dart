@@ -65,7 +65,7 @@ class PeriodsScreen extends ConsumerWidget {
                                   : const BoxDecoration(
                                       border: Border(
                                         bottom: BorderSide(
-                                          color: MeskColors.divider,
+                                          color: MeskColors.frameMuted,
                                         ),
                                       ),
                                     ),

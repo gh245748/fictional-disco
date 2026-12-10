@@ -5,6 +5,7 @@ import '../../domain/day.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/projection.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'pace_sliders.dart';
 
@@ -133,12 +134,14 @@ class _MilestoneRow extends StatelessWidget {
               children: [
                 const SizedBox(height: 5),
                 Container(
-                  width: 11,
-                  height: 11,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                  width: 12,
+                  height: 12,
+                  decoration: ShapeDecoration(
                     color: major ? MeskColors.accent : MeskColors.surface,
-                    border: Border.all(color: MeskColors.accent, width: 1.5),
+                    shape: const PixelBorder(
+                      color: MeskColors.accent,
+                      thickness: 2,
+                    ),
                   ),
                 ),
                 if (!last)

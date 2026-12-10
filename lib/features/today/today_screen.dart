@@ -7,6 +7,7 @@ import '../../app/views.dart';
 import '../../domain/format.dart';
 import '../../domain/habits.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/nav_icons.dart';
@@ -161,9 +162,7 @@ class _Header extends StatelessWidget {
               fixedSize: const Size.square(44),
               backgroundColor: MeskColors.surface,
               foregroundColor: MeskColors.muted,
-              shape: const CircleBorder(
-                side: BorderSide(color: MeskColors.surfaceBorder),
-              ),
+              shape: const PixelBorder(color: MeskColors.frameMuted),
             ),
             icon: const PixelIcon(PixelGlyph.tune, size: 20),
           ),
@@ -188,10 +187,8 @@ class _CharacterChip extends StatelessWidget {
     child: Material(
       key: TodayScreen.characterChipKey,
       color: MeskColors.surface,
-      shape: const StadiumBorder(
-        side: BorderSide(color: MeskColors.surfaceBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
+      shape: const PixelBorder(color: MeskColors.frameMuted),
+      clipBehavior: Clip.hardEdge,
       child: InkWell(
         onTap: () => context.push('/karakter'),
         child: ConstrainedBox(
@@ -230,7 +227,7 @@ class _CharacterChip extends StatelessWidget {
 }
 
 const _rowDivider = BoxDecoration(
-  border: Border(bottom: BorderSide(color: MeskColors.divider)),
+  border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
 );
 
 class _HabitsSection extends StatelessWidget {
@@ -257,19 +254,10 @@ class _HabitsSection extends StatelessWidget {
                     'bugün $done / ${habits.length}',
                     style: MeskType.caption,
                   ),
-                TextButton(
+                MeskTextButton(
+                  'Tümü',
                   key: const ValueKey('habits-all'),
                   onPressed: () => context.push('/aliskanliklar'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    foregroundColor: MeskColors.accent,
-                    textStyle: const TextStyle(
-                      fontFamily: MeskType.sans,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                  child: const Text('Tümü'),
                 ),
                 IconButton(
                   tooltip: 'Yeni alışkanlık',
@@ -278,7 +266,6 @@ class _HabitsSection extends StatelessWidget {
                     height: 44,
                   ),
                   padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
                   icon: const PixelIcon(
                     PixelGlyph.add,
                     size: 20,
@@ -348,18 +335,9 @@ class _RecentSection extends StatelessWidget {
           title: 'Son çalıştıkların',
           trailing: recent.isEmpty
               ? null
-              : TextButton(
+              : MeskTextButton(
+                  'Tümü',
                   onPressed: () => context.go('/yetenekler'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    foregroundColor: MeskColors.accent,
-                    textStyle: const TextStyle(
-                      fontFamily: MeskType.sans,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                  child: const Text('Tümü'),
                 ),
         ),
         if (recent.isEmpty)
@@ -458,7 +436,7 @@ class _RecentRow extends StatelessWidget {
               ),
               MeskProgressBar(
                 value: view.progress,
-                color: statColor(skill.primary),
+                fill: statColor(skill.primary),
               ),
               GoalLine(view),
             ],

@@ -15,6 +15,23 @@ class PixelCanvas {
     this.record = false,
   }) : cellSize = cell;
 
+  /// The largest whole-pixel cell (at least 1) at which a [cols] x [rows]
+  /// grid fits in [size], and the whole-pixel origin that centres it, so all
+  /// cells come out the same size.
+  static ({double cell, Offset origin}) fit(Size size, int cols, int rows) {
+    final cell = max(
+      1,
+      min(size.width / cols, size.height / rows).floor(),
+    ).toDouble();
+    return (
+      cell: cell,
+      origin: Offset(
+        ((size.width - cell * cols) / 2).floorToDouble(),
+        ((size.height - cell * rows) / 2).floorToDouble(),
+      ),
+    );
+  }
+
   final Canvas canvas;
 
   /// The side of one cell in logical pixels.

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/finance/money.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'kese_screen.dart';
 import 'money_entry_sheet.dart';
@@ -25,7 +26,7 @@ class MoneyRecordList extends StatelessWidget {
                 ? const BoxDecoration()
                 : const BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: MeskColors.divider),
+                      bottom: BorderSide(color: MeskColors.frameMuted),
                     ),
                   ),
             child: MoneyRecordRow(r, goalName: goalNames[r.goalId]),
@@ -131,18 +132,17 @@ class _GoalTag extends StatelessWidget {
   const _GoalTag();
 
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: ShapeDecoration(
-      shape: StadiumBorder(side: BorderSide(color: MeskColors.giltDeep)),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const ShapeDecoration(
+      shape: PixelBorder(color: MeskColors.rust, thickness: 2),
     ),
     child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
       child: Text(
         'hedeften',
-        style: TextStyle(
-          fontFamily: MeskType.sans,
-          fontWeight: FontWeight.w600,
-          fontSize: 11,
+        style: MeskType.label.copyWith(
+          letterSpacing: 0,
+          height: 1,
           color: MeskColors.accent,
         ),
       ),

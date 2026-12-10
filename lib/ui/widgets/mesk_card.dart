@@ -4,7 +4,11 @@ import '../pixel/pixel_border.dart';
 import '../theme.dart';
 
 /// A surface card with a 3 px pixel frame and no shadow (spec §5.13).
-class MeskCard extends StatelessWidget {
+///
+/// A tappable card shows the press at once by turning its frame
+/// [MeskColors.accent]; the content is not inverted, since cards hold rich
+/// content.
+class MeskCard extends StatefulWidget {
   const MeskCard({
     super.key,
     required this.child,
@@ -16,9 +20,6 @@ class MeskCard extends StatelessWidget {
   /// Frame thickness; the content sits inside it.
   static const double frame = 3;
 
-  /// Old corner radius, kept at 0 for callers that still read it.
-  static const double radius = 0;
-
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -27,27 +28,55 @@ class MeskCard extends StatelessWidget {
   final bool muted;
 
   @override
+  State<MeskCard> createState() => _MeskCardState();
+}
+
+class _MeskCardState extends State<MeskCard> {
+  final _states = WidgetStatesController();
+
+  @override
+  void initState() {
+    super.initState();
+    _states.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _states
+      ..removeListener(_changed)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
     final inner = Padding(
-      padding: padding.add(const EdgeInsets.all(frame)),
-      child: child,
+      padding: widget.padding.add(const EdgeInsets.all(MeskCard.frame)),
+      child: widget.child,
     );
+    final pressed =
+        widget.onTap != null && _states.value.contains(WidgetState.pressed);
     return Material(
       color: MeskColors.surface,
+      // The frame changes at once, not half-way through a shape tween.
+      animationDuration: Duration.zero,
       shape: PixelBorder(
-        color: muted ? MeskColors.frameMuted : MeskColors.frame,
-        thickness: frame,
+        color: pressed
+            ? MeskColors.accent
+            : widget.muted
+            ? MeskColors.frameMuted
+            : MeskColors.frame,
+        thickness: MeskCard.frame,
       ),
       clipBehavior: Clip.hardEdge,
-      child: onTap == null
+      child: widget.onTap == null
           ? inner
           : InkWell(
-              onTap: onTap,
-              overlayColor: WidgetStateProperty.resolveWith(
-                (s) => s.contains(WidgetState.pressed)
-                    ? MeskColors.surfaceRaised
-                    : Colors.transparent,
-              ),
+              onTap: widget.onTap,
+              statesController: _states,
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               child: inner,
             ),
     );

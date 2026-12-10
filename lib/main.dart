@@ -17,11 +17,16 @@ import 'domain/day.dart';
 import 'features/settings/backup_actions.dart' show deleteStaleExports;
 import 'services/local_notifications.dart';
 
-/// Lists the bundled fonts' SIL Open Font License on the licenses page.
+/// Lists the bundled fonts' SIL Open Font Licenses on the licenses page.
 void _registerFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    final text = await rootBundle.loadString('assets/fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Cormorant Garamond', 'Manrope'], text);
+    for (final (name, file) in [
+      ('Pixelify Sans', 'OFL-PixelifySans.txt'),
+      ('VT323', 'OFL-VT323.txt'),
+    ]) {
+      final text = await rootBundle.loadString('assets/fonts/$file');
+      yield LicenseEntryWithLineBreaks([name], text);
+    }
   });
 }
 

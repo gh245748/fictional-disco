@@ -9,6 +9,7 @@ import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../skills/skills_screen.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
@@ -30,7 +31,7 @@ class AchievementsScreen extends StatelessWidget {
           labelColor: MeskColors.text,
           unselectedLabelColor: MeskColors.muted,
           indicatorColor: MeskColors.accent,
-          dividerColor: MeskColors.surfaceBorder,
+          dividerColor: MeskColors.frame,
           tabs: [
             Tab(text: 'Genel'),
             Tab(text: 'Yetenekler'),
@@ -121,11 +122,10 @@ class _BadgeTile extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: MeskColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: unlocked ? MeskColors.accent : MeskColors.surfaceBorder,
+          shape: PixelBorder(
+            color: unlocked ? MeskColors.accent : MeskColors.frameMuted,
           ),
         ),
         child: Column(
@@ -324,18 +324,15 @@ class _LevelBadge extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        customBorder: const CircleBorder(),
         child: Container(
           key: ValueKey('level-$skillId-$level'),
           width: 44,
           height: 44,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: milestone ? MeskColors.accent : MeskColors.surfaceBorder,
-              width: milestone ? 2 : 1,
-            ),
+          decoration: ShapeDecoration(
+            shape: milestone
+                ? const PixelBorder(color: MeskColors.accent)
+                : const PixelBorder(color: MeskColors.frameMuted, thickness: 2),
           ),
           child: Text(
             '$level',

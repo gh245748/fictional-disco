@@ -167,7 +167,7 @@ class _TrialTable extends StatelessWidget {
     },
     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
     border: const TableBorder(
-      horizontalInside: BorderSide(color: MeskColors.divider),
+      horizontalInside: BorderSide(color: MeskColors.frameMuted),
     ),
     children: [
       const TableRow(

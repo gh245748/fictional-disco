@@ -9,7 +9,6 @@ void main() {
     expect(MeskColors.surface, const Color(0xFF000000));
     expect(MeskColors.surfaceRaised, const Color(0xFF101010));
     expect(MeskColors.frame, const Color(0xFFFCFCFC));
-    expect(MeskColors.surfaceBorder, MeskColors.frame);
     expect(MeskColors.frameMuted, const Color(0xFF686868));
     expect(MeskColors.text, const Color(0xFFFCFCFC));
     expect(MeskColors.muted, const Color(0xFFBCBCBC));
@@ -170,6 +169,6 @@ void main() {
     expect(theme.textTheme.bodyMedium!.fontFamily, MeskType.mono);
     expect(theme.colorScheme.surface, MeskColors.surface);
     expect(theme.colorScheme.onSurface, MeskColors.text);
-    expect(theme.dividerColor, MeskColors.divider);
+    expect(theme.dividerColor, MeskColors.frameMuted);
   });
 }

@@ -107,7 +107,10 @@ class RingPainter extends CustomPainter {
     final pc = PixelCanvas(
       canvas,
       cell: cell,
-      origin: Offset((size.width - n * cell) / 2, (size.height - n * cell) / 2),
+      origin: Offset(
+        ((size.width - n * cell) / 2).floorToDouble(),
+        ((size.height - n * cell) / 2).floorToDouble(),
+      ),
     );
     final blocks = _blocks;
     final filled = _filled(blocks.length);

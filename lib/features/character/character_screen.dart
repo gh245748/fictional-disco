@@ -35,7 +35,7 @@ class CharacterScreen extends ConsumerWidget {
         automaticallyImplyLeading: false,
         leading: IconButton(
           tooltip: 'Geri',
-          icon: const BackButtonIcon(),
+          icon: const PixelIcon(PixelGlyph.chevronLeft),
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           // A deep link (old `go('/karakter')`) has nothing to pop back to.
           onPressed: () =>

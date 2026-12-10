@@ -9,6 +9,7 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/widgets/pixel_switch.dart';
 import '../celebrations/celebration_host.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
@@ -419,6 +420,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               key: const ValueKey('entry-skill'),
               initialValue: _skillId,
               isExpanded: true,
+              icon: const PixelIcon(
+                PixelGlyph.expandMore,
+                color: MeskColors.muted,
+              ),
               decoration: const InputDecoration(labelText: 'Yetenek'),
               dropdownColor: MeskColors.surface,
               style: MeskType.body15,
@@ -488,11 +493,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               ),
             ),
             const SizedBox(height: 8),
-            SwitchListTile(
+            PixelSwitchTile(
               key: const ValueKey('entry-prior'),
-              contentPadding: EdgeInsets.zero,
               value: _prior,
-              activeThumbColor: MeskColors.accent,
               title: const Text('Önceki deneyim', style: MeskType.body15),
               subtitle: _prior
                   ? const Text(priorHint, style: MeskType.caption)
@@ -540,7 +543,6 @@ class _FieldTile extends StatelessWidget {
     excludeSemantics: true,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Row(

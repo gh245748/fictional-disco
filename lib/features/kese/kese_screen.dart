@@ -27,15 +27,15 @@ String formatShortDay(LocalDay d) =>
 String formatPeriodRange(Period p) =>
     '${formatShortDay(p.start)} – ${formatShortDay(p.end ?? p.expectedEnd)}';
 
-/// The thin Giden bar's tones: graphite, never alarm colors.
+/// The thin Giden bar's tones: greys, never alarm colors.
 const Map<ExpenseCategory, Color> _categoryColors = {
-  ExpenseCategory.sabit: Color(0xFF6E675E),
+  ExpenseCategory.sabit: MeskColors.frameMuted,
   ExpenseCategory.ihtiyac: MeskColors.muted,
   ExpenseCategory.keyif: MeskColors.text,
 };
 
 const _rowDivider = BoxDecoration(
-  border: Border(bottom: BorderSide(color: MeskColors.divider)),
+  border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
 );
 
 /// The Kese tab: the setup until it is done, then the open period.
@@ -325,22 +325,19 @@ class _CategoryBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: SizedBox(
-            height: 4,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 2,
-              children: [
-                for (final (c, kurus) in parts)
-                  Expanded(
-                    // Flex in whole lira keeps the ratio and the int small.
-                    flex: (kurus ~/ 100).clamp(1, 1 << 30),
-                    child: ColoredBox(color: _categoryColors[c]!),
-                  ),
-              ],
-            ),
+        SizedBox(
+          height: 4,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 2,
+            children: [
+              for (final (c, kurus) in parts)
+                Expanded(
+                  // Flex in whole lira keeps the ratio and the int small.
+                  flex: (kurus ~/ 100).clamp(1, 1 << 30),
+                  child: ColoredBox(color: _categoryColors[c]!),
+                ),
+            ],
           ),
         ),
         Wrap(
@@ -354,12 +351,7 @@ class _CategoryBar extends StatelessWidget {
                 children: [
                   SizedBox.square(
                     dimension: 8,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _categoryColors[c],
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    child: ColoredBox(color: _categoryColors[c]!),
                   ),
                   Text(
                     '${c.label} ${formatMoney(kurus)}',

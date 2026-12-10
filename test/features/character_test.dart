@@ -7,10 +7,12 @@ import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/character/character_screen.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
+import '../support/pixel_finders.dart';
 
 /// Scrolls [f] into view, lets the scroll finish, then taps it.
 Future<void> _tap(WidgetTester t, Finder f) async {
@@ -132,6 +134,12 @@ void main() {
     final back = find.byTooltip('Geri');
     expect(back, findsOneWidget);
     expect(t.getSize(back).height, greaterThanOrEqualTo(44));
+    // The arrow is the pixel chevron, not Material's.
+    expect(
+      find.descendant(of: back, matching: findGlyph(PixelGlyph.chevronLeft)),
+      findsOneWidget,
+    );
+    expect(find.byType(BackButtonIcon), findsNothing);
     await t.tap(back);
     await t.pumpAndSettle();
     expect(currentLocation(t), '/bugun');

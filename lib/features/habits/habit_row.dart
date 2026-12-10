@@ -7,6 +7,7 @@ import '../../domain/day.dart';
 import '../../domain/habits.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/progress_ring.dart';
 import '../celebrations/celebration_host.dart';
 import 'habits_controller.dart';
@@ -37,7 +38,7 @@ String habitStreakLabel(TodayHabit t) {
   return '${t.streak} $unit';
 }
 
-/// One habit of today. Simple habits get a check circle; timed habits a
+/// One habit of today. Simple habits get a check box; timed habits a
 /// progress ring that only reflects the tracked time. The text opens the
 /// editor.
 class HabitRow extends ConsumerWidget {
@@ -130,14 +131,13 @@ class HabitRow extends ConsumerWidget {
       label: today.done
           ? 'İşareti geri al: ${habit.name}'
           : 'Tamamlandı olarak işaretle: ${habit.name}',
-      child: InkResponse(
+      child: InkWell(
         key: ValueKey('habit-check-${habit.id}'),
-        radius: 24,
         onTap: () =>
             toggleHabitDay(ref, habit.id, ref.read(todayProvider).value),
         child: SizedBox.square(
           dimension: _control,
-          child: Center(child: CheckCircle(done: today.done)),
+          child: Center(child: HabitCheckBox(done: today.done)),
         ),
       ),
     );
@@ -158,9 +158,9 @@ Future<void> toggleHabitDay(
   );
 }
 
-/// A 26 px circle, filled with a check when [done].
-class CheckCircle extends StatelessWidget {
-  const CheckCircle({super.key, required this.done});
+/// A 26 px square box in a pixel frame, filled with a check when [done].
+class HabitCheckBox extends StatelessWidget {
+  const HabitCheckBox({super.key, required this.done});
 
   final bool done;
 
@@ -168,12 +168,12 @@ class CheckCircle extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 26,
     height: 26,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
       color: done ? MeskColors.accent : null,
-      border: Border.all(
+      shape: PixelBorder(
         color: done ? MeskColors.accent : MeskColors.faint,
-        width: 1.5,
+        thickness: 2,
       ),
     ),
     child: done

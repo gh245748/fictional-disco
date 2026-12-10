@@ -105,13 +105,11 @@ class _PageDots extends StatelessWidget {
       spacing: 6,
       children: [
         for (var i = 0; i < count; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+          SizedBox(
             width: i == index ? 14 : 6,
             height: 6,
-            decoration: BoxDecoration(
+            child: ColoredBox(
               color: i == index ? MeskColors.accent : MeskColors.track,
-              borderRadius: BorderRadius.circular(3),
             ),
           ),
       ],

@@ -52,7 +52,6 @@ class RustNudge extends ConsumerWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
                   border: Border.all(
                     color: rustRingColor(rust.shade),
                     width: 2,

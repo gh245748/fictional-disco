@@ -54,11 +54,7 @@ class MosaicPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = math.min(size.width / _gridW, size.height / _gridH);
-    final origin = Offset(
-      (size.width - cell * _gridW) / 2,
-      (size.height - cell * _gridH) / 2,
-    );
+    final (:cell, :origin) = PixelCanvas.fit(size, _gridW, _gridH);
     // Black grout under everything.
     canvas.drawRect(
       origin & Size(cell * _gridW, cell * _gridH),

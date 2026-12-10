@@ -12,6 +12,7 @@ import '../../domain/level_curve.dart';
 import '../../domain/models.dart';
 import '../../domain/projection.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../celebrations/celebration_host.dart';
@@ -284,19 +285,18 @@ class _DaysPicker extends StatelessWidget {
             excludeSemantics: true,
             child: InkWell(
               key: ValueKey('need-days-$d'),
-              customBorder: const StadiumBorder(),
               onTap: () => onChanged(d),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 44),
                 alignment: Alignment.center,
                 decoration: ShapeDecoration(
                   color: d == days
-                      ? MeskColors.chipSelected
+                      ? MeskColors.surfaceRaised
                       : MeskColors.surface,
-                  shape: StadiumBorder(
-                    side: d == days
-                        ? meskSelectedChipSide
-                        : const BorderSide(color: MeskColors.surfaceBorder),
+                  shape: PixelBorder(
+                    color: d == days
+                        ? MeskColors.accent
+                        : MeskColors.frameMuted,
                   ),
                 ),
                 child: Text(

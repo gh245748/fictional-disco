@@ -169,7 +169,7 @@ class _Row extends StatelessWidget {
     alignment: Alignment.centerLeft,
     padding: const EdgeInsets.symmetric(vertical: 8),
     decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: MeskColors.divider)),
+      border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

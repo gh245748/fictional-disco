@@ -13,11 +13,13 @@ import 'package:mesk/features/focus/focus_screen.dart';
 import 'package:mesk/features/focus/timer_controller.dart';
 import 'package:mesk/features/settings/presets_screen.dart';
 import 'package:mesk/services/notifications.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
 import '../support/haptics.dart';
+import '../support/pixel_finders.dart';
 
 const _busy = 'Önce mevcut oturumu bitir ya da kaydet.';
 
@@ -200,6 +202,14 @@ void main() {
 
     await tapVisible(t, find.text('Bitir'));
     expect(find.text('1 sa 30 dk'), findsOneWidget);
+    // The skill picker's arrow is the pixel glyph.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('summary-skill')),
+        matching: findGlyph(PixelGlyph.expandMore),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Tamamlanan pomodoro'), findsNothing);
     final slider = find.byKey(const ValueKey('summary-trim'));
     await t.drag(slider, const Offset(-2000, 0));

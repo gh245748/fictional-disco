@@ -15,16 +15,10 @@ abstract final class MeskColors {
   /// Pixel frame of cards and controls.
   static const Color frame = Color(0xFFFCFCFC);
   static const Color frameMuted = Color(0xFF686868);
-
-  /// Old name of [frame], kept until the frames are redrawn.
-  static const Color surfaceBorder = frame;
-  static const Color divider = frameMuted;
-  static const Color navBg = bg;
   static const Color text = Color(0xFFFCFCFC);
   static const Color muted = Color(0xFFBCBCBC);
   static const Color faint = Color(0xFF8C8C8C);
   static const Color accent = Color(0xFFF8B800);
-  static const Color accentHover = accent;
   static const Color onAccent = Color(0xFF000000);
   static const Color xp = Color(0xFF58D854);
   static const Color info = Color(0xFF3CBCFC);
@@ -36,9 +30,6 @@ abstract final class MeskColors {
   static const Color heat2 = Color(0xFF00A800);
   static const Color heat3 = Color(0xFF58D854);
   static const Color heat4 = Color(0xFFB8F818);
-
-  /// Fill of selected chips.
-  static const Color chipSelected = surfaceRaised;
 
   /// Red-orange for destructive actions.
   static const Color danger = Color(0xFFF87858);
@@ -52,12 +43,6 @@ abstract final class MeskColors {
   /// Ground and ink of a certificate.
   static const Color paper = Color(0xFFFCE0A8);
   static const Color ink = Color(0xFF1C1C1C);
-
-  /// Old name of [paper].
-  static const Color parchment = paper;
-
-  static const Color giltDeep = rust;
-  static const Color giltShade = surfaceRaised;
 
   /// Mosaic tile of a stat: darker than [statColor] so the ornament on top
   /// stays readable.
@@ -91,7 +76,7 @@ const ChipThemeData meskChipTheme = ChipThemeData(
   shape: PixelBorder(color: MeskColors.frameMuted),
   showCheckmark: false,
   backgroundColor: MeskColors.surface,
-  selectedColor: MeskColors.chipSelected,
+  selectedColor: MeskColors.surfaceRaised,
   side: BorderSide(color: MeskColors.frameMuted, width: 3),
   labelStyle: MeskType.body14,
   padding: EdgeInsets.symmetric(horizontal: 6),
@@ -160,10 +145,6 @@ abstract final class MeskType {
   /// Pixelify Sans has no lira sign (₺), so its styles fall back to [mono].
   static const String pixel = 'PixelifySans';
   static const String mono = 'VT323';
-
-  /// Old families, still bundled until the last screens are converted.
-  static const String serif = 'CormorantGaramond';
-  static const String sans = 'Manrope';
 
   static const TextStyle screenTitle = TextStyle(
     fontFamily: pixel,
@@ -263,13 +244,13 @@ ThemeData buildMeskTheme() {
   const scheme = ColorScheme.dark(
     primary: MeskColors.accent,
     onPrimary: MeskColors.onAccent,
-    secondary: MeskColors.accentHover,
+    secondary: MeskColors.accent,
     onSecondary: MeskColors.onAccent,
     surface: MeskColors.surface,
     onSurface: MeskColors.text,
     onSurfaceVariant: MeskColors.muted,
-    outline: MeskColors.surfaceBorder,
-    outlineVariant: MeskColors.divider,
+    outline: MeskColors.frame,
+    outlineVariant: MeskColors.frameMuted,
   );
   final base = ThemeData(
     useMaterial3: true,
@@ -278,7 +259,7 @@ ThemeData buildMeskTheme() {
     fontFamily: MeskType.mono,
     scaffoldBackgroundColor: MeskColors.bg,
     canvasColor: MeskColors.bg,
-    dividerColor: MeskColors.divider,
+    dividerColor: MeskColors.frameMuted,
     splashFactory: NoSplash.splashFactory,
   );
   return base.copyWith(
@@ -300,26 +281,6 @@ ThemeData buildMeskTheme() {
         ),
     chipTheme: meskChipTheme,
     sliderTheme: meskSliderTheme,
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? MeskColors.onAccent
-            : MeskColors.muted,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? MeskColors.accent
-            : MeskColors.track,
-      ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? MeskColors.frame
-            : MeskColors.frameMuted,
-      ),
-      trackOutlineWidth: const WidgetStatePropertyAll(3),
-      thumbIcon: const WidgetStatePropertyAll(null),
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-    ),
     checkboxTheme: CheckboxThemeData(
       shape: const PixelBorder(thickness: 0),
       side: const BorderSide(color: MeskColors.frame, width: 3),
@@ -455,7 +416,7 @@ ThemeData buildMeskTheme() {
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     ),
     dividerTheme: const DividerThemeData(
-      color: MeskColors.divider,
+      color: MeskColors.frameMuted,
       thickness: 1,
       space: 1,
     ),

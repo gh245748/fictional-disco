@@ -15,6 +15,7 @@ import '../../domain/models.dart';
 import '../../domain/progress_chart.dart';
 import '../../domain/stats.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/progress_bar.dart';
@@ -299,7 +300,7 @@ class _LevelCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (view.level < maxLevel) ...[
-            MeskProgressBar(value: view.progress, color: color, height: 4),
+            MeskProgressBar(value: view.progress, fill: color, height: 14),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -320,8 +321,8 @@ class _LevelCard extends StatelessWidget {
             const SizedBox(height: 8),
             MeskProgressBar(
               value: view.tierProgress,
-              color: MeskColors.accent,
-              height: 4,
+              fill: MeskColors.accent,
+              height: 14,
             ),
             const SizedBox(height: 8),
             Text(
@@ -467,7 +468,7 @@ class _CompletedGoals extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: 44),
             alignment: Alignment.centerLeft,
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: MeskColors.divider)),
+              border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
             ),
             child: Text(
               '${formatHours(g.targetSeconds)} · '
@@ -633,7 +634,7 @@ class _EntryRow extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: MeskColors.divider)),
+            border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
           ),
           child: InkWell(
             onTap: () => context.push('/kayit/${e.id}'),
@@ -756,13 +757,11 @@ class _Badge extends StatelessWidget {
       width: 44,
       height: 44,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
+      decoration: ShapeDecoration(
         color: MeskColors.surface,
-        border: Border.all(
-          color: gold ? MeskColors.accent : MeskColors.surfaceBorder,
-          width: gold ? 1.5 : 1,
-        ),
+        shape: gold
+            ? const PixelBorder(color: MeskColors.accent)
+            : const PixelBorder(color: MeskColors.frameMuted, thickness: 2),
       ),
       child: Text(
         text,

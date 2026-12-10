@@ -11,6 +11,7 @@ import '../../domain/models.dart';
 import '../focus/focus_screen.dart' show orderPresets;
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/widgets/pixel_switch.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 
@@ -112,7 +113,7 @@ class _PresetRow extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(minHeight: 60),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: MeskColors.divider)),
+        border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
       ),
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -306,10 +307,8 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
       );
 
   Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
+      PixelSwitchTile(
         value: value,
-        activeThumbColor: MeskColors.accent,
         title: Text(label, style: MeskType.body15),
         onChanged: _readOnly ? null : onChanged,
       );

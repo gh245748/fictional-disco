@@ -11,6 +11,7 @@ import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/achievements/achievements_screen.dart';
+import 'package:mesk/ui/pixel/pixel_border.dart';
 import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
@@ -54,8 +55,12 @@ Color? _nameColor(WidgetTester t, String key, String name) => t
     .style
     ?.color;
 
-BoxDecoration _frame(WidgetTester t, String key) =>
-    t.widget<Container>(find.byKey(ValueKey(key))).decoration! as BoxDecoration;
+/// The pixel frame of the level badge with [key].
+PixelBorder _frame(WidgetTester t, String key) =>
+    (t.widget<Container>(find.byKey(ValueKey(key))).decoration!
+                as ShapeDecoration)
+            .shape
+        as PixelBorder;
 
 void main() {
   testWidgets('locked vs unlocked badges', (t) async {
@@ -113,11 +118,8 @@ void main() {
     await t.tap(find.text('Yetenekler'));
     await t.pumpAndSettle();
     expect(find.text('Yazılım'), findsOneWidget);
-    expect(_frame(t, 'level-yazilim-10').border!.top.color, MeskColors.accent);
-    expect(
-      _frame(t, 'level-yazilim-9').border!.top.color,
-      isNot(MeskColors.accent),
-    );
+    expect(_frame(t, 'level-yazilim-10').color, MeskColors.accent);
+    expect(_frame(t, 'level-yazilim-9').color, isNot(MeskColors.accent));
     // Level 48 of Yazılım is not reached yet.
     expect(find.byKey(const ValueKey('level-yazilim-48')), findsNothing);
     // Nothing is said about hidden tiers before level 99.

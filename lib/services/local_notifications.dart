@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -12,6 +11,7 @@ import '../domain/day.dart';
 import '../domain/habits.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
+import '../ui/theme.dart' show MeskColors;
 import 'notifications.dart';
 
 /// Route the Odak screen lives at; tapping any timer notification opens it.
@@ -27,8 +27,8 @@ const testNotificationId = 1300;
 const testNotificationDelay = Duration(seconds: 10);
 const habitReminderIdBase = 2000;
 
-/// The gold accent of the app, used to tint the status-bar icon.
-const _notificationColor = Color(0xFFC9A86A);
+/// The accent of the app, used to tint the status-bar icon.
+const _notificationColor = MeskColors.accent;
 
 /// A notification the service wants the OS to deliver at [atUtc].
 class PlannedNotification {

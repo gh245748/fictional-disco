@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../domain/format.dart';
 import '../../domain/level_curve.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 
 /// "Seviye yolu" (§5.5): Sv. 1-99 with the total hours each needs, reached
 /// ones bright with their date, future ones faint. From level 99 on, the
@@ -107,9 +108,11 @@ class _LevelRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 40),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: current ? MeskColors.chipSelected : null,
-        borderRadius: BorderRadius.circular(10),
+      decoration: ShapeDecoration(
+        color: current ? MeskColors.surfaceRaised : null,
+        shape: PixelBorder(
+          color: current ? MeskColors.accent : Colors.transparent,
+        ),
       ),
       child: Row(
         spacing: 12,

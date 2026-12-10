@@ -8,6 +8,7 @@ import '../../../domain/goal_plan.dart';
 import '../../../domain/progress_chart.dart';
 import '../../../ui/pixel/pixel_canvas.dart';
 import '../../../ui/theme.dart';
+import '../../../ui/pixel/pixel_border.dart';
 import '../../../ui/widgets/buttons.dart';
 import '../../../ui/widgets/mesk_card.dart';
 import 'progress_copy.dart';
@@ -314,10 +315,9 @@ class _InspectLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: const ShapeDecoration(
       color: MeskColors.bg,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: MeskColors.surfaceBorder),
+      shape: PixelBorder(thickness: 2),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

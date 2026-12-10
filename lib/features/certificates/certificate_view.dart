@@ -245,7 +245,8 @@ class _SealPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final px = PixelCanvas(canvas, cell: size.shortestSide / _n)
+    final fit = PixelCanvas.fit(size, _n, _n);
+    final px = PixelCanvas(canvas, cell: fit.cell, origin: fit.origin)
       // Ink frame without its corners, accent inside.
       ..rect(1, 0, _n - 2, 1, MeskColors.ink)
       ..rect(1, _n - 1, _n - 2, 1, MeskColors.ink)

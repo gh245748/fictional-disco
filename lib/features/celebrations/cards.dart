@@ -643,7 +643,7 @@ class _PanelBody extends StatelessWidget {
         if (panel != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: SizedBox(width: 170, child: MosaicPanelView(panel: panel)),
+            child: SizedBox(width: 180, child: MosaicPanelView(panel: panel)),
           ),
         _Headline(child: Text('Pano tamamlandı', style: _headlineTitle)),
         Text(

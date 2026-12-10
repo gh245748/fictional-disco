@@ -6,6 +6,7 @@ import '../../app/views.dart';
 import '../../domain/format.dart';
 import '../../domain/projection.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import 'backward_section.dart';
 import 'forward_section.dart';
 import 'trial_section.dart';
@@ -200,7 +201,6 @@ class _SkillSelector extends StatelessWidget {
     excludeSemantics: true,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Row(
@@ -242,26 +242,24 @@ class _ModeSwitch extends StatelessWidget {
         button: true,
         selected: on,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
           onTap: () => onChanged(m),
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            decoration: BoxDecoration(
-              color: on ? MeskColors.chipSelected : null,
-              borderRadius: BorderRadius.circular(8),
-              border: on ? Border.all(color: MeskColors.accent) : null,
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+            decoration: ShapeDecoration(
+              color: on ? MeskColors.surfaceRaised : null,
+              shape: PixelBorder(
+                color: on ? MeskColors.accent : Colors.transparent,
+              ),
             ),
             child: Text(
               m.title,
               maxLines: 2,
               textAlign: TextAlign.center,
-              style: MeskType.body14.copyWith(
-                fontSize: 13,
-                height: 1.25,
+              style: MeskType.caption.copyWith(
+                height: 1.05,
                 color: on ? MeskColors.accent : MeskColors.muted,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -272,13 +270,12 @@ class _ModeSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: const ShapeDecoration(
       color: MeskColors.surface,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: MeskColors.surfaceBorder),
+      shape: PixelBorder(color: MeskColors.frameMuted),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(5),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,

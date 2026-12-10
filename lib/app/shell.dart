@@ -31,7 +31,7 @@ class MeskShell extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: navigationShell,
     bottomNavigationBar: ColoredBox(
-      color: MeskColors.navBg,
+      color: MeskColors.bg,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -39,7 +39,7 @@ class MeskShell extends StatelessWidget {
           height: 72,
           child: DecoratedBox(
             decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: MeskColors.divider)),
+              border: Border(top: BorderSide(color: MeskColors.frameMuted)),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
@@ -108,11 +108,9 @@ class _NavItem extends StatelessWidget {
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: MeskType.sans,
-                      fontSize: 11,
-                      height: 1.2,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    style: MeskType.label.copyWith(
+                      letterSpacing: 0,
+                      height: 1,
                       color: color,
                     ),
                   ),

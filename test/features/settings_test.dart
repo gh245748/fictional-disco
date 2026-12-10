@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -276,9 +277,15 @@ void main() {
       }
     });
 
-    test('this release is 0.5.0 (build 5)', () {
-      expect(appVersion, '0.5.0');
-      expect(appBuild, '5');
+    test('this release is 0.6.0 (build 6)', () {
+      expect(appVersion, '0.6.0');
+      expect(appBuild, '6');
+      // The build that ships it carries the same numbers.
+      expect(
+        File('pubspec.yaml').readAsStringSync(),
+        contains('\nversion: 0.6.0+6\n'),
+      );
+      expect(File('README.md').readAsStringSync(), contains('(0.6.0)'));
     });
 
     testWidgets('Pomodoro setleri opens the presets page', (t) async {

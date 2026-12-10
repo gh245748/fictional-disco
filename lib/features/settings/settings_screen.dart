@@ -13,6 +13,7 @@ import '../../services/notifications.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/pixel_switch.dart';
 import '../celebrations/celebration_host.dart';
 import '../focus/timer_controller.dart';
 import '../habits/habits_controller.dart';
@@ -23,8 +24,8 @@ import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 
 /// Shown in "Hakkında"; keep in step with `version:` in pubspec.yaml.
-const String appVersion = '0.5.0';
-const String appBuild = '5';
+const String appVersion = '0.6.0';
+const String appBuild = '6';
 
 /// Largest bonus rate the slider offers, in percent.
 const int maxBonusPercent = 25;
@@ -499,7 +500,7 @@ class _SwitchRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: MeskType.body15)),
-          Switch(
+          PixelSwitch(
             key: ValueKey('switch-$keyName'),
             value: value,
             onChanged: onChanged,
@@ -663,7 +664,7 @@ class _BonusRateState extends State<_BonusRate> {
           activeTrackColor: MeskColors.accent,
           inactiveTrackColor: MeskColors.track,
           thumbColor: MeskColors.accent,
-          overlayColor: const Color(0x22DEC089),
+          overlayColor: Colors.transparent,
           activeTickMarkColor: Colors.transparent,
           inactiveTickMarkColor: Colors.transparent,
         ),

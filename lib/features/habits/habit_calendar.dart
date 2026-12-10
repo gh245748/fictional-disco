@@ -8,6 +8,7 @@ import '../../domain/format.dart';
 import '../../domain/habits.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import 'habit_row.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
@@ -207,12 +208,11 @@ class _DayCell extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 1,
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: MeskColors.accent.withValues(alpha: opacity),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isToday ? MeskColors.accentHover : MeskColors.divider,
-              width: isToday ? 1.5 : 1,
+            shape: PixelBorder(
+              color: isToday ? MeskColors.accent : MeskColors.frameMuted,
+              thickness: isToday ? 3 : 2,
             ),
           ),
           child: Center(

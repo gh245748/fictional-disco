@@ -36,7 +36,6 @@ class WeekSummaryLine extends StatelessWidget {
     final change = weekChangeText(summary);
     return InkWell(
       onTap: () => context.push('/karakter'),
-      borderRadius: BorderRadius.circular(12),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Padding(

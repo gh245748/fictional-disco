@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
 import 'pixel_canvas.dart';
 import 'pixel_glyphs.dart';
 
@@ -32,7 +33,7 @@ class PixelIcon extends StatelessWidget {
       child: CustomPaint(
         painter: PixelIconPainter(
           glyph,
-          color ?? IconTheme.of(context).color ?? const Color(0xFFFCFCFC),
+          color ?? IconTheme.of(context).color ?? MeskColors.text,
         ),
       ),
     );

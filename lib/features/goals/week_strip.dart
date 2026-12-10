@@ -2,14 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/format.dart';
 import '../../domain/goal_plan.dart';
+import '../../ui/pixel/pixel_border.dart';
+import '../../ui/pixel/pixel_canvas.dart';
 import '../../ui/theme.dart';
 
-/// Planned time: lighter than the card track so it reads on a surface.
-const Color _ghost = Color(0x66A39C91);
-
-/// Seven day columns: a ghost bar for the planned time, a gold fill for the
-/// time done, the weekday name below. Today is outlined; days that are not
-/// plan days show a dot.
+/// Seven day columns: a dithered ghost bar for the planned time, a gold fill
+/// for the time done, the weekday name below. Today is outlined; days that
+/// are not plan days show a dot.
 class WeekStrip extends StatelessWidget {
   const WeekStrip({super.key, required this.days, this.height = 40});
 
@@ -74,11 +73,11 @@ class _Column extends StatelessWidget {
       label: label.toString(),
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: day.isToday ? MeskColors.accent : const Color(0x00000000),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        decoration: ShapeDecoration(
+          shape: PixelBorder(
+            color: day.isToday ? MeskColors.accent : Colors.transparent,
+            thickness: 2,
           ),
         ),
         child: Column(
@@ -93,37 +92,27 @@ class _Column extends StatelessWidget {
                   // Future plan days show the full ghost; past plan days
                   // without work only a thin base line (no blame).
                   if (day.isPlanDay && planned > 0 && (!missed))
-                    Container(
+                    SizedBox(
                       height: height * planned / scale,
-                      decoration: BoxDecoration(
-                        color: _ghost,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
+                      width: double.infinity,
+                      child: const CustomPaint(painter: _GhostPainter()),
                     )
                   else if (missed)
-                    Container(
+                    const SizedBox(
                       height: 2,
-                      decoration: BoxDecoration(
-                        color: MeskColors.faint,
-                        borderRadius: BorderRadius.circular(1),
-                      ),
+                      width: double.infinity,
+                      child: ColoredBox(color: MeskColors.faint),
                     ),
                   if (done > 0)
-                    Container(
+                    SizedBox(
                       height: (height * done / scale).clamp(3, height),
-                      decoration: BoxDecoration(
-                        color: MeskColors.accent,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
+                      width: double.infinity,
+                      child: const ColoredBox(color: MeskColors.accent),
                     )
                   else if (!day.isPlanDay)
-                    Container(
-                      width: 4,
-                      height: 4,
-                      decoration: const BoxDecoration(
-                        color: MeskColors.faint,
-                        shape: BoxShape.circle,
-                      ),
+                    const SizedBox.square(
+                      dimension: 4,
+                      child: ColoredBox(color: MeskColors.faint),
                     ),
                 ],
               ),
@@ -151,4 +140,29 @@ class _Column extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The planned-time ghost: a 50 % dither of [MeskColors.frameMuted] on 2 px
+/// cells, lighter than the card ground without competing with the gold.
+class _GhostPainter extends CustomPainter {
+  const _GhostPainter();
+
+  static const double _cell = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    PixelCanvas(canvas, cell: _cell)
+      ..rect(
+        0,
+        0,
+        (size.width / _cell).floor(),
+        (size.height / _cell).floor(),
+        MeskColors.frameMuted,
+        dither: true,
+      )
+      ..flush();
+  }
+
+  @override
+  bool shouldRepaint(_GhostPainter oldDelegate) => false;
 }

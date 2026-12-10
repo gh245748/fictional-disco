@@ -10,6 +10,7 @@ import '../../domain/finance/money.dart';
 import '../../domain/finance/terazi.dart';
 import '../../domain/models.dart' show newId;
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'kese_controller.dart';
@@ -372,23 +373,18 @@ class _BenefitDots extends StatelessWidget {
           label: 'Fayda $i / 5',
           child: InkWell(
             key: ValueKey('terazi-benefit-$i'),
-            customBorder: const CircleBorder(),
             onTap: () => onChanged(i),
             child: SizedBox.square(
               dimension: 44,
               child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
+                child: Container(
                   width: 16,
                   height: 16,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                  decoration: ShapeDecoration(
                     color: i <= value ? MeskColors.accent : Colors.transparent,
-                    border: Border.all(
-                      color: i <= value
-                          ? MeskColors.accent
-                          : MeskColors.giltDeep,
-                      width: 1.5,
+                    shape: PixelBorder(
+                      color: i <= value ? MeskColors.accent : MeskColors.rust,
+                      thickness: 2,
                     ),
                   ),
                 ),
@@ -452,7 +448,7 @@ class _Results extends StatelessWidget {
           const SizedBox(height: 2),
           Text(r.reason, textAlign: TextAlign.center, style: MeskType.body14),
           const SizedBox(height: 14),
-          const Divider(height: 1, color: MeskColors.divider),
+          const Divider(height: 1, color: MeskColors.frameMuted),
           const SizedBox(height: 6),
           for (final (icon, text) in lines)
             Padding(

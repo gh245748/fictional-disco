@@ -8,6 +8,7 @@ import '../../data/kv_repo.dart';
 import '../../domain/format.dart';
 import '../../domain/stats.dart';
 import '../../ui/theme.dart';
+import '../../ui/pixel/pixel_border.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/progress_bar.dart';
 import '../../ui/widgets/stat_dot.dart';
@@ -302,22 +303,21 @@ class _ViewSwitch extends StatelessWidget {
           button: true,
           selected: on,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
             onTap: () => onChanged(value),
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on ? MeskColors.chipSelected : null,
-                borderRadius: BorderRadius.circular(8),
-                border: on ? Border.all(color: MeskColors.accent) : null,
+              decoration: ShapeDecoration(
+                color: on ? MeskColors.surfaceRaised : null,
+                shape: PixelBorder(
+                  color: on ? MeskColors.accent : Colors.transparent,
+                ),
               ),
               child: Text(
                 label,
                 maxLines: 1,
                 style: MeskType.body14.copyWith(
                   color: on ? MeskColors.accent : MeskColors.muted,
-                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ),
@@ -327,13 +327,12 @@ class _ViewSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: const ShapeDecoration(
       color: MeskColors.surface,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: MeskColors.surfaceBorder),
+      shape: PixelBorder(color: MeskColors.frameMuted),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(5),
       child: Row(
         spacing: 2,
         children: [
@@ -384,7 +383,6 @@ class _SkillRow extends ConsumerWidget {
                                 10 +
                                 2 * (rustRingGap + rustRingWidth(rust.shade)),
                             decoration: BoxDecoration(
-                              shape: BoxShape.circle,
                               border: Border.all(
                                 color: rustRingColor(rust.shade),
                                 width: rustRingWidth(rust.shade),
@@ -416,7 +414,7 @@ class _SkillRow extends ConsumerWidget {
               ),
               MeskProgressBar(
                 value: view.progress,
-                color: statColor(skill.primary),
+                fill: statColor(skill.primary),
               ),
             ],
           ),
@@ -427,7 +425,7 @@ class _SkillRow extends ConsumerWidget {
       container: true,
       child: DecoratedBox(
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: MeskColors.divider)),
+          border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
         ),
         child: row,
       ),

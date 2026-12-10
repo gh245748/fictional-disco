@@ -90,8 +90,7 @@ class GoalPlanScreen extends ConsumerWidget {
                   if (plan.weekTargetSeconds > 0)
                     MeskProgressBar(
                       value: plan.weekDoneSeconds / plan.weekTargetSeconds,
-                      color: MeskColors.accent,
-                      height: 4,
+                      fill: MeskColors.accent,
                     ),
                   WeekStrip(days: plan.days),
                   Text(paceLine(plan), style: MeskType.body15),
@@ -223,7 +222,7 @@ class _WeekRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 44),
     decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: MeskColors.divider)),
+      border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
     ),
     child: Row(
       spacing: 10,

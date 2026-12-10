@@ -3,8 +3,6 @@
 - `PixelifySans-{Regular,SemiBold,Bold}.ttf`: static instances (wght 400, 600,
   700) of Pixelify Sans, made with `fonttools varLib.instancer`.
 - `VT323-Regular.ttf`: VT323.
-- `Manrope-*` and `CormorantGaramond-*`: the old Klasik fonts, removed with
-  the last Klasik screens.
 
 Pixelify Sans and VT323 are patched by `tool/fonts/patch_pixel_fonts.py`: it
 adds U+2192 and squares the Pixelify "5". Both are licensed under the SIL

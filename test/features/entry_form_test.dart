@@ -7,8 +7,11 @@ import 'package:mesk/domain/level_curve.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/features/celebrations/cards.dart';
 import 'package:mesk/features/entries/entry_form_screen.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
+import 'package:mesk/ui/widgets/pixel_switch.dart';
 
 import '../support/app_harness.dart';
+import '../support/pixel_finders.dart';
 
 const _hours = ValueKey('entry-hours');
 const _minutes = ValueKey('entry-minutes');
@@ -110,7 +113,9 @@ void main() {
         'sayılmaz.';
     expect(find.text(hint), findsOneWidget);
     expect(
-      t.widget<SwitchListTile>(find.byKey(const ValueKey('entry-prior'))).value,
+      t
+          .widget<PixelSwitchTile>(find.byKey(const ValueKey('entry-prior')))
+          .value,
       isTrue,
     );
 
@@ -133,6 +138,15 @@ void main() {
     await pumpMeskApp(t, db, '/yetenekler/hitabet');
     await pushRoute(t, '/kayit/yeni?skill=hitabet');
     expect(find.textContaining('Seviyene ve hedefine'), findsNothing);
+    // The switch is square and the skill picker has the pixel arrow.
+    expect(find.byType(PixelSwitch), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('entry-skill')),
+        matching: findGlyph(PixelGlyph.expandMore),
+      ),
+      findsOneWidget,
+    );
     await tapVisible(t, find.byKey(const ValueKey('entry-prior')));
     expect(find.textContaining('Seviyene ve hedefine'), findsOneWidget);
   });

@@ -235,7 +235,7 @@ class _KarneBody extends StatelessWidget {
                     valueKey: 'karne-yastik',
                     below: MeskProgressBar(
                       value: _toNextMertebe(k.yastikMonths, k.mertebe),
-                      color: MeskColors.accent,
+                      fill: MeskColors.accent,
                     ),
                   ),
                   _Row(
@@ -292,7 +292,7 @@ class _Row extends StatelessWidget {
     decoration: last
         ? const BoxDecoration()
         : const BoxDecoration(
-            border: Border(bottom: BorderSide(color: MeskColors.divider)),
+            border: Border(bottom: BorderSide(color: MeskColors.frameMuted)),
           ),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),

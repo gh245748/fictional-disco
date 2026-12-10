@@ -119,7 +119,7 @@ class _Components extends StatelessWidget {
                     ],
                   ),
                   const Text('Marifetli', style: MeskType.titleItalic),
-                  MeskProgressBar(value: 0.52, color: statColor(Stat.zihin)),
+                  MeskProgressBar(value: 0.52, fill: statColor(Stat.zihin)),
                 ],
               ),
             ),

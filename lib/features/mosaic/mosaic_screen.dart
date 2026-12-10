@@ -85,7 +85,7 @@ class _CurrentPanel extends StatelessWidget {
     children: [
       Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 290),
+          constraints: const BoxConstraints(maxWidth: 300),
           child: MosaicPanelView(panel: panel),
         ),
       ),
@@ -151,12 +151,7 @@ class _StatShares extends StatelessWidget {
             children: [
               SizedBox.square(
                 dimension: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: MeskColors.statTile(stat),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+                child: ColoredBox(color: MeskColors.statTile(stat)),
               ),
               Text(
                 '${stat.label} ${formatPercent(share)}',
@@ -253,7 +248,6 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     key: ValueKey('mosaic-panel-${panel.index}'),
     onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
     child: Column(
       spacing: 6,
       children: [
@@ -300,7 +294,7 @@ class _PanelSheet extends StatelessWidget {
         const SizedBox(height: 16),
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 230),
+            constraints: const BoxConstraints(maxWidth: 240),
             child: MosaicPanelView(panel: panel),
           ),
         ),

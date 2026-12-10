@@ -27,7 +27,7 @@ class MosaicCard extends StatelessWidget {
     child: Row(
       spacing: 14,
       children: [
-        SizedBox(height: 64, child: MosaicPanelView(panel: panel)),
+        SizedBox(height: 72, child: MosaicPanelView(panel: panel)),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

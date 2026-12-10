@@ -227,7 +227,7 @@ class _MoneyActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: MeskColors.divider)),
+      border: Border(top: BorderSide(color: MeskColors.frameMuted)),
     ),
     child: Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -239,7 +239,6 @@ class _MoneyActions extends StatelessWidget {
                 button: true,
                 child: InkWell(
                   key: ValueKey('goal-${m.name}-${goal.id}'),
-                  borderRadius: BorderRadius.circular(10),
                   onTap: () => _showMoveSheet(context, m, goal, balanceKurus),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
@@ -307,7 +306,7 @@ class _YastikCard extends StatelessWidget {
             key: ValueKey('goal-balance-${goal.id}'),
             style: MeskType.body15,
           ),
-          MeskProgressBar(value: progress, color: MeskColors.accent),
+          MeskProgressBar(value: progress, fill: MeskColors.accent),
           Text(
             next == null
                 ? 'En yüksek mertebe: Hazine'
@@ -399,7 +398,7 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
           ),
           MeskProgressBar(
             value: target <= 0 ? 1 : balance / target,
-            color: MeskColors.accent,
+            fill: MeskColors.accent,
           ),
           if (!reached && deadline != null) ..._dated(g, balance, deadline),
           if (!reached && deadline == null)
@@ -531,7 +530,6 @@ class _ArchiveSectionState extends ConsumerState<_ArchiveSection> {
         expanded: _open,
         child: InkWell(
           key: const ValueKey('goals-archive-toggle'),
-          borderRadius: BorderRadius.circular(10),
           onTap: () => setState(() => _open = !_open),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -559,7 +557,7 @@ class _ArchiveSectionState extends ConsumerState<_ArchiveSection> {
                       ? const BoxDecoration()
                       : const BoxDecoration(
                           border: Border(
-                            bottom: BorderSide(color: MeskColors.divider),
+                            bottom: BorderSide(color: MeskColors.frameMuted),
                           ),
                         ),
                   child: Padding(

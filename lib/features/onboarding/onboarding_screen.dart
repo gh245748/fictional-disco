@@ -271,13 +271,11 @@ class _Dots extends StatelessWidget {
       spacing: 6,
       children: [
         for (var i = 0; i < count; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+          SizedBox(
             width: i == index ? 24 : 8,
             height: 4,
-            decoration: BoxDecoration(
+            child: ColoredBox(
               color: i <= index ? MeskColors.accent : MeskColors.track,
-              borderRadius: BorderRadius.circular(2),
             ),
           ),
       ],
@@ -300,9 +298,9 @@ class _WelcomePage extends StatelessWidget {
         'Çalıştığın her dakika bir yeteneği büyütür. Sayma, biriktir; '
         'emeğin seviyeye ve haritaya dönüşsün.',
         style: TextStyle(
-          fontFamily: MeskType.sans,
-          fontSize: 15,
-          height: 1.5,
+          fontFamily: MeskType.mono,
+          fontSize: 21,
+          height: 1.15,
           color: MeskColors.muted,
         ),
       ),
@@ -407,9 +405,8 @@ class _SkillsPage extends StatelessWidget {
               label: const Text(
                 'Kendi yeteneğini ekle',
                 style: TextStyle(
-                  fontFamily: MeskType.sans,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  fontFamily: MeskType.mono,
+                  fontSize: 20,
                   color: MeskColors.accent,
                 ),
               ),
@@ -436,9 +433,9 @@ class _NotificationPage extends StatelessWidget {
       Text(
         'Pomodoro bittiğinde haber verebilmek için bildirim izni gerekiyor.',
         style: TextStyle(
-          fontFamily: MeskType.sans,
-          fontSize: 15,
-          height: 1.5,
+          fontFamily: MeskType.mono,
+          fontSize: 21,
+          height: 1.15,
           color: MeskColors.muted,
         ),
       ),

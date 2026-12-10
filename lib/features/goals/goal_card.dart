@@ -109,16 +109,11 @@ class _GoalCardState extends ConsumerState<GoalCard> {
         spacing: 10,
         children: [
           Text(goalHeadline(view), style: MeskType.body14),
-          MeskProgressBar(value: status.progress, color: MeskColors.accent),
+          MeskProgressBar(value: status.progress, fill: MeskColors.accent),
           if (status.expired)
-            const Text(
+            Text(
               'Süre doldu',
-              style: TextStyle(
-                fontFamily: MeskType.sans,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-                color: MeskColors.danger,
-              ),
+              style: MeskType.body14.copyWith(color: MeskColors.danger),
             )
           else ...[
             if (deadline != null)

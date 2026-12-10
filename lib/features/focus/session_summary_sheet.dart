@@ -10,6 +10,8 @@ import '../../domain/stats.dart';
 import '../../domain/timer_machine.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 import '../celebrations/celebration_host.dart';
 import '../mosaic/mosaic_providers.dart';
 import 'timer_controller.dart';
@@ -162,6 +164,10 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
               key: const ValueKey('summary-skill'),
               initialValue: _skillId,
               isExpanded: true,
+              icon: const PixelIcon(
+                PixelGlyph.expandMore,
+                color: MeskColors.muted,
+              ),
               decoration: const InputDecoration(labelText: 'Yetenek'),
               dropdownColor: MeskColors.surface,
               style: MeskType.body15,
@@ -251,12 +257,7 @@ class _TileGain extends StatelessWidget {
           if (stat != null)
             SizedBox.square(
               dimension: 10,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: MeskColors.statTile(stat),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              child: ColoredBox(color: MeskColors.statTile(stat)),
             ),
           Text(
             '+$tiles karo',

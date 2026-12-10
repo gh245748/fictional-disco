@@ -10,8 +10,7 @@ class MeskProgressBar extends StatelessWidget {
     required this.value,
     this.height = 10,
     this.fill,
-    @Deprecated('Use fill.') this.color,
-  });
+  }) : assert(height >= block, 'A bar is at least one block ($block px) tall.');
 
   static const double block = 6;
   static const double gap = 2;
@@ -22,9 +21,6 @@ class MeskProgressBar extends StatelessWidget {
 
   /// Color of the filled blocks; [MeskColors.xp] by default.
   final Color? fill;
-
-  /// Old name of [fill].
-  final Color? color;
 
   /// How many blocks are filled on a bar [width] px wide.
   static int debugBlockCount(double value, double width) {
@@ -39,10 +35,7 @@ class MeskProgressBar extends StatelessWidget {
     height: height,
     width: double.infinity,
     child: CustomPaint(
-      painter: _BarPainter(
-        value.clamp(0.0, 1.0),
-        fill ?? color ?? MeskColors.xp,
-      ),
+      painter: _BarPainter(value.clamp(0.0, 1.0), fill ?? MeskColors.xp),
     ),
   );
 }
