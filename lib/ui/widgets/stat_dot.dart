@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/stats.dart';
 import '../theme.dart';
 
-/// A small filled circle in the stat's color.
+/// A small filled square in the stat's color.
 class StatDot extends StatelessWidget {
   const StatDot(this.stat, {super.key, this.size = 8});
 
@@ -13,8 +13,6 @@ class StatDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: statColor(stat), shape: BoxShape.circle),
-    ),
+    child: ColoredBox(color: statColor(stat)),
   );
 }

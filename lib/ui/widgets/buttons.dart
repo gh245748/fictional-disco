@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../pixel/pixel_border.dart';
 import '../theme.dart';
 
-/// The gold pill button (min height 44).
+/// The yellow pixel button (min height 44). Pressed it inverts: a white fill
+/// with black text.
 class MeskPrimaryButton extends StatelessWidget {
   const MeskPrimaryButton({
     super.key,
@@ -16,51 +18,68 @@ class MeskPrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   static const TextStyle textStyle = TextStyle(
-    fontFamily: MeskType.sans,
-    fontWeight: FontWeight.w700,
-    fontSize: 14,
+    fontFamily: MeskType.pixel,
+    fontFamilyFallback: [MeskType.mono],
+    fontWeight: FontWeight.w600,
+    fontSize: 18,
+    letterSpacing: 0.7,
   );
 
   @override
   Widget build(BuildContext context) {
     final style =
         FilledButton.styleFrom(
-          backgroundColor: MeskColors.accent,
-          foregroundColor: MeskColors.bg,
-          disabledBackgroundColor: MeskColors.track,
+          foregroundColor: MeskColors.onAccent,
           disabledForegroundColor: MeskColors.faint,
           minimumSize: const Size(44, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
           textStyle: textStyle,
           elevation: 0,
         ).copyWith(
-          overlayColor: const WidgetStatePropertyAll(Color(0x22DEC089)),
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStateProperty.resolveWith(
+            (states) => PixelBorder(
+              color: states.contains(WidgetState.disabled)
+                  ? MeskColors.frameMuted
+                  : MeskColors.frame,
+            ),
+          ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? MeskColors.track
                 : states.contains(WidgetState.pressed)
-                ? MeskColors.accentHover
+                ? MeskColors.frame
                 : MeskColors.accent,
           ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? MeskColors.faint
+                : states.contains(WidgetState.pressed)
+                ? MeskColors.bg
+                : MeskColors.onAccent,
+          ),
         );
-    final text = Text(label);
-    final i = icon;
     return FilledButton(
       style: style,
       onPressed: onPressed,
-      child: i == null
-          ? text
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [Icon(i, size: 16), text],
-            ),
+      child: _content(label, icon),
     );
   }
 }
 
-/// The outlined pill button for secondary actions (min height 44).
+Widget _content(String label, IconData? icon) {
+  final text = Text(label);
+  return icon == null
+      ? text
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [Icon(icon, size: 16), text],
+        );
+}
+
+/// The outlined pixel button for secondary actions (min height 44). Pressed it
+/// inverts like [MeskPrimaryButton].
 class MeskSecondaryButton extends StatelessWidget {
   const MeskSecondaryButton({
     super.key,
@@ -75,26 +94,41 @@ class MeskSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(label);
-    final i = icon;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: MeskColors.accent,
-        disabledForegroundColor: MeskColors.faint,
-        side: const BorderSide(color: MeskColors.surfaceBorder),
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        shape: const StadiumBorder(),
-        textStyle: MeskPrimaryButton.textStyle,
-      ),
-      onPressed: onPressed,
-      child: i == null
-          ? text
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [Icon(i, size: 16), text],
+    final style =
+        OutlinedButton.styleFrom(
+          foregroundColor: MeskColors.accent,
+          disabledForegroundColor: MeskColors.faint,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+          shape: const PixelBorder(),
+          textStyle: MeskPrimaryButton.textStyle,
+        ).copyWith(
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          side: WidgetStateProperty.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.disabled)
+                  ? MeskColors.frameMuted
+                  : MeskColors.frame,
+              width: 3,
             ),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? MeskColors.frame
+                : MeskColors.bg,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? MeskColors.faint
+                : states.contains(WidgetState.pressed)
+                ? MeskColors.bg
+                : MeskColors.accent,
+          ),
+        );
+    return OutlinedButton(
+      style: style,
+      onPressed: onPressed,
+      child: _content(label, icon),
     );
   }
 }
@@ -115,11 +149,27 @@ class MeskTextButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
-    style: TextButton.styleFrom(
-      minimumSize: const Size(44, 44),
-      foregroundColor: color ?? MeskColors.accent,
-      textStyle: MeskPrimaryButton.textStyle,
-    ),
+    style:
+        TextButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          foregroundColor: color ?? MeskColors.accent,
+          textStyle: MeskPrimaryButton.textStyle,
+          shape: const PixelBorder(thickness: 0),
+        ).copyWith(
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.pressed)
+                ? MeskColors.frame
+                : Colors.transparent,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.pressed)
+                ? MeskColors.bg
+                : (s.contains(WidgetState.disabled)
+                      ? MeskColors.faint
+                      : color ?? MeskColors.accent),
+          ),
+        ),
     child: Text(label),
   );
 }

@@ -152,4 +152,31 @@ void main() {
       findsOneWidget,
     );
   }, skip: !Platform.isLinux);
+
+  testWidgets('date picker', (t) async {
+    await pumpPhone(
+      t,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: MeskPrimaryButton(
+              label: 'Tarih seç',
+              onPressed: () => showDatePicker(
+                context: context,
+                initialDate: DateTime(2026, 11, 21),
+                firstDate: DateTime(2026),
+                lastDate: DateTime(2027),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Tarih seç'));
+    await t.pumpAndSettle();
+
+    await expectGolden(t, 'date_picker');
+    expect(t.takeException(), isNull);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+  }, skip: !Platform.isLinux);
 }
