@@ -11,6 +11,8 @@ import '../../domain/models.dart';
 import '../focus/focus_screen.dart' show orderPresets;
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The route segment that opens the editor for a new set.
 const String newPresetSegment = 'yeni';
@@ -88,7 +90,7 @@ class PresetsScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: MeskPrimaryButton(
                     label: 'Yeni set',
-                    icon: Icons.add,
+                    icon: PixelGlyph.add,
                     onPressed: () => open(newPresetSegment),
                   ),
                 ),
@@ -129,7 +131,7 @@ class _PresetRow extends StatelessWidget {
           if (preset.builtIn)
             const Text('Hazır', style: MeskType.caption)
           else
-            const Icon(Icons.chevron_right, color: MeskColors.muted),
+            const PixelIcon(PixelGlyph.chevronRight, color: MeskColors.muted),
         ],
       ),
     ),
@@ -322,7 +324,7 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
           if (editable)
             IconButton(
               tooltip: 'Seti sil',
-              icon: const Icon(Icons.delete_outline),
+              icon: const PixelIcon(PixelGlyph.deleteOutline),
               onPressed: _busy ? null : _delete,
             ),
         ],

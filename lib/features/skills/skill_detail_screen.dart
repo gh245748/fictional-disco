@@ -32,6 +32,8 @@ import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
 import 'activity_heatmap.dart';
 import 'progress/progress_card.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The skill screen (§5.12): level and progress, real and experience time,
 /// goal, links, next level, weekly chart, entries and level achievements.
@@ -116,12 +118,12 @@ class _SkillDetailState extends ConsumerState<_SkillDetail> {
         actions: [
           IconButton(
             tooltip: 'Elle kayıt ekle',
-            icon: const Icon(Icons.add),
+            icon: const PixelIcon(PixelGlyph.add),
             onPressed: _addEntry,
           ),
           IconButton(
             tooltip: 'Düzenle',
-            icon: const Icon(Icons.edit_outlined),
+            icon: const PixelIcon(PixelGlyph.editOutlined),
             onPressed: () => context.push('/yetenekler/${skill.id}/duzenle'),
           ),
         ],
@@ -337,7 +339,7 @@ class _LevelCard extends StatelessWidget {
           const SizedBox(height: 16),
           MeskPrimaryButton(
             label: 'Başlat',
-            icon: Icons.play_arrow_rounded,
+            icon: PixelGlyph.playArrowRounded,
             onPressed: () => context.go('/odak?skill=${view.skill.id}'),
           ),
         ],
@@ -624,7 +626,10 @@ class _EntryRow extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 16),
           color: MeskColors.surface,
-          child: const Icon(Icons.delete_outline, color: MeskColors.danger),
+          child: const PixelIcon(
+            PixelGlyph.deleteOutline,
+            color: MeskColors.danger,
+          ),
         ),
         child: DecoratedBox(
           decoration: const BoxDecoration(

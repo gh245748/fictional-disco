@@ -12,6 +12,7 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'kese_controller.dart';
 import 'money_entry_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// "Her ayın 5. günü · Sabit".
 String recurringDetail(RecurringPayment p) =>
@@ -82,7 +83,7 @@ class RecurringScreen extends ConsumerWidget {
                       child: MeskPrimaryButton(
                         key: const ValueKey('recurring-add'),
                         label: 'Düzenli ödeme ekle',
-                        icon: Icons.add,
+                        icon: PixelGlyph.add,
                         onPressed: () => _showRecurringSheet(context),
                       ),
                     ),

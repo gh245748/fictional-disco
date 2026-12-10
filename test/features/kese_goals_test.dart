@@ -363,6 +363,7 @@ void main() {
       await _enter(t, 'goal-opening', '5.000');
       await tapVisible(t, find.byKey(const ValueKey('goal-date')));
       // The date picker: pick 30 Nisan 2027 by typing it.
+      // The date picker's own Material icon.
       await t.tap(find.byIcon(Icons.edit_outlined));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, '30.04.2027');

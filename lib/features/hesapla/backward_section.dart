@@ -16,6 +16,8 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../celebrations/celebration_host.dart';
 import '../goals/goals_controller.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// How far ahead the date starts.
 const _defaultDays = 90;
@@ -165,7 +167,7 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
           child: MeskSecondaryButton(
             key: const ValueKey('need-date'),
             label: formatDate(_date.toDateTime()),
-            icon: Icons.event,
+            icon: PixelGlyph.event,
             onPressed: _pickDate,
           ),
         ),
@@ -217,7 +219,7 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
           IconButton(
             key: const ValueKey('level-minus'),
             tooltip: 'Bir seviye azalt',
-            icon: const Icon(Icons.remove),
+            icon: const PixelIcon(PixelGlyph.remove),
             color: MeskColors.accent,
             onPressed: _level > 2 ? () => _setLevel(_level - 1) : null,
           ),
@@ -238,7 +240,7 @@ class _BackwardSectionState extends ConsumerState<BackwardSection> {
           IconButton(
             key: const ValueKey('level-plus'),
             tooltip: 'Bir seviye artır',
-            icon: const Icon(Icons.add),
+            icon: const PixelIcon(PixelGlyph.add),
             color: MeskColors.accent,
             onPressed: _level < maxLevel ? () => _setLevel(_level + 1) : null,
           ),

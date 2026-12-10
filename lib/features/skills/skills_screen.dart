@@ -14,6 +14,8 @@ import '../../ui/widgets/stat_dot.dart';
 import '../graph/graph_screen.dart';
 import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 enum SkillSort {
   recent('Son çalışılan'),
@@ -189,7 +191,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
       if (all.isNotEmpty)
         MeskPrimaryButton(
           label: 'Yeni yetenek',
-          icon: Icons.add,
+          icon: PixelGlyph.add,
           onPressed: _create,
         ),
     ],
@@ -213,7 +215,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
         ),
         MeskPrimaryButton(
           label: 'Yeni yetenek',
-          icon: Icons.add,
+          icon: PixelGlyph.add,
           onPressed: _create,
         ),
       ],
@@ -273,8 +275,8 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
               const Text('Arşiv', style: MeskType.sectionTitle),
               Text('${archived.length}', style: MeskType.caption),
               const Spacer(),
-              Icon(
-                _archiveOpen ? Icons.expand_less : Icons.expand_more,
+              PixelIcon(
+                _archiveOpen ? PixelGlyph.expandLess : PixelGlyph.expandMore,
                 color: MeskColors.muted,
               ),
             ],

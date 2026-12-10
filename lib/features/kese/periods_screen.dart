@@ -13,6 +13,8 @@ import '../../ui/widgets/section_header.dart';
 import 'kese_providers.dart';
 import 'kese_screen.dart';
 import 'money_record_row.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The Ay Karnesi of the period starting on [p]'s first day.
 String karneRoute(Period p) => '/kese/karne/${p.start.toIso()}';
@@ -124,7 +126,7 @@ class _PeriodRow extends StatelessWidget {
                   ),
                 ],
               ),
-              const Icon(Icons.chevron_right, color: MeskColors.muted),
+              const PixelIcon(PixelGlyph.chevronRight, color: MeskColors.muted),
             ],
           ),
         ),
@@ -221,15 +223,18 @@ class _PeriodRecords extends StatelessWidget {
                   child: const Row(
                     spacing: 12,
                     children: [
-                      Icon(
-                        Icons.workspace_premium_outlined,
+                      PixelIcon(
+                        PixelGlyph.workspacePremiumOutlined,
                         size: 20,
                         color: MeskColors.accent,
                       ),
                       Expanded(
                         child: Text('Ay Karnesi', style: MeskType.body15),
                       ),
-                      Icon(Icons.chevron_right, color: MeskColors.muted),
+                      PixelIcon(
+                        PixelGlyph.chevronRight,
+                        color: MeskColors.muted,
+                      ),
                     ],
                   ),
                 ),

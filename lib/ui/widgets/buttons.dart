@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../pixel/pixel_border.dart';
 import '../theme.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The yellow pixel button (min height 44). Pressed it inverts: a white fill
 /// with black text.
@@ -14,7 +16,7 @@ class MeskPrimaryButton extends StatelessWidget {
   });
 
   final String label;
-  final IconData? icon;
+  final PixelGlyph? icon;
   final VoidCallback? onPressed;
 
   static const TextStyle textStyle = TextStyle(
@@ -67,14 +69,14 @@ class MeskPrimaryButton extends StatelessWidget {
   }
 }
 
-Widget _content(String label, IconData? icon) {
+Widget _content(String label, PixelGlyph? icon) {
   final text = Text(label);
   return icon == null
       ? text
       : Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
-          children: [Icon(icon, size: 16), text],
+          children: [PixelIcon(icon, size: 18), text],
         );
 }
 
@@ -89,7 +91,7 @@ class MeskSecondaryButton extends StatelessWidget {
   });
 
   final String label;
-  final IconData? icon;
+  final PixelGlyph? icon;
   final VoidCallback? onPressed;
 
   @override

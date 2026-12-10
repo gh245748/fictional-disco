@@ -12,6 +12,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import 'certificate_providers.dart';
 import 'certificate_view.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// `/belge/:skillId/:kind`: one certificate, full screen, with "Paylaş",
 /// which shares it as a PNG. Opening it marks it (and its seals) seen.
@@ -125,7 +127,7 @@ class _CertificateScreenState extends ConsumerState<CertificateScreen> {
             Center(
               child: MeskPrimaryButton(
                 label: 'Paylaş',
-                icon: Icons.ios_share,
+                icon: PixelGlyph.iosShare,
                 onPressed: _sharing ? null : _share,
               ),
             ),
@@ -177,8 +179,8 @@ class CertificateRow extends ConsumerWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right,
+              const PixelIcon(
+                PixelGlyph.chevronRight,
                 size: 20,
                 color: MeskColors.muted,
               ),

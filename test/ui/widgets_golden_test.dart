@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/ui/theme.dart';
 import 'package:mesk/ui/widgets/buttons.dart';
@@ -92,7 +93,7 @@ class _Components extends StatelessWidget {
                   ),
                   MeskPrimaryButton(
                     label: 'Odaklan',
-                    icon: Icons.play_arrow_rounded,
+                    icon: PixelGlyph.playArrowRounded,
                     onPressed: onFocus,
                   ),
                 ],

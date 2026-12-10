@@ -14,6 +14,7 @@ import 'goals_screen.dart';
 import 'kese_controller.dart';
 import 'kese_providers.dart';
 import 'money_entry_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// A savings goal: name, icon, target, an optional date and the monthly
 /// allocation, pre-filled from what the date needs. [goalId] null makes a
@@ -309,7 +310,7 @@ class _MoneyGoalEditScreenState extends ConsumerState<MoneyGoalEditScreen> {
                       label: _deadline == null
                           ? 'Tarih seç (isteğe bağlı)'
                           : formatDate(_deadline!.toDateTime()),
-                      icon: Icons.event,
+                      icon: PixelGlyph.event,
                       onPressed: _busy ? null : () => _pickDate(today, refill),
                     ),
                     if (_deadline != null)

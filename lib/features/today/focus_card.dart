@@ -5,6 +5,7 @@ import '../../domain/format.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// Today's focus time and the "Odaklan" shortcut to the focus tab, which
 /// preselects the last used skill. Secondary to the week card's button.
@@ -46,7 +47,7 @@ class FocusCard extends StatelessWidget {
         MeskSecondaryButton(
           key: const ValueKey('today-focus'),
           label: 'Odaklan',
-          icon: Icons.play_arrow_rounded,
+          icon: PixelGlyph.playArrowRounded,
           onPressed: () => context.go('/odak'),
         ),
       ],

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/goals_repo.dart';
@@ -13,6 +14,7 @@ import 'package:mesk/features/goals/goal_plan_screen.dart';
 import 'package:mesk/features/goals/week_strip.dart';
 import 'package:mesk/ui/widgets/progress_bar.dart';
 
+import '../support/pixel_finders.dart';
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
@@ -100,8 +102,8 @@ void main() {
     expect(find.text('0 dk / 5 sa'), findsOneWidget);
     // Weeks of 26 Oct, 2 Nov, 9 Nov met; 19 Oct had no target yet, so it is
     // shown neutrally, not as missed.
-    expect(find.byIcon(Icons.check), findsNWidgets(3));
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(findGlyph(PixelGlyph.check), findsNWidgets(3));
+    expect(findGlyph(PixelGlyph.close), findsNothing);
     expect(find.text('5 sa — hedef yoktu'), findsOneWidget);
     expect(find.text('Gelecek haftalar'), findsNothing);
   });

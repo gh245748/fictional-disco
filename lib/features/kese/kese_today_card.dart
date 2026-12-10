@@ -15,6 +15,8 @@ import 'kese_controller.dart';
 import 'kese_providers.dart';
 import 'money_entry_sheet.dart';
 import 'periods_screen.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// One line of "Bu ay hedeflere: …".
 typedef GoalAllocation = ({String goalId, String name, int kurus});
@@ -107,7 +109,7 @@ class _Title extends StatelessWidget {
   const _Title(this.text, {required this.icon, this.onClose, this.closeKey});
 
   final String text;
-  final IconData icon;
+  final PixelGlyph icon;
   final VoidCallback? onClose;
   final Key? closeKey;
 
@@ -115,7 +117,7 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 10,
     children: [
-      Icon(icon, size: 20, color: MeskColors.accent),
+      PixelIcon(icon, size: 20, color: MeskColors.accent),
       Expanded(
         child: Text(
           text,
@@ -128,7 +130,11 @@ class _Title extends StatelessWidget {
           tooltip: 'Kapat',
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           padding: EdgeInsets.zero,
-          icon: const Icon(Icons.close, size: 18, color: MeskColors.muted),
+          icon: const PixelIcon(
+            PixelGlyph.close,
+            size: 18,
+            color: MeskColors.muted,
+          ),
           onPressed: onClose,
         ),
     ],
@@ -229,7 +235,7 @@ class _SalaryCardViewState extends ConsumerState<_SalaryCardView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          const _Title('Maaş yattı mı?', icon: Icons.payments_outlined),
+          const _Title('Maaş yattı mı?', icon: PixelGlyph.paymentsOutlined),
           Text(
             '${formatDayMonth(widget.card.expectedPayday.toDateTime())} '
             'bekleniyor',
@@ -303,7 +309,7 @@ class _AllocationCardViewState extends ConsumerState<AllocationCardView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          const _Title('Önce kendine öde', icon: Icons.savings_outlined),
+          const _Title('Önce kendine öde', icon: PixelGlyph.savingsOutlined),
           Text('Bu ay hedeflere: $list', style: MeskType.body15),
           const SizedBox(height: 4),
           _Actions([
@@ -350,7 +356,11 @@ class _KarneCardView extends ConsumerWidget {
             tooltip: 'Kapat',
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             padding: EdgeInsets.zero,
-            icon: const Icon(Icons.close, size: 18, color: MeskColors.muted),
+            icon: const PixelIcon(
+              PixelGlyph.close,
+              size: 18,
+              color: MeskColors.muted,
+            ),
             onPressed: () => ref
                 .read(keseControllerProvider)
                 .markKarneSeen(card.period.start)
@@ -378,7 +388,7 @@ class _WaitingCardView extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          _Title('${item.name} hâlâ istiyor musun?', icon: Icons.balance),
+          _Title('${item.name} hâlâ istiyor musun?', icon: PixelGlyph.balance),
           Text(formatMoney(item.priceKurus), style: MeskType.caption),
           const SizedBox(height: 4),
           _Actions([
@@ -429,7 +439,7 @@ class _RegretCardView extends ConsumerWidget {
         children: [
           _Title(
             '$name: fayda verdi mi?',
-            icon: Icons.question_mark_rounded,
+            icon: PixelGlyph.questionMarkRounded,
             closeKey: const ValueKey('kese-regret-close'),
             onClose: () => c.dismissRegret(r.id).ignore(),
           ),

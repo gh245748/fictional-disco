@@ -11,6 +11,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'pace_sliders.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// Most prior experience a trial takes, in hours.
 const _maxPriorHours = 10000;
@@ -107,7 +108,7 @@ class _TrialSectionState extends State<TrialSection> {
           alignment: Alignment.centerLeft,
           child: MeskPrimaryButton(
             label: 'Bu yeteneği ekle',
-            icon: Icons.add,
+            icon: PixelGlyph.add,
             onPressed: _add,
           ),
         ),

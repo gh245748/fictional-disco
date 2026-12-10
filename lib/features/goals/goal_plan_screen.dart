@@ -13,6 +13,8 @@ import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
 import 'pace_copy.dart';
 import 'week_strip.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// How many upcoming weeks are listed before "ve N hafta daha".
 const _upcomingShown = 4;
@@ -194,8 +196,8 @@ class _PastWeekRow extends StatelessWidget {
     final met = week.met;
     return _WeekRow(
       week: week,
-      leading: Icon(
-        met ? Icons.check : Icons.close,
+      leading: PixelIcon(
+        met ? PixelGlyph.check : PixelGlyph.close,
         size: 18,
         color: met ? MeskColors.accent : MeskColors.faint,
       ),

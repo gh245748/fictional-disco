@@ -15,6 +15,7 @@ import '../../ui/widgets/progress_ring.dart';
 import '../goals/goal_plan_providers.dart';
 import '../goals/pace_copy.dart';
 import '../goals/week_strip.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// "hedef 100 sa · 31 Mart"; the year is shown only for deadlines more than
 /// a year away.
@@ -203,7 +204,7 @@ class _GoalPage extends StatelessWidget {
             MeskPrimaryButton(
               key: ValueKey('week-goal-focus-${skill.id}'),
               label: 'Odaklan',
-              icon: Icons.play_arrow_rounded,
+              icon: PixelGlyph.playArrowRounded,
               onPressed: () => context.go('/odak?skill=${skill.id}'),
             ),
           ],
@@ -403,7 +404,7 @@ class WeekGoalInvite extends StatelessWidget {
         const SizedBox(height: 16),
         MeskPrimaryButton(
           label: 'Hedef koy',
-          icon: Icons.flag_outlined,
+          icon: PixelGlyph.flagOutlined,
           onPressed: () => _start(context),
         ),
       ],

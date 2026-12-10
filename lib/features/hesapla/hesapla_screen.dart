@@ -9,6 +9,8 @@ import '../../ui/theme.dart';
 import 'backward_section.dart';
 import 'forward_section.dart';
 import 'trial_section.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 enum _Mode {
   forward('Ne zaman varırım'),
@@ -80,7 +82,7 @@ class _HesaplaScreenState extends ConsumerState<HesaplaScreen> {
               title: Text(v.skill.name, style: MeskType.body15),
               subtitle: Text('Sv. ${v.level}', style: MeskType.caption),
               trailing: v.skill.id == selected
-                  ? const Icon(Icons.check, color: MeskColors.accent)
+                  ? const PixelIcon(PixelGlyph.check, color: MeskColors.accent)
                   : null,
               onTap: () => Navigator.pop(context, v.skill.id),
             ),
@@ -217,7 +219,7 @@ class _SkillSelector extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.expand_more, color: MeskColors.muted),
+            const PixelIcon(PixelGlyph.expandMore, color: MeskColors.muted),
           ],
         ),
       ),

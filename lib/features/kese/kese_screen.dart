@@ -16,6 +16,8 @@ import 'kese_providers.dart';
 import 'kese_setup.dart';
 import 'money_entry_sheet.dart';
 import 'money_record_row.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// "14 Kas". Requires `initializeDateFormatting('tr')`.
 String formatShortDay(LocalDay d) =>
@@ -114,20 +116,20 @@ class _KeseMain extends ConsumerWidget {
                   MeskPrimaryButton(
                     key: const ValueKey('kese-add-expense'),
                     label: 'Gider',
-                    icon: Icons.add,
+                    icon: PixelGlyph.add,
                     onPressed: () => showMoneyEntrySheet(context),
                   ),
                   MeskSecondaryButton(
                     key: const ValueKey('kese-add-income'),
                     label: 'Gelir',
-                    icon: Icons.add,
+                    icon: PixelGlyph.add,
                     onPressed: () =>
                         showMoneyEntrySheet(context, kind: MoneyKind.income),
                   ),
                   MeskSecondaryButton(
                     key: const ValueKey('kese-terazi'),
                     label: 'Terazi',
-                    icon: Icons.balance,
+                    icon: PixelGlyph.balance,
                     onPressed: () => context.push('/kese/terazi'),
                   ),
                 ],
@@ -442,9 +444,9 @@ class _Links extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const links = [
-      (Icons.savings_outlined, 'Hedefler', '/kese/hedefler'),
-      (Icons.event_repeat, 'Düzenli ödemeler', '/kese/duzenli'),
-      (Icons.history, 'Önceki dönemler', '/kese/donemler'),
+      (PixelGlyph.savingsOutlined, 'Hedefler', '/kese/hedefler'),
+      (PixelGlyph.eventRepeat, 'Düzenli ödemeler', '/kese/duzenli'),
+      (PixelGlyph.history, 'Önceki dönemler', '/kese/donemler'),
     ];
     return MeskCard(
       padding: EdgeInsets.zero,
@@ -464,10 +466,10 @@ class _Links extends StatelessWidget {
                     child: Row(
                       spacing: 12,
                       children: [
-                        Icon(icon, size: 20, color: MeskColors.accent),
+                        PixelIcon(icon, size: 20, color: MeskColors.accent),
                         Expanded(child: Text(label, style: MeskType.body15)),
-                        const Icon(
-                          Icons.chevron_right,
+                        const PixelIcon(
+                          PixelGlyph.chevronRight,
                           color: MeskColors.muted,
                         ),
                       ],

@@ -14,6 +14,8 @@ import 'extend_deadline.dart';
 import 'goal_plan_providers.dart';
 import 'goals_controller.dart';
 import 'pace_copy.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// "Hedef 100 sa · %27".
 String goalHeadline(SkillView view) {
@@ -49,7 +51,11 @@ class GoalLine extends StatelessWidget {
       child: Row(
         spacing: 6,
         children: [
-          const Icon(Icons.adjust, size: 13, color: MeskColors.accent),
+          const PixelIcon(
+            PixelGlyph.adjust,
+            size: 18,
+            color: MeskColors.accent,
+          ),
           Expanded(
             child: Text(
               text,

@@ -16,6 +16,8 @@ import '../../ui/widgets/progress_ring.dart';
 import 'session_summary_sheet.dart';
 import 'timer_controller.dart';
 import 'unattended_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 const String busyMessage = 'Önce mevcut oturumu bitir ya da kaydet.';
 const String tooShortMessage = '1 dakikadan kısa oturumlar kaydedilmez.';
@@ -275,7 +277,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               minTileHeight: 48,
               title: Text(s.name, style: MeskType.body15),
               trailing: s.id == selected
-                  ? const Icon(Icons.check, color: MeskColors.accent)
+                  ? const PixelIcon(PixelGlyph.check, color: MeskColors.accent)
                   : null,
               onTap: () => Navigator.pop(context, s.id),
             ),
@@ -335,7 +337,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         ),
         MeskPrimaryButton(
           label: 'Yeni yetenek',
-          icon: Icons.add,
+          icon: PixelGlyph.add,
           onPressed: () => context.push('/yetenekler/yeni'),
         ),
       ],
@@ -410,7 +412,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             const Expanded(child: MeskLabel('Ayar seti')),
             IconButton(
               tooltip: 'Setleri düzenle',
-              icon: const Icon(Icons.tune, size: 20),
+              icon: const PixelIcon(PixelGlyph.tune, size: 20),
               color: MeskColors.muted,
               onPressed: () => context.push('/ayarlar/setler'),
             ),
@@ -443,14 +445,14 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         TimerStatus.idle => [
           MeskPrimaryButton(
             label: 'Başlat',
-            icon: Icons.play_arrow,
+            icon: PixelGlyph.playArrow,
             onPressed: () => _start(skillId, preset?.id),
           ),
         ],
         TimerStatus.running => [
           MeskPrimaryButton(
             label: 'Duraklat',
-            icon: Icons.pause,
+            icon: PixelGlyph.pause,
             onPressed: () => _run(() async {
               _haptic();
               await _ctl.pause();
@@ -460,7 +462,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         TimerStatus.paused => [
           MeskPrimaryButton(
             label: 'Devam',
-            icon: Icons.play_arrow,
+            icon: PixelGlyph.playArrow,
             onPressed: () => _run(() async {
               _haptic();
               await _ctl.resume();
@@ -470,7 +472,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         TimerStatus.waiting => [
           MeskPrimaryButton(
             label: 'Sonraki aşama',
-            icon: Icons.skip_next,
+            icon: PixelGlyph.skipNext,
             onPressed: () => _run(_ctl.startNextPhase),
           ),
         ],
@@ -519,8 +521,8 @@ class _NotificationWarning extends ConsumerWidget {
         padding: const EdgeInsets.only(left: 16, right: 8),
         child: Row(
           children: [
-            const Icon(
-              Icons.notifications_off_outlined,
+            const PixelIcon(
+              PixelGlyph.notificationsOffOutlined,
               size: 20,
               color: MeskColors.danger,
             ),
@@ -666,7 +668,7 @@ class _SelectorTile extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(value, style: MeskType.body15)),
-            const Icon(Icons.expand_more, color: MeskColors.muted),
+            const PixelIcon(PixelGlyph.expandMore, color: MeskColors.muted),
           ],
         ),
       ),

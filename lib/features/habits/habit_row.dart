@@ -10,6 +10,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/progress_ring.dart';
 import '../celebrations/celebration_host.dart';
 import 'habits_controller.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The status line of a habit row, e.g. "Süreli · 20 / 30 dk" or, for
 /// times-per-week habits, "Haftada 3 gün · bu hafta 1/3" (timed ones add
@@ -109,7 +111,11 @@ class HabitRow extends ConsumerWidget {
             strokeWidth: 3,
             color: MeskColors.accent,
             child: today.done
-                ? const Icon(Icons.check, size: 14, color: MeskColors.accent)
+                ? const PixelIcon(
+                    PixelGlyph.check,
+                    size: 18,
+                    color: MeskColors.accent,
+                  )
                 : null,
           ),
         ),
@@ -171,7 +177,7 @@ class CheckCircle extends StatelessWidget {
       ),
     ),
     child: done
-        ? const Icon(Icons.check, size: 16, color: MeskColors.bg)
+        ? const PixelIcon(PixelGlyph.check, size: 18, color: MeskColors.bg)
         : null,
   );
 }

@@ -19,6 +19,8 @@ import '../certificates/certificate_providers.dart';
 import '../certificates/certificate_screen.dart';
 import 'character_controller.dart';
 import 'stat_detail_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Karakter (§5.6): name, total level, radar and the six
 /// stats. A page above the tabs, opened from Bugün's character chip.
@@ -78,15 +80,18 @@ class CharacterScreen extends ConsumerWidget {
                       child: Row(
                         spacing: 12,
                         children: [
-                          Icon(
-                            Icons.emoji_events_outlined,
+                          PixelIcon(
+                            PixelGlyph.emojiEventsOutlined,
                             size: 20,
                             color: MeskColors.accent,
                           ),
                           Expanded(
                             child: Text('Başarımlar', style: MeskType.body15),
                           ),
-                          Icon(Icons.chevron_right, color: MeskColors.muted),
+                          PixelIcon(
+                            PixelGlyph.chevronRight,
+                            color: MeskColors.muted,
+                          ),
                         ],
                       ),
                     ),
@@ -121,7 +126,7 @@ class _Identity extends ConsumerWidget {
             ),
             IconButton(
               tooltip: 'Adı değiştir',
-              icon: const Icon(Icons.edit_outlined, size: 20),
+              icon: const PixelIcon(PixelGlyph.editOutlined, size: 20),
               color: MeskColors.muted,
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: () => _editName(context, ref),
@@ -141,7 +146,7 @@ class _Identity extends ConsumerWidget {
                 ),
                 MeskPrimaryButton(
                   label: 'Yetenek ekle',
-                  icon: Icons.add,
+                  icon: PixelGlyph.add,
                   onPressed: () => context.push('/yetenekler/yeni'),
                 ),
               ],
@@ -294,8 +299,8 @@ class _StatList extends StatelessWidget {
                     StatDot(s, size: 10),
                     Expanded(child: Text(s.label, style: MeskType.body15)),
                     Text('${stats[s] ?? 0}', style: MeskType.levelNumber),
-                    const Icon(
-                      Icons.chevron_right,
+                    const PixelIcon(
+                      PixelGlyph.chevronRight,
                       size: 20,
                       color: MeskColors.muted,
                     ),

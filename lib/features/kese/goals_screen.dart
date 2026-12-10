@@ -15,6 +15,8 @@ import '../../ui/widgets/progress_bar.dart';
 import 'kese_controller.dart';
 import 'kese_providers.dart';
 import 'money_entry_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The fixed icons a goal can carry.
 const List<String> goalIcons = ['💻', '🏠', '🚗', '✈️', '🎓', '💍', '📱', '🎁'];
@@ -158,7 +160,7 @@ class MoneyGoalsScreen extends ConsumerWidget {
                 child: MeskPrimaryButton(
                   key: const ValueKey('goals-add'),
                   label: 'Yeni hedef',
-                  icon: Icons.add,
+                  icon: PixelGlyph.add,
                   onPressed: () => context.push('/kese/hedef/yeni'),
                 ),
               ),
@@ -184,8 +186,10 @@ class _GoalGlyph extends StatelessWidget {
       child: Center(
         child: icon != null
             ? Text(icon, style: const TextStyle(fontSize: 20))
-            : Icon(
-                goal.isYastik ? Icons.bed_outlined : Icons.flag_outlined,
+            : PixelIcon(
+                goal.isYastik
+                    ? PixelGlyph.bedOutlined
+                    : PixelGlyph.flagOutlined,
                 size: 22,
                 color: MeskColors.accent,
               ),
@@ -535,8 +539,8 @@ class _ArchiveSectionState extends ConsumerState<_ArchiveSection> {
               spacing: 8,
               children: [
                 Expanded(child: MeskLabel('Arşiv (${widget.archived.length})')),
-                Icon(
-                  _open ? Icons.expand_less : Icons.expand_more,
+                PixelIcon(
+                  _open ? PixelGlyph.expandLess : PixelGlyph.expandMore,
                   color: MeskColors.muted,
                 ),
               ],

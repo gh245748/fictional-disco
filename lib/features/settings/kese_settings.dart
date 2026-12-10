@@ -9,6 +9,8 @@ import '../../ui/widgets/mesk_card.dart';
 import '../kese/kese_controller.dart';
 import '../kese/kese_fields.dart';
 import '../kese/money_entry_sheet.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Ayarlar → Kese: the salary, payday, monthly hours, essentials estimate
 /// and regret threshold, edited in a sheet. Hidden until Kese is set up.
@@ -63,7 +65,10 @@ class KeseSettingsSection extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: MeskColors.faint),
+                const PixelIcon(
+                  PixelGlyph.chevronRight,
+                  color: MeskColors.faint,
+                ),
               ],
             ),
           ),

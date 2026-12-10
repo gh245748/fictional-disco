@@ -10,6 +10,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/section_header.dart';
 import 'habit_row.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Every habit, grouped by when it is due. Opens from "Tümü" on Today.
 class HabitsScreen extends ConsumerWidget {
@@ -25,7 +27,7 @@ class HabitsScreen extends ConsumerWidget {
       actions: [
         IconButton(
           tooltip: 'Yeni alışkanlık',
-          icon: const Icon(Icons.add, color: MeskColors.accent),
+          icon: const PixelIcon(PixelGlyph.add, color: MeskColors.accent),
           onPressed: () => context.push('/aliskanlik/yeni'),
         ),
       ],
@@ -50,7 +52,7 @@ class HabitsScreen extends ConsumerWidget {
                 ),
                 MeskPrimaryButton(
                   label: 'Yeni alışkanlık',
-                  icon: Icons.add,
+                  icon: PixelGlyph.add,
                   onPressed: () => context.push('/aliskanlik/yeni'),
                 ),
               ],
@@ -195,8 +197,8 @@ class _ArchiveState extends State<_Archive> {
                     style: MeskType.sectionTitle,
                   ),
                 ),
-                Icon(
-                  _open ? Icons.expand_less : Icons.expand_more,
+                PixelIcon(
+                  _open ? PixelGlyph.expandLess : PixelGlyph.expandMore,
                   color: MeskColors.muted,
                 ),
               ],

@@ -18,6 +18,7 @@ import '../../ui/widgets/stat_dot.dart';
 import '../rust/rust_providers.dart';
 import 'graph_controller.dart';
 import 'graph_painter.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// "4,7 sa", or "18 dk" under an hour (as in the mockup's info card).
 String _remaining(int seconds) =>
@@ -499,7 +500,7 @@ class _ActionsSheet extends StatelessWidget {
             Expanded(
               child: MeskPrimaryButton(
                 label: 'Başlat',
-                icon: Icons.play_arrow_rounded,
+                icon: PixelGlyph.playArrowRounded,
                 onPressed: () => Navigator.pop(context, _Action.start),
               ),
             ),
@@ -533,7 +534,7 @@ class _EmptyState extends StatelessWidget {
           ),
           MeskPrimaryButton(
             label: 'Yetenek ekle',
-            icon: Icons.add,
+            icon: PixelGlyph.add,
             onPressed: () => context.push('/yetenekler/yeni'),
           ),
         ],

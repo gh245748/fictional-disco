@@ -11,6 +11,8 @@ import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../skills/skills_screen.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Başarımlar (§5.5): the 23 general badges and, per skill, the level badges
 /// with milestone levels in a gold frame.
@@ -108,7 +110,7 @@ class _BadgeTile extends StatelessWidget {
   final String name;
   final String caption;
   final bool unlocked;
-  final IconData? icon;
+  final PixelGlyph? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -129,11 +131,11 @@ class _BadgeTile extends StatelessWidget {
         child: Column(
           spacing: 6,
           children: [
-            Icon(
+            PixelIcon(
               icon ??
                   (unlocked
-                      ? Icons.workspace_premium_outlined
-                      : Icons.lock_outline),
+                      ? PixelGlyph.workspacePremiumOutlined
+                      : PixelGlyph.lockOutline),
               size: 26,
               color: unlocked ? MeskColors.accent : MeskColors.faint,
             ),
@@ -179,7 +181,7 @@ class _SkillsTab extends ConsumerWidget {
               ),
               MeskPrimaryButton(
                 label: 'Yetenek ekle',
-                icon: Icons.add,
+                icon: PixelGlyph.add,
                 onPressed: () => context.push('/yetenekler/yeni'),
               ),
             ],
@@ -380,7 +382,9 @@ class _HiddenTiers extends StatelessWidget {
                   : '${skillNames[first[t]!.skillId] ?? ''} · '
                         '${_localDate(ref, first[t]!.at)}',
               unlocked: first[t] != null,
-              icon: first[t] == null ? Icons.help_outline : Icons.spa_outlined,
+              icon: first[t] == null
+                  ? PixelGlyph.helpOutline
+                  : PixelGlyph.spaOutlined,
             ),
         ],
       ),

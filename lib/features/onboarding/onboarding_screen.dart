@@ -12,6 +12,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/stat_dot.dart';
 import 'templates.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// A skill the user typed in during onboarding: a name and its main stat.
 typedef CustomSkill = ({String name, Stat primary});
@@ -397,7 +399,11 @@ class _SkillsPage extends StatelessWidget {
                 deleteButtonTooltipMessage: '${c.name} yeteneğini kaldır',
               ),
             ActionChip(
-              avatar: const Icon(Icons.add, size: 16, color: MeskColors.accent),
+              avatar: const PixelIcon(
+                PixelGlyph.add,
+                size: 18,
+                color: MeskColors.accent,
+              ),
               label: const Text(
                 'Kendi yeteneğini ekle',
                 style: TextStyle(

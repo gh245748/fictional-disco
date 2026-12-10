@@ -11,6 +11,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
 import 'goals_controller.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Sets the goal of a skill, or edits its active goal: target hours and an
 /// optional deadline that is not in the past.
@@ -193,14 +195,17 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
               label: deadline == null
                   ? 'Tarih seç'
                   : formatDate(deadline.toDateTime()),
-              icon: Icons.event,
+              icon: PixelGlyph.event,
               onPressed: _pickDeadline,
             ),
             if (deadline != null)
               IconButton(
                 tooltip: 'Tarihi kaldır',
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                icon: const Icon(Icons.close, color: MeskColors.muted),
+                icon: const PixelIcon(
+                  PixelGlyph.close,
+                  color: MeskColors.muted,
+                ),
                 onPressed: () => setState(() => _deadline = null),
               ),
           ],

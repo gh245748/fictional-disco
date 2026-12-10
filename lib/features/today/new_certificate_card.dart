@@ -8,6 +8,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../certificates/certificate_providers.dart';
 import '../certificates/certificate_view.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Today's note while a certificate is unseen: "Yeni belgen var: İngilizce ·
 /// Çıraklık", or "3 belgen hazır". Opening Karakter (where Belgelerim is)
@@ -57,7 +59,11 @@ class NewCertificateCard extends ConsumerWidget {
             tooltip: 'Kapat',
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             padding: EdgeInsets.zero,
-            icon: const Icon(Icons.close, size: 18, color: MeskColors.muted),
+            icon: const PixelIcon(
+              PixelGlyph.close,
+              size: 18,
+              color: MeskColors.muted,
+            ),
             onPressed: () => _markSeen(ref).ignore(),
           ),
         ],

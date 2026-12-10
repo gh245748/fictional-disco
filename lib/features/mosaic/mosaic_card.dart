@@ -5,6 +5,8 @@ import '../../domain/mosaic.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
 import 'mosaic_painter.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// "Pano 3 · 47/120 karo".
 String panelProgressText(MosaicPanel panel) =>
@@ -42,7 +44,11 @@ class MosaicCard extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right, size: 20, color: MeskColors.muted),
+        const PixelIcon(
+          PixelGlyph.chevronRight,
+          size: 20,
+          color: MeskColors.muted,
+        ),
       ],
     ),
   );

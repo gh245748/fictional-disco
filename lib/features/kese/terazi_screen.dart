@@ -15,6 +15,8 @@ import '../../ui/widgets/mesk_card.dart';
 import 'kese_controller.dart';
 import 'money_entry_sheet.dart';
 import 'scale_painter.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The goal Hedef etkisi speaks of: the active non-Yastık goal with the
 /// earliest projected date at its monthly allocation; without one, Yastık
@@ -277,7 +279,10 @@ class _TeraziScreenState extends ConsumerState<TeraziScreen> {
                       ),
                       IconButton(
                         tooltip: 'Fiyatı kaldır',
-                        icon: const Icon(Icons.close, color: MeskColors.muted),
+                        icon: const PixelIcon(
+                          PixelGlyph.close,
+                          color: MeskColors.muted,
+                        ),
                         onPressed: () => setState(() {
                           _seen.removeAt(i).dispose();
                         }),
@@ -410,19 +415,25 @@ class _Results extends StatelessWidget {
     final over = r.overPercent;
     final lastPaid = r.lastPaidKurus;
     final delay = r.goalDelayWeeks;
-    final lines = <(IconData, String)>[
+    final lines = <(PixelGlyph, String)>[
       if (hours != null)
-        (Icons.schedule, '${formatLaborHours(hours)} saatlik emeğin'),
-      (Icons.repeat, 'kullanım başı ~${formatPerUse(r.perUseKurus)} (1 yıl)'),
+        (PixelGlyph.schedule, '${formatLaborHours(hours)} saatlik emeğin'),
+      (
+        PixelGlyph.repeat,
+        'kullanım başı ~${formatPerUse(r.perUseKurus)} (1 yıl)',
+      ),
       if (over != null)
-        (Icons.warning_amber_rounded, 'Gördüğün en ucuz fiyattan %$over pahalı')
+        (
+          PixelGlyph.warningAmberRounded,
+          'Gördüğün en ucuz fiyattan %$over pahalı',
+        )
       else if (r.isCheapest)
-        (Icons.check, 'Gördüğün en ucuz fiyat bu'),
+        (PixelGlyph.check, 'Gördüğün en ucuz fiyat bu'),
       if (lastPaid != null)
-        (Icons.history, 'Geçen sefer ${formatMoney(lastPaid)} ödemiştin'),
+        (PixelGlyph.history, 'Geçen sefer ${formatMoney(lastPaid)} ödemiştin'),
       if (showDelay && delay != null && r.goalName != null)
         (
-          Icons.flag_outlined,
+          PixelGlyph.flagOutlined,
           'Bu, ${r.goalName} hedefini ~$delay hafta geciktirir',
         ),
     ];
@@ -452,7 +463,7 @@ class _Results extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: 1),
-                    child: Icon(icon, size: 18, color: MeskColors.accent),
+                    child: PixelIcon(icon, size: 18, color: MeskColors.accent),
                   ),
                   Expanded(
                     child: Text(

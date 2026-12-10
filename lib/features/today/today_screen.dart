@@ -30,6 +30,8 @@ import '../rust/rust_providers.dart';
 import 'rust_nudge.dart';
 import 'week_goal_card.dart';
 import 'week_summary_line.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// "21 KASIM · CUMARTESİ".
 String todayLabel(DateTime local) =>
@@ -163,7 +165,7 @@ class _Header extends StatelessWidget {
                 side: BorderSide(color: MeskColors.surfaceBorder),
               ),
             ),
-            icon: const Icon(Icons.tune, size: 20),
+            icon: const PixelIcon(PixelGlyph.tune, size: 20),
           ),
         ],
       ),
@@ -277,8 +279,8 @@ class _HabitsSection extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(
-                    Icons.add,
+                  icon: const PixelIcon(
+                    PixelGlyph.add,
                     size: 20,
                     color: MeskColors.accent,
                   ),
@@ -299,7 +301,7 @@ class _HabitsSection extends StatelessWidget {
                   ),
                   MeskPrimaryButton(
                     label: 'Yeni alışkanlık',
-                    icon: Icons.add,
+                    icon: PixelGlyph.add,
                     onPressed: () => context.push('/aliskanlik/yeni'),
                   ),
                 ],
@@ -374,7 +376,7 @@ class _RecentSection extends StatelessWidget {
                 ),
                 MeskPrimaryButton(
                   label: hasSkills ? 'Kayıt ekle' : 'Yeni yetenek',
-                  icon: Icons.add,
+                  icon: PixelGlyph.add,
                   onPressed: () => context.push(
                     hasSkills ? '/kayit/yeni' : '/yetenekler/yeni',
                   ),

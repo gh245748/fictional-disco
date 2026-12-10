@@ -10,6 +10,8 @@ import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../celebrations/celebration_host.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 const String priorHint =
     'Seviyene ve hedefine sayılır; bonus, alışkanlık ve günlük toplamlara '
@@ -137,7 +139,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
               const Text('Önce bir yetenek ekle.', style: MeskType.caption),
               MeskPrimaryButton(
                 label: 'Yeni yetenek',
-                icon: Icons.add,
+                icon: PixelGlyph.add,
                 onPressed: () => context.push('/yetenekler/yeni'),
               ),
             ],
@@ -404,7 +406,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           if (widget.entry != null)
             IconButton(
               tooltip: 'Kaydı sil',
-              icon: const Icon(Icons.delete_outline),
+              icon: const PixelIcon(PixelGlyph.deleteOutline),
               onPressed: _busy ? null : _delete,
             ),
         ],
@@ -431,7 +433,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               key: const ValueKey('entry-date'),
               label: 'Tarih',
               value: formatDate(_day.toDateTime()),
-              icon: Icons.calendar_today_outlined,
+              icon: PixelGlyph.calendarTodayOutlined,
               onTap: _pickDate,
             ),
             const SizedBox(height: 24),
@@ -466,7 +468,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                   ? 'Seçilmedi'
                   : '${start.hour.toString().padLeft(2, '0')}:'
                         '${start.minute.toString().padLeft(2, '0')}',
-              icon: Icons.schedule,
+              icon: PixelGlyph.schedule,
               onTap: _pickStart,
               onClear: start == null
                   ? null
@@ -526,7 +528,7 @@ class _FieldTile extends StatelessWidget {
 
   final String label;
   final String value;
-  final IconData icon;
+  final PixelGlyph icon;
   final VoidCallback onTap;
   final VoidCallback? onClear;
 
@@ -544,7 +546,7 @@ class _FieldTile extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            Icon(icon, size: 20, color: MeskColors.muted),
+            PixelIcon(icon, size: 20, color: MeskColors.muted),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -559,7 +561,7 @@ class _FieldTile extends StatelessWidget {
             if (onClear != null)
               IconButton(
                 tooltip: 'Başlangıç saatini kaldır',
-                icon: const Icon(Icons.close, size: 20),
+                icon: const PixelIcon(PixelGlyph.close, size: 20),
                 color: MeskColors.muted,
                 onPressed: onClear,
               ),
@@ -594,7 +596,7 @@ class _NumberStepper extends StatelessWidget {
     children: [
       IconButton(
         tooltip: '$step $unit azalt',
-        icon: const Icon(Icons.remove),
+        icon: const PixelIcon(PixelGlyph.remove),
         color: MeskColors.accent,
         onPressed: () => onStep(-step),
       ),
@@ -613,7 +615,7 @@ class _NumberStepper extends StatelessWidget {
       ),
       IconButton(
         tooltip: '$step $unit artır',
-        icon: const Icon(Icons.add),
+        icon: const PixelIcon(PixelGlyph.add),
         color: MeskColors.accent,
         onPressed: () => onStep(step),
       ),

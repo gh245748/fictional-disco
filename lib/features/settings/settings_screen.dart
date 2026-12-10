@@ -19,6 +19,8 @@ import '../habits/habits_controller.dart';
 import 'backup_actions.dart';
 import 'kese_settings.dart';
 import 'testflight_reminder.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// Shown in "Hakkında"; keep in step with `version:` in pubspec.yaml.
 const String appVersion = '0.5.0';
@@ -470,7 +472,7 @@ class _NavRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: MeskType.body15)),
-          const Icon(Icons.chevron_right, color: MeskColors.faint),
+          const PixelIcon(PixelGlyph.chevronRight, color: MeskColors.faint),
         ],
       ),
     ),

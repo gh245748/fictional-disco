@@ -11,6 +11,7 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/section_header.dart';
 import 'mosaic_painter.dart';
 import 'mosaic_providers.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// The (at most) three stats with the most tiles on [panel] and their share,
 /// largest first; ties keep the stat order.
@@ -191,7 +192,7 @@ class _Gallery extends ConsumerWidget {
             ),
             MeskSecondaryButton(
               label: 'Odaklan',
-              icon: Icons.play_arrow_rounded,
+              icon: PixelGlyph.playArrowRounded,
               onPressed: () => context.go('/odak'),
             ),
           ],

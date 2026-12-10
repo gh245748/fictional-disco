@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/format.dart';
 import '../../ui/theme.dart';
 import 'today_providers.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// "geçen haftadan %12 fazla" only when this week is ahead of last week up to
 /// the same weekday (more than double reads "geçen haftanın iki katından
@@ -77,8 +79,8 @@ class WeekSummaryLine extends StatelessWidget {
                       color: MeskColors.accent,
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right,
+                  const PixelIcon(
+                    PixelGlyph.chevronRight,
                     size: 18,
                     color: MeskColors.accent,
                   ),

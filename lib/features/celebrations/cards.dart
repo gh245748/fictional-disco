@@ -10,6 +10,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../mosaic/mosaic_painter.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The highest certificate whose level lies in `(from, to]`, or null.
 CertificateKind? certificateKindIn(int? from, int to) => [
@@ -117,7 +119,7 @@ class CelebrationOverlay extends StatelessWidget {
           action: switch ((onShareGoal, c.goalId)) {
             (final share?, final id?) => MeskPrimaryButton(
               label: 'Paylaş',
-              icon: Icons.ios_share,
+              icon: PixelGlyph.iosShare,
               onPressed: () => share(id),
             ),
             _ => null,
@@ -270,7 +272,7 @@ class _CertificateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MeskPrimaryButton(
     label: 'Belgeyi gör',
-    icon: Icons.workspace_premium_outlined,
+    icon: PixelGlyph.workspacePremiumOutlined,
     onPressed: onPressed,
   );
 }
@@ -677,9 +679,9 @@ class _AchievementToastState extends State<_AchievementToast>
                             shape: BoxShape.circle,
                             border: Border.all(color: MeskColors.accent),
                           ),
-                          child: const Icon(
-                            Icons.star_outline,
-                            size: 16,
+                          child: const PixelIcon(
+                            PixelGlyph.starOutline,
+                            size: 18,
                             color: MeskColors.accent,
                           ),
                         ),

@@ -9,6 +9,8 @@ import '../../domain/habits.dart';
 import '../../domain/models.dart';
 import '../../ui/theme.dart';
 import 'habit_row.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 /// The accent opacity of a day completed to [ratio] (0..1): none, then three
 /// steps, then solid.
@@ -127,7 +129,7 @@ class _HabitCalendarState extends ConsumerState<HabitCalendar> {
             IconButton(
               tooltip: 'Önceki ay',
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              icon: const Icon(Icons.chevron_left),
+              icon: const PixelIcon(PixelGlyph.chevronLeft),
               onPressed: () => _shift(month, -1),
             ),
             Expanded(
@@ -143,7 +145,7 @@ class _HabitCalendarState extends ConsumerState<HabitCalendar> {
             IconButton(
               tooltip: 'Sonraki ay',
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              icon: const Icon(Icons.chevron_right),
+              icon: const PixelIcon(PixelGlyph.chevronRight),
               onPressed: () => _shift(month, 1),
             ),
           ],

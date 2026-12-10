@@ -13,6 +13,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../certificates/certificate_providers.dart';
 import '../certificates/certificate_view.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 final TextStyle _kicker = MeskType.label.copyWith(
   color: MeskColors.accent,
@@ -224,7 +225,7 @@ class _MuratScreenState extends ConsumerState<MuratScreen> {
               child: MeskPrimaryButton(
                 key: const ValueKey('murat-share'),
                 label: 'Paylaş',
-                icon: Icons.ios_share,
+                icon: PixelGlyph.iosShare,
                 onPressed: _sharing ? null : _share,
               ),
             ),

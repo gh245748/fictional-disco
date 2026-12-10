@@ -14,6 +14,8 @@ import '../../ui/widgets/stat_dot.dart';
 import '../celebrations/celebration_host.dart';
 import 'habit_calendar.dart';
 import 'habits_controller.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
+import '../../ui/pixel/pixel_icon.dart';
 
 enum _Program {
   daily('Her gün'),
@@ -407,14 +409,17 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
           children: [
             MeskSecondaryButton(
               label: reminder == null ? 'Saat seç' : _clock(reminder),
-              icon: Icons.schedule,
+              icon: PixelGlyph.schedule,
               onPressed: _pickTime,
             ),
             if (reminder != null)
               IconButton(
                 tooltip: 'Hatırlatıcıyı kaldır',
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                icon: const Icon(Icons.close, color: MeskColors.muted),
+                icon: const PixelIcon(
+                  PixelGlyph.close,
+                  color: MeskColors.muted,
+                ),
                 onPressed: () => setState(() => _reminder = null),
               ),
           ],

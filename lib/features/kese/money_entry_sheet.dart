@@ -11,6 +11,7 @@ import '../../domain/models.dart' show newId;
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import 'kese_controller.dart';
+import '../../ui/pixel/pixel_glyphs.dart';
 
 /// "2.400,50": [kurus] as typed into an amount field, without "₺".
 String moneyInputText(int kurus) =>
@@ -354,7 +355,7 @@ class _MoneyEntrySheetState extends ConsumerState<MoneyEntrySheet> {
             child: MeskSecondaryButton(
               key: const ValueKey('money-date'),
               label: _day == _today ? 'Bugün' : formatDate(_day.toDateTime()),
-              icon: Icons.event,
+              icon: PixelGlyph.event,
               onPressed: _busy ? null : _pickDate,
             ),
           ),
