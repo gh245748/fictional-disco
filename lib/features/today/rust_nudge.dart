@@ -7,6 +7,7 @@ import '../../data/kv_repo.dart';
 import '../../domain/rust.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/mesk_card.dart';
+import '../../ui/widgets/buttons.dart';
 import '../rust/rust_providers.dart';
 import '../rust/rust_ring.dart';
 
@@ -71,18 +72,11 @@ class RustNudge extends ConsumerWidget {
             children: [
               TextButton(
                 onPressed: () => _snooze(ref, rust),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  foregroundColor: MeskColors.muted,
-                ),
+                style: meskTextButtonStyle(color: MeskColors.muted),
                 child: const Text('Şimdilik değil'),
               ),
               TextButton(
                 onPressed: () => context.go('/odak?skill=${rust.skillId}'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  foregroundColor: MeskColors.accent,
-                ),
                 child: const Text('Odaklan'),
               ),
             ],

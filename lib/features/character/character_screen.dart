@@ -365,8 +365,15 @@ class _Certificates extends ConsumerWidget {
 }
 
 /// "Statlar nasıl hesaplanır?": three plain sentences from §5.6.
-class _HowItWorks extends StatelessWidget {
+class _HowItWorks extends StatefulWidget {
   const _HowItWorks();
+
+  @override
+  State<_HowItWorks> createState() => _HowItWorksState();
+}
+
+class _HowItWorksState extends State<_HowItWorks> {
+  bool _open = false;
 
   static const List<String> _sentences = [
     'Her yetenek ana statına seviyesinin tamamını, ikincil statına '
@@ -382,8 +389,11 @@ class _HowItWorks extends StatelessWidget {
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
         title: const Text('Statlar nasıl hesaplanır?', style: MeskType.body15),
-        iconColor: MeskColors.muted,
-        collapsedIconColor: MeskColors.muted,
+        trailing: PixelIcon(
+          _open ? PixelGlyph.expandLess : PixelGlyph.expandMore,
+          color: MeskColors.muted,
+        ),
+        onExpansionChanged: (open) => setState(() => _open = open),
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -391,10 +401,7 @@ class _HowItWorks extends StatelessWidget {
           for (final s in _sentences)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                s,
-                style: MeskType.caption.copyWith(fontSize: 13, height: 1.45),
-              ),
+              child: Text(s, style: MeskType.caption.copyWith(height: 1.2)),
             ),
         ],
       ),

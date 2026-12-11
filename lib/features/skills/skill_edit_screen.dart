@@ -448,11 +448,7 @@ class _DialogButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
-    style: TextButton.styleFrom(
-      minimumSize: const Size(44, 44),
-      foregroundColor: color ?? MeskColors.accent,
-      textStyle: MeskPrimaryButton.textStyle,
-    ),
+    style: meskTextButtonStyle(color: color),
     child: Text(label),
   );
 }

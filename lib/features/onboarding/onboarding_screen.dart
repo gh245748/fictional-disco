@@ -220,11 +220,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    foregroundColor: MeskColors.muted,
-                    textStyle: MeskPrimaryButton.textStyle,
-                  ),
+                  style: meskTextButtonStyle(color: MeskColors.muted),
                   onPressed: _finishing
                       ? null
                       : () => _finish(askPermission: false),
@@ -235,11 +231,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     if (_page > 0)
                       TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          foregroundColor: MeskColors.muted,
-                          textStyle: MeskPrimaryButton.textStyle,
-                        ),
+                        style: meskTextButtonStyle(color: MeskColors.muted),
                         onPressed: () => _go(_page - 1),
                         child: const Text('Geri'),
                       ),
@@ -394,6 +386,7 @@ class _SkillsPage extends StatelessWidget {
                 selected: true,
                 side: meskSelectedChipSide,
                 onDeleted: () => onRemoveCustom(c),
+                deleteIcon: const PixelIcon(PixelGlyph.close, size: 18),
                 deleteButtonTooltipMessage: '${c.name} yeteneğini kaldır',
               ),
             ActionChip(

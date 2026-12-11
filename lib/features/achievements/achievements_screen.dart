@@ -26,12 +26,21 @@ class AchievementsScreen extends StatelessWidget {
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Başarımlar', style: MeskType.sectionTitle),
+        // The AppBar's 3 px rule would paint over the tab indicator; the
+        // TabBar's divider draws the rule instead, under the indicator.
+        shape: const Border(),
         bottom: const TabBar(
           labelStyle: MeskType.body14,
-          labelColor: MeskColors.text,
+          labelColor: MeskColors.accent,
           unselectedLabelColor: MeskColors.muted,
-          indicatorColor: MeskColors.accent,
-          dividerColor: MeskColors.frame,
+          indicator: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: MeskColors.accent, width: 3),
+            ),
+          ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: MeskColors.frameMuted,
+          dividerHeight: 3,
           tabs: [
             Tab(text: 'Genel'),
             Tab(text: 'Yetenekler'),

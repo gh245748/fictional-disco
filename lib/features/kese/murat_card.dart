@@ -24,7 +24,7 @@ final TextStyle _title = MeskType.screenTitle.copyWith(
   color: MeskColors.ink,
 );
 final TextStyle _dateLabel = MeskType.caption.copyWith(
-  fontSize: 15,
+  fontSize: 16,
   color: MeskColors.ink,
 );
 final TextStyle _dateValue = MeskType.titleItalic.copyWith(

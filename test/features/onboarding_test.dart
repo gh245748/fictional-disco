@@ -11,6 +11,8 @@ import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/onboarding/onboarding_screen.dart';
 import 'package:mesk/features/onboarding/templates.dart';
 import 'package:mesk/services/notifications.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
+import 'package:mesk/ui/pixel/pixel_icon.dart';
 
 import '../support/demo_data.dart';
 import '../support/golden.dart';
@@ -160,6 +162,21 @@ void main() {
     expect(skills.single.primary, Stat.yaraticilik);
     expect(skills.single.secondary, isNull);
     expect(_location(t), '/bugun');
+  });
+
+  testWidgets('a custom skill chip has a pixel delete icon', (t) async {
+    final db = await _freshDb(t);
+    await _pumpApp(t, db);
+    await _toSkillsPage(t);
+    await _tap(t, find.text('Kendi yeteneğini ekle'));
+    await t.enterText(find.byType(TextField), 'Hat sanatı');
+    await t.pumpAndSettle();
+    await _tap(t, find.widgetWithText(ChoiceChip, 'Yaratıcılık'));
+    await _tap(t, find.text('Ekle'));
+    final chip = t.widget<InputChip>(find.byType(InputChip));
+    expect(chip.deleteIcon, isA<PixelIcon>());
+    expect((chip.deleteIcon! as PixelIcon).glyph, PixelGlyph.close);
+    expect(find.byType(Icon), findsNothing);
   });
 
   testWidgets('custom skill duplicate is Turkish-aware', (t) async {

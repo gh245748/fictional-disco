@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/format.dart';
 import '../domain/stats.dart';
 import 'pixel/pixel_border.dart';
+import 'pixel/pixel_glyphs.dart';
+import 'pixel/pixel_icon.dart';
+import 'widgets/buttons.dart';
 
 /// Color tokens of the 8-bit Macera look (NES palette).
 abstract final class MeskColors {
@@ -78,9 +81,34 @@ const ChipThemeData meskChipTheme = ChipThemeData(
   backgroundColor: MeskColors.surface,
   selectedColor: MeskColors.surfaceRaised,
   side: BorderSide(color: MeskColors.frameMuted, width: 3),
-  labelStyle: MeskType.body14,
+  // The M3 chip ignores secondaryLabelStyle and resolves the label colour
+  // against its states, so the accent comes from a state colour.
+  labelStyle: TextStyle(
+    fontFamily: MeskType.mono,
+    fontWeight: FontWeight.w400,
+    fontSize: 20,
+    color: _ChipLabelColor(),
+  ),
+  secondaryLabelStyle: TextStyle(
+    fontFamily: MeskType.mono,
+    fontWeight: FontWeight.w400,
+    fontSize: 20,
+    color: MeskColors.accent,
+  ),
   padding: EdgeInsets.symmetric(horizontal: 6),
 );
+
+/// A chip label: accent when selected (and enabled), text otherwise.
+class _ChipLabelColor extends WidgetStateColor {
+  const _ChipLabelColor() : super(0xFFFCFCFC);
+
+  @override
+  Color resolve(Set<WidgetState> states) =>
+      states.contains(WidgetState.selected) &&
+          !states.contains(WidgetState.disabled)
+      ? MeskColors.accent
+      : MeskColors.text;
+}
 
 /// The Hesapla slider: a square block thumb on a flat track, no tick marks.
 final SliderThemeData meskSliderTheme = SliderThemeData(
@@ -281,6 +309,13 @@ ThemeData buildMeskTheme() {
         ),
     chipTheme: meskChipTheme,
     sliderTheme: meskSliderTheme,
+    textButtonTheme: TextButtonThemeData(style: meskTextButtonStyle()),
+    // The automatic back and close buttons draw pixel glyphs, not the
+    // Material icon font.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const PixelIcon(PixelGlyph.chevronLeft),
+      closeButtonIconBuilder: (_) => const PixelIcon(PixelGlyph.close),
+    ),
     checkboxTheme: CheckboxThemeData(
       shape: const PixelBorder(thickness: 0),
       side: const BorderSide(color: MeskColors.frame, width: 3),
@@ -379,26 +414,18 @@ ThemeData buildMeskTheme() {
       todayBorder: const BorderSide(color: MeskColors.accent, width: 2),
       dividerColor: MeskColors.frameMuted,
       rangePickerBackgroundColor: MeskColors.surface,
-      cancelButtonStyle: TextButton.styleFrom(
-        foregroundColor: MeskColors.accent,
-        textStyle: MeskType.body15,
-        minimumSize: const Size(44, 44),
-        shape: const PixelBorder(thickness: 0),
-      ),
-      confirmButtonStyle: TextButton.styleFrom(
-        foregroundColor: MeskColors.accent,
-        textStyle: MeskType.body15,
-        minimumSize: const Size(44, 44),
-        shape: const PixelBorder(thickness: 0),
-      ),
+      cancelButtonStyle: meskTextButtonStyle(),
+      confirmButtonStyle: meskTextButtonStyle(),
     ),
-    timePickerTheme: const TimePickerThemeData(
+    timePickerTheme: TimePickerThemeData(
       backgroundColor: MeskColors.surface,
-      shape: PixelBorder(),
-      hourMinuteShape: PixelBorder(color: MeskColors.frameMuted),
-      dayPeriodShape: PixelBorder(color: MeskColors.frameMuted),
+      shape: const PixelBorder(),
+      hourMinuteShape: const PixelBorder(color: MeskColors.frameMuted),
+      dayPeriodShape: const PixelBorder(color: MeskColors.frameMuted),
       dialBackgroundColor: MeskColors.surfaceRaised,
       helpTextStyle: MeskType.label,
+      cancelButtonStyle: meskTextButtonStyle(),
+      confirmButtonStyle: meskTextButtonStyle(),
     ),
     popupMenuTheme: const PopupMenuThemeData(
       color: MeskColors.surface,

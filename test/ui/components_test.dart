@@ -20,6 +20,18 @@ Material _material(WidgetTester t, Finder button) => t.widget<Material>(
   find.descendant(of: button, matching: find.byType(Material)).first,
 );
 
+/// Records each drawRect with its colour; nothing else is expected.
+class _RectRecorder implements Canvas {
+  final List<(Rect, Color)> rects = [];
+
+  @override
+  void drawRect(Rect rect, Paint paint) => rects.add((rect, paint.color));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      fail('unexpected canvas call ${invocation.memberName}');
+}
+
 void main() {
   test('progress bar is segmented', () {
     // value 0.5 on 100 px: floor((50 + 2) / 8) = 6 blocks.
@@ -30,21 +42,67 @@ void main() {
   });
 
   test('progress bar keeps the segmented minimum height', () {
-    expect(() => MeskProgressBar(value: 0.5, height: 4), throwsAssertionError);
-    expect(const MeskProgressBar(value: 0.5, height: 6).height, 6);
+    // One 6 px block inside the 2 px frame: 10 px.
+    expect(() => MeskProgressBar(value: 0.5, height: 8), throwsAssertionError);
+    expect(const MeskProgressBar(value: 0.5, height: 10).height, 10);
   });
 
-  testWidgets('progress bar paints with the helper count', (t) async {
+  testWidgets('progress bar: a 2 px frame, the blocks inside it', (t) async {
     await _pump(
       t,
-      const SizedBox(width: 100, child: MeskProgressBar(value: 0.5)),
+      const SizedBox(
+        width: 100,
+        child: MeskProgressBar(value: 0.5, fill: MeskColors.accent),
+      ),
     );
     expect(t.getSize(find.byType(MeskProgressBar)), const Size(100, 10));
-    final paint = find.descendant(
-      of: find.byType(MeskProgressBar),
-      matching: find.byType(CustomPaint),
+    final painter = t
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(MeskProgressBar),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    final canvas = _RectRecorder();
+    painter.paint(canvas, const Size(100, 10));
+
+    List<Rect> painted(Color c) => [
+      for (final (r, colour) in canvas.rects)
+        if (colour.toARGB32() == c.toARGB32()) r,
+    ];
+    // The frame: four 2 px edges, the corner cells left empty.
+    expect(
+      painted(MeskColors.frameMuted),
+      unorderedEquals([
+        const Rect.fromLTWH(2, 0, 96, 2),
+        const Rect.fromLTWH(2, 8, 96, 2),
+        const Rect.fromLTWH(0, 2, 2, 6),
+        const Rect.fromLTWH(98, 2, 2, 6),
+      ]),
     );
-    expect(paint, findsWidgets);
+    // The track fills the inside only.
+    expect(painted(MeskColors.track), [const Rect.fromLTWH(2, 2, 96, 6)]);
+    // Blocks: the helper's count for the 96 px inside, 6 px wide, 8 px pitch.
+    final blocks = painted(MeskColors.accent);
+    expect(blocks, hasLength(MeskProgressBar.debugBlockCount(0.5, 96)));
+    expect(blocks, hasLength(6));
+    for (final (i, b) in blocks.indexed) {
+      expect(b, Rect.fromLTWH(2 + i * 8.0, 2, 6, 6));
+    }
+    // No paint on the corner pixels.
+    for (final corner in const [
+      Offset(0.5, 0.5),
+      Offset(99.5, 0.5),
+      Offset(0.5, 9.5),
+      Offset(99.5, 9.5),
+    ]) {
+      expect(
+        canvas.rects.where((e) => e.$1.contains(corner)),
+        isEmpty,
+        reason: '$corner',
+      );
+    }
   });
 
   testWidgets('disabled buttons keep contrast', (t) async {
@@ -66,6 +124,128 @@ void main() {
     expect(contrastRatio(fg, bg), greaterThanOrEqualTo(3));
     final ofg = ob.foregroundColor!.resolve(disabled)!;
     expect(contrastRatio(ofg, MeskColors.bg), greaterThanOrEqualTo(3));
+  });
+
+  testWidgets('every button style switches instantly, with no tween', (
+    t,
+  ) async {
+    await _pump(
+      t,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MeskPrimaryButton(label: 'a', onPressed: () {}),
+          MeskSecondaryButton(label: 'b', onPressed: () {}),
+          MeskTextButton('c', onPressed: () {}),
+        ],
+      ),
+    );
+    expect(
+      t
+          .widget<FilledButton>(find.byType(FilledButton))
+          .style!
+          .animationDuration,
+      Duration.zero,
+    );
+    expect(
+      t
+          .widget<OutlinedButton>(find.byType(OutlinedButton))
+          .style!
+          .animationDuration,
+      Duration.zero,
+    );
+    expect(
+      t.widget<TextButton>(find.byType(TextButton)).style!.animationDuration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('a plain TextButton takes the pixel text-button style', (
+    t,
+  ) async {
+    await _pump(t, TextButton(onPressed: () {}, child: const Text('Vazgeç')));
+    final style = Theme.of(t.element(find.byType(TextButton)))
+        .textButtonTheme
+        .style!;
+    expect(style, isNotNull);
+    expect(style.animationDuration, Duration.zero);
+    expect(style.shape!.resolve({}), const PixelBorder(thickness: 0));
+    expect(
+      style.overlayColor!.resolve({WidgetState.pressed}),
+      Colors.transparent,
+    );
+    expect(style.textStyle!.resolve({}), MeskPrimaryButton.textStyle);
+    expect(style.minimumSize!.resolve({}), const Size(44, 44));
+
+    final button = find.byType(TextButton);
+    expect(t.getSize(button).height, greaterThanOrEqualTo(44));
+    expect(_material(t, button).color, Colors.transparent);
+    expect(_material(t, button).textStyle?.color, MeskColors.accent);
+    final g = await t.startGesture(t.getCenter(button));
+    await t.pump();
+    // Pressed inverts at once: a white fill with black text.
+    expect(_material(t, button).color, MeskColors.frame);
+    expect(_material(t, button).textStyle?.color, MeskColors.bg);
+    expect(_material(t, button).textStyle?.fontFamily, MeskType.pixel);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(_material(t, button).color, Colors.transparent);
+  });
+
+  test("the time and date pickers' İptal/Tamam use the pixel style", () {
+    final theme = buildMeskTheme();
+    for (final style in [
+      theme.timePickerTheme.cancelButtonStyle!,
+      theme.timePickerTheme.confirmButtonStyle!,
+      theme.datePickerTheme.cancelButtonStyle!,
+      theme.datePickerTheme.confirmButtonStyle!,
+    ]) {
+      expect(style.shape!.resolve({}), const PixelBorder(thickness: 0));
+      expect(
+        style.backgroundColor!.resolve({WidgetState.pressed}),
+        MeskColors.frame,
+      );
+      expect(
+        style.foregroundColor!.resolve({WidgetState.pressed}),
+        MeskColors.bg,
+      );
+      expect(style.textStyle!.resolve({}), MeskPrimaryButton.textStyle);
+      expect(style.animationDuration, Duration.zero);
+    }
+  });
+
+  testWidgets('a selected chip has accent text', (t) async {
+    await _pump(
+      t,
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ChoiceChip(
+            label: const Text('Tümü'),
+            selected: true,
+            onSelected: (_) {},
+          ),
+          ChoiceChip(
+            label: const Text('Zihin'),
+            selected: false,
+            onSelected: (_) {},
+          ),
+        ],
+      ),
+    );
+    Color? colour(String text) => t
+        .widget<RichText>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        )
+        .text
+        .style
+        ?.color;
+    expect(colour('Tümü')?.toARGB32(), MeskColors.accent.toARGB32());
+    expect(colour('Zihin')?.toARGB32(), MeskColors.text.toARGB32());
+    expect(
+      buildMeskTheme().chipTheme.secondaryLabelStyle?.color,
+      MeskColors.accent,
+    );
   });
 
   testWidgets('pressed primary inverts', (t) async {

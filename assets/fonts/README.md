@@ -5,7 +5,8 @@
 - `VT323-Regular.ttf`: VT323.
 
 Pixelify Sans and VT323 are patched by `tool/fonts/patch_pixel_fonts.py`: it
-adds U+2192 and squares the Pixelify "5". Both are licensed under the SIL
+adds U+2192, squares the Pixelify "5" and gives the Pixelify "B" a straight,
+square-cornered stem (so it does not read as "8"). Both are licensed under the SIL
 Open Font License 1.1 with no Reserved Font Name (`OFL-PixelifySans.txt`,
 `OFL-VT323.txt`), which allows these modifications.
 

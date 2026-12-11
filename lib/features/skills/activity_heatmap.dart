@@ -71,8 +71,9 @@ class ActivityHeatmap extends StatelessWidget {
     final levels = heatLevels(trackedByDay, today, weeks: weeks);
     final months = _months(first);
     const pitch = cell + gap;
-    // Tiny labels keep their size; they would clip at large text scales.
-    final label = MeskType.caption.copyWith(fontSize: 14, height: 1);
+    // The labels keep their size (the smallest VT323 size, 16 px); they would
+    // clip at large text scales.
+    final label = MeskType.label.copyWith(letterSpacing: 0, height: 1);
     return MediaQuery.withNoTextScaling(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

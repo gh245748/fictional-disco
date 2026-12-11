@@ -57,10 +57,48 @@ Future<void> pumpMeskApp(
   await t.pumpAndSettle();
 }
 
-/// Pushes [location] on top of the current page.
-Future<void> pushRoute(WidgetTester t, String location) async {
-  t.container().read(routerProvider).push(location);
+/// Pumps until [ready] holds, letting real async work (database reads) finish
+/// between frames; gives up after about [timeout] of real time, leaving the
+/// caller's own expectations to fail.
+Future<void> settleUntil(
+  WidgetTester t,
+  bool Function() ready, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final watch = Stopwatch()..start();
   await t.pumpAndSettle();
+  while (!ready() && watch.elapsed < timeout) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await t.pumpAndSettle();
+  }
+}
+
+bool _hasScrollable() => find.byType(Scrollable).evaluate().isNotEmpty;
+
+/// Whether [scaffold] shows a page body, not a loading placeholder (no body,
+/// or an empty `SizedBox.shrink()`).
+bool _hasBody(Element scaffold) => switch ((scaffold.widget as Scaffold).body) {
+  null => false,
+  SizedBox(child: null, width: 0.0, height: 0.0) => false,
+  _ => true,
+};
+
+/// Pushes [location] on top of the current page and waits until the new page
+/// has loaded its data (its Scaffold shows a body): on a slow runner the
+/// database reads behind it can take a few real milliseconds.
+Future<void> pushRoute(WidgetTester t, String location) async {
+  final before = find.byType(Scaffold).evaluate().toSet();
+  t.container().read(routerProvider).push(location);
+  await settleUntil(
+    t,
+    () => find
+        .byType(Scaffold)
+        .evaluate()
+        .any((e) => !before.contains(e) && _hasBody(e)),
+    timeout: const Duration(seconds: 2),
+  );
 }
 
 String currentLocation(WidgetTester t) =>
@@ -68,6 +106,9 @@ String currentLocation(WidgetTester t) =>
 
 /// Scrolls [f] into view if needed, taps it and settles.
 Future<void> tapVisible(WidgetTester t, Finder f) async {
+  if (f.evaluate().isEmpty) {
+    await settleUntil(t, () => f.evaluate().isNotEmpty || _hasScrollable());
+  }
   if (f.evaluate().isEmpty) {
     await t.scrollUntilVisible(
       f,

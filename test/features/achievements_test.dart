@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
@@ -62,7 +63,67 @@ PixelBorder _frame(WidgetTester t, String key) =>
             .shape
         as PixelBorder;
 
+/// The colours (ARGB) painted in the TabBar's bottom 6 px, below the middle of
+/// the tab labelled [label], read back from the rendered screen.
+Future<Set<int>> _underTab(WidgetTester t, String label) async {
+  final boundary = t.renderObject<RenderRepaintBoundary>(
+    find
+        .ancestor(
+          of: find.byType(TabBar),
+          matching: find.byType(RepaintBoundary),
+        )
+        .last,
+  );
+  const ratio = 2.0;
+  final image = (await t.runAsync(() => boundary.toImage(pixelRatio: ratio)))!;
+  final bytes = (await t.runAsync(image.toByteData))!;
+  final origin = boundary.localToGlobal(Offset.zero);
+  final bar = t.getRect(find.byType(TabBar));
+  final x = ((t.getCenter(find.text(label)).dx - origin.dx) * ratio).floor();
+  final colours = <int>{};
+  for (var y = bar.bottom - 6; y < bar.bottom; y += 0.5) {
+    final py = ((y - origin.dy) * ratio).floor();
+    final i = (py * image.width + x) * 4;
+    colours.add(
+      Color.fromARGB(
+        bytes.getUint8(i + 3),
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      ).toARGB32(),
+    );
+  }
+  image.dispose();
+  return colours;
+}
+
 void main() {
+  testWidgets('the selected tab has a visible accent underline', (t) async {
+    final db = await openTestDb(t);
+    await pumpPhone(
+      t,
+      const AchievementsScreen(),
+      overrides: appOverrides(db, demoClock()),
+    );
+    final accent = MeskColors.accent.toARGB32();
+    expect(await _underTab(t, 'Genel'), contains(accent));
+    expect(await _underTab(t, 'Yetenekler'), isNot(contains(accent)));
+
+    await t.tap(find.text('Yetenekler'));
+    await t.pumpAndSettle();
+    expect(await _underTab(t, 'Yetenekler'), contains(accent));
+    expect(await _underTab(t, 'Genel'), isNot(contains(accent)));
+    // The indicator is square: a plain bottom border, no rounded M3 pill.
+    final bar = t.widget<TabBar>(find.byType(TabBar));
+    expect(bar.indicatorSize, TabBarIndicatorSize.tab);
+    expect(
+      bar.indicator,
+      const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MeskColors.accent, width: 3)),
+      ),
+    );
+  });
+
   testWidgets('locked vs unlocked badges', (t) async {
     final db = await openTestDb(t);
     await pumpPhone(

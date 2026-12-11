@@ -125,15 +125,15 @@ class _Column extends StatelessWidget {
               maxLines: 1,
             ),
             if (day.isToday)
-              Text(
-                formatDuration(day.doneSeconds),
-                style: MeskType.caption.copyWith(
-                  fontSize: 10,
-                  color: MeskColors.accent,
+              // At large text scales it shrinks to fit the day's column.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  formatDuration(day.doneSeconds),
+                  style: MeskType.label.copyWith(color: MeskColors.accent),
+                  maxLines: 1,
+                  softWrap: false,
                 ),
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
               ),
           ],
         ),

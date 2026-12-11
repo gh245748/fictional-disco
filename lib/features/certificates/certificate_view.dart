@@ -70,7 +70,7 @@ final TextStyle _body = MeskType.body14.copyWith(
   color: MeskColors.ink,
 );
 final TextStyle _dateLabel = MeskType.caption.copyWith(
-  fontSize: 15,
+  fontSize: 16,
   color: MeskColors.ink,
 );
 final TextStyle _dateValue = MeskType.titleItalic.copyWith(
@@ -78,7 +78,7 @@ final TextStyle _dateValue = MeskType.titleItalic.copyWith(
   color: MeskColors.ink,
 );
 final TextStyle _serh = MeskType.caption.copyWith(
-  fontSize: 15,
+  fontSize: 16,
   height: 1,
   color: MeskColors.ink,
 );

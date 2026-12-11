@@ -38,8 +38,6 @@ LocalDay chartStart(ProgressChartData d, ChartRange r) {
   return start.compareTo(d.firstDay) < 0 ? d.firstDay : start;
 }
 
-final TextStyle _small = MeskType.caption.copyWith(fontSize: 13);
-
 /// The skill's progress toward its goal or next certificate (spec §1):
 /// header, range chips, the cumulative chart and its legend, and for a late
 /// goal the daily minutes that still make it with the extend action.
@@ -75,7 +73,7 @@ class ProgressCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(chartLabel(data), style: _small),
+          Text(chartLabel(data), style: MeskType.caption),
           if (big != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -83,7 +81,7 @@ class ProgressCard extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(chartSubLine(data), style: _small),
+            child: Text(chartSubLine(data), style: MeskType.caption),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 6),
@@ -184,7 +182,7 @@ class DailyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Günlük çalışma · son 30 gün', style: _small),
+          const Text('Günlük çalışma · son 30 gün', style: MeskType.caption),
           const SizedBox(height: 8),
           InspectableChart(
             key: const ValueKey('daily-chart'),
@@ -363,7 +361,7 @@ class _Legend extends StatelessWidget {
               size: const Size(14, 10),
               painter: LegendMarkPainter(mark),
             ),
-            Text(label, style: _small),
+            Text(label, style: MeskType.caption),
           ],
         ),
     ],

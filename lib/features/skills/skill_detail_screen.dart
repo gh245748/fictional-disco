@@ -808,13 +808,6 @@ class _SmallButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
-    style: TextButton.styleFrom(
-      minimumSize: const Size(44, 44),
-      foregroundColor: MeskColors.accent,
-      textStyle: MeskPrimaryButton.textStyle,
-    ),
-    child: Text(label),
-  );
+  Widget build(BuildContext context) =>
+      TextButton(onPressed: onPressed, child: Text(label));
 }

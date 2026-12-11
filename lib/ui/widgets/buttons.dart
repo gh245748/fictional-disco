@@ -37,6 +37,7 @@ class MeskPrimaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
           textStyle: textStyle,
           elevation: 0,
+          animationDuration: Duration.zero,
         ).copyWith(
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: WidgetStateProperty.resolveWith(
@@ -104,6 +105,7 @@ class MeskSecondaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
           shape: const PixelBorder(),
           textStyle: MeskPrimaryButton.textStyle,
+          animationDuration: Duration.zero,
         ).copyWith(
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           side: WidgetStateProperty.resolveWith(
@@ -135,6 +137,32 @@ class MeskSecondaryButton extends StatelessWidget {
   }
 }
 
+/// The pixel text-button style: no frame, square, at least 44 px, Pixelify
+/// text in [color] (accent by default). Pressed it inverts at once (a white
+/// fill, black text) instead of Material's pill-shaped overlay. It is also the
+/// theme's [TextButtonThemeData], so a plain [TextButton] looks the same.
+ButtonStyle meskTextButtonStyle({Color? color}) =>
+    TextButton.styleFrom(
+      minimumSize: const Size(44, 44),
+      textStyle: MeskPrimaryButton.textStyle,
+      shape: const PixelBorder(thickness: 0),
+      animationDuration: Duration.zero,
+    ).copyWith(
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.pressed)
+            ? MeskColors.frame
+            : Colors.transparent,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.pressed)
+            ? MeskColors.bg
+            : (s.contains(WidgetState.disabled)
+                  ? MeskColors.faint
+                  : color ?? MeskColors.accent),
+      ),
+    );
+
 /// A text button at least 44 px tall, for dialogs and sheets.
 class MeskTextButton extends StatelessWidget {
   const MeskTextButton(
@@ -151,27 +179,7 @@ class MeskTextButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
-    style:
-        TextButton.styleFrom(
-          minimumSize: const Size(44, 44),
-          foregroundColor: color ?? MeskColors.accent,
-          textStyle: MeskPrimaryButton.textStyle,
-          shape: const PixelBorder(thickness: 0),
-        ).copyWith(
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.pressed)
-                ? MeskColors.frame
-                : Colors.transparent,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.pressed)
-                ? MeskColors.bg
-                : (s.contains(WidgetState.disabled)
-                      ? MeskColors.faint
-                      : color ?? MeskColors.accent),
-          ),
-        ),
+    style: meskTextButtonStyle(color: color),
     child: Text(label),
   );
 }
