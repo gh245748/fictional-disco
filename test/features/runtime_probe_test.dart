@@ -47,25 +47,16 @@ void main() {
   };
 
   group('no Material icon and no small VT323 on any exam screen', () {
-    for (final location in [
-      '/bugun',
-      '/sinav',
-      '/sinav/kurulum',
-      '/sinav/deneme/yeni?tur=tyt',
-      '/sinav/deneme/yeni?tur=ayt',
-      '/sinav/deneme/yeni?tur=brans',
-      '/sinav/deneme/$fixtureExamId',
-      '/sinav/deneme/$fixtureExamId/duzenle',
-      '/sinav/denemeler',
-      '/sinav/soru/yeni',
-    ]) {
-      testWidgets(location, (t) async {
+    for (final e in examRouteAnchors.entries) {
+      testWidgets(e.key, (t) async {
         final db = await openTestDb(t, seed: seedDemoWithExam);
         await pumpMeskApp(t, db, '/bugun');
-        if (location != '/bugun') await pushRoute(t, location);
-        expect(currentLocation(t), location);
-        expect(find.byType(Icon), findsNothing, reason: location);
-        expect(_smallMonoText(t), isEmpty, reason: location);
+        if (e.key != '/bugun') await pushRoute(t, e.key);
+        await settleUntil(t, () => e.value.evaluate().isNotEmpty);
+        expect(currentLocation(t), e.key);
+        expect(e.value, findsWidgets, reason: e.key);
+        expect(find.byType(Icon), findsNothing, reason: e.key);
+        expect(_smallMonoText(t), isEmpty, reason: e.key);
       });
     }
   });

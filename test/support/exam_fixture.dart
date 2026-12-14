@@ -1,3 +1,5 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/domain/day.dart';
@@ -8,6 +10,9 @@ import 'demo_data.dart';
 
 /// Id of the mock exam [seedDemoWithExam] stores.
 const fixtureExamId = 'fx-t1';
+
+/// Id of the branch (brans) mock exam [seedDemoWithExam] stores.
+const fixtureBransId = 'fx-b1';
 
 /// The demo data, with exam mode on (dated, with targets), four TYT / AYT
 /// mock exams, a branch exam and a few question logs: every exam screen has
@@ -38,7 +43,18 @@ Future<void> seedDemoWithExam(MeskDb db) async {
         ],
         createdAt: DateTime.utc(day.year, day.month, day.day, 12),
       );
+  final brans = MockExam(
+    id: fixtureBransId,
+    type: ExamTestType.brans,
+    day: const LocalDay(2026, 11, 12),
+    name: 'Tarih denemesi',
+    sections: const [],
+    course: ExamCourse.tarih,
+    result: const CourseResult(questions: 20, correct: 12, wrong: 4),
+    createdAt: DateTime.utc(2026, 11, 12, 12),
+  );
   final exams = [
+    brans,
     exam(fixtureExamId, const LocalDay(2026, 11, 7), ExamTestType.tyt, 30, 6),
     exam('fx-t2', const LocalDay(2026, 11, 14), ExamTestType.tyt, 32, 4),
     exam('fx-t3', const LocalDay(2026, 11, 20), ExamTestType.tyt, 34, 2),
@@ -61,3 +77,21 @@ Future<void> seedDemoWithExam(MeskDb db) async {
     );
   }
 }
+
+Finder _key(String k) => find.byKey(ValueKey(k));
+
+/// The exam routes the coverage tests open, each with a finder that only
+/// matches once the screen has drawn its content (not a loading body).
+final Map<String, Finder> examRouteAnchors = {
+  '/bugun': _key('exam-today-card'),
+  '/sinav': find.text("YKS'ye 187 gün"),
+  '/sinav/kurulum': _key('exam-save'),
+  '/sinav/deneme/yeni?tur=tyt': _key('deneme-total'),
+  '/sinav/deneme/yeni?tur=ayt': _key('deneme-total'),
+  '/sinav/deneme/yeni?tur=brans': _key('brans-q'),
+  '/sinav/deneme/$fixtureExamId': _key('deneme-edit'),
+  '/sinav/deneme/$fixtureExamId/duzenle': _key('deneme-total'),
+  '/sinav/deneme/$fixtureBransId/duzenle': _key('brans-q'),
+  '/sinav/denemeler': find.text('Deneme fx-t3'),
+  '/sinav/soru/yeni': _key('q-save'),
+};
