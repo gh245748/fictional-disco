@@ -177,4 +177,102 @@ void main() {
       throwsFormatException,
     );
   });
+
+  group('fromJson malformed input throws FormatException', () {
+    final course = {'questions': 5, 'correct': 3, 'wrong': 1};
+    final section = {
+      'sectionId': 'tyt-turkce',
+      'questions': 40,
+      'correct': 30,
+      'wrong': 8,
+    };
+    final exam = tyt().toJson();
+    final settings = const ExamSettings(
+      enabled: true,
+      examDate: LocalDay(2027, 6, 20),
+      links: {ExamCourse.tarih: 's1'},
+    ).toJson();
+    final log = QuestionLog(
+      id: 'q',
+      day: const LocalDay(2026, 12, 14),
+      course: ExamCourse.tarih,
+      solved: 5,
+      correct: 3,
+      createdAt: DateTime.utc(2026, 12, 14),
+    ).toJson();
+
+    void bad(
+      String what,
+      Map<String, Object?> good,
+      void Function(Map<String, Object?>) parse,
+      Map<String, Object?> mutations, {
+      List<String> missing = const [],
+    }) {
+      mutations.forEach((k, v) {
+        test('$what $k=$v', () {
+          final j = Map<String, Object?>.of(good)..[k] = v;
+          expect(() => parse(j), throwsFormatException);
+        });
+      });
+      for (final k in missing) {
+        test('$what missing $k', () {
+          final j = Map<String, Object?>.of(good)..remove(k);
+          expect(() => parse(j), throwsFormatException);
+        });
+      }
+    }
+
+    bad(
+      'course',
+      course,
+      CourseResult.fromJson,
+      {'questions': '5', 'correct': null, 'wrong': 1.5},
+      missing: ['questions', 'correct', 'wrong'],
+    );
+    bad(
+      'section',
+      section,
+      SectionResult.fromJson,
+      {'sectionId': 5, 'questions': 'x', 'split': 'nope'},
+      missing: ['sectionId', 'questions'],
+    );
+    bad(
+      'exam',
+      exam,
+      MockExam.fromJson,
+      {
+        'id': 5,
+        'day': 'garbage',
+        'name': 3,
+        'sections': 'x',
+        'createdAt': 'garbage',
+        'type': 'zzz',
+      },
+      missing: ['id', 'day', 'createdAt', 'type'],
+    );
+    bad('exam day', exam, MockExam.fromJson, {'day': 20261214});
+    bad('exam createdAt', exam, MockExam.fromJson, {'createdAt': 5});
+    bad('settings', settings, ExamSettings.fromJson, {
+      'enabled': 'yes',
+      'examDate': 'garbage',
+      'targetTyt': 'x',
+      'targetAyt': true,
+      'links': {'tarih': 5},
+      'countOverrides': {'a.b': 'x'},
+      'field': 'zzz',
+    });
+    bad(
+      'log',
+      log,
+      QuestionLog.fromJson,
+      {
+        'id': 5,
+        'day': 'garbage',
+        'solved': '5',
+        'entryId': 7,
+        'createdAt': null,
+      },
+      missing: ['id', 'day', 'solved', 'createdAt', 'course'],
+    );
+  });
 }

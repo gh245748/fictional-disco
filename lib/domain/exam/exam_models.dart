@@ -4,14 +4,45 @@ import 'net.dart';
 
 const Object _keep = Object();
 
-DateTime _dt(Object? v) => DateTime.parse(v! as String).toUtc();
-
 int _int(Object? v, String what) {
   if (v is int) return v;
   throw FormatException('Invalid $what', v);
 }
 
-LocalDay? _dayN(Object? v) => v == null ? null : LocalDay.parse(v as String);
+String _str(Object? v, String what) {
+  if (v is String) return v;
+  throw FormatException('Invalid $what', v);
+}
+
+String? _strN(Object? v, String what) => v == null ? null : _str(v, what);
+
+double? _numN(Object? v, String what) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  throw FormatException('Invalid $what', v);
+}
+
+LocalDay _day(Object? v, String what) {
+  try {
+    return LocalDay.parse(_str(v, what));
+  } on FormatException {
+    rethrow;
+  } on Object {
+    throw FormatException('Invalid $what', v);
+  }
+}
+
+LocalDay? _dayN(Object? v, String what) => v == null ? null : _day(v, what);
+
+DateTime _dt(Object? v) {
+  try {
+    return DateTime.parse(_str(v, 'date')).toUtc();
+  } on FormatException {
+    rethrow;
+  } on Object {
+    throw FormatException('Invalid date', v);
+  }
+}
 
 T _enum<T extends Enum>(List<T> values, Object? name, String what) {
   for (final v in values) {
@@ -27,6 +58,18 @@ void _checkCounts(int questions, int correct, int wrong, String what) {
       correct + wrong > questions) {
     throw FormatException('Invalid $what counts', '$correct/$wrong/$questions');
   }
+}
+
+List<Object?> _list(Object? v) {
+  if (v == null) return const [];
+  if (v is List) return v.cast<Object?>();
+  throw FormatException('Invalid list', v);
+}
+
+bool _bool(Object? v) {
+  if (v == null) return false;
+  if (v is bool) return v;
+  throw FormatException('Invalid bool', v);
 }
 
 Map<String, Object?> _map(Object? v, String what) {
@@ -94,7 +137,7 @@ class SectionResult {
       }
     }
     return SectionResult(
-      sectionId: j['sectionId']! as String,
+      sectionId: _str(j['sectionId'], 'sectionId'),
       questions: q,
       correct: c,
       wrong: w,
@@ -146,12 +189,12 @@ class MockExam {
   factory MockExam.fromJson(Map<String, Object?> j) {
     final res = j['result'];
     return MockExam(
-      id: j['id']! as String,
+      id: _str(j['id'], 'id'),
       type: _enum(ExamTestType.values, j['type'], 'exam type'),
-      day: LocalDay.parse(j['day']! as String),
-      name: j['name'] as String?,
+      day: _day(j['day'], 'day'),
+      name: _strN(j['name'], 'name'),
       sections: [
-        for (final s in (j['sections'] as List? ?? const []))
+        for (final s in _list(j['sections']))
           SectionResult.fromJson(_map(s, 'section')),
       ],
       course: j['course'] == null
@@ -199,17 +242,17 @@ class ExamSettings {
   factory ExamSettings.fromJson(Map<String, Object?> j) {
     final links = <ExamCourse, String>{
       for (final e in _map(j['links'] ?? const {}, 'links').entries)
-        _enum(ExamCourse.values, e.key, 'course'): e.value! as String,
+        _enum(ExamCourse.values, e.key, 'course'): _str(e.value, 'skill id'),
     };
     if (links.values.toSet().length != links.length) {
       throw const FormatException('A skill is linked to two courses');
     }
     return ExamSettings(
-      enabled: j['enabled'] as bool? ?? false,
+      enabled: _bool(j['enabled']),
       field: _enum(ExamField.values, j['field'] ?? 'soz', 'field'),
-      examDate: _dayN(j['examDate']),
-      targetTyt: (j['targetTyt'] as num?)?.toDouble(),
-      targetAyt: (j['targetAyt'] as num?)?.toDouble(),
+      examDate: _dayN(j['examDate'], 'examDate'),
+      targetTyt: _numN(j['targetTyt'], 'targetTyt'),
+      targetAyt: _numN(j['targetAyt'], 'targetAyt'),
       links: links,
       countOverrides: {
         for (final e in _map(
@@ -292,12 +335,12 @@ class QuestionLog {
   }
 
   factory QuestionLog.fromJson(Map<String, Object?> j) => QuestionLog(
-    id: j['id']! as String,
-    day: LocalDay.parse(j['day']! as String),
+    id: _str(j['id'], 'id'),
+    day: _day(j['day'], 'day'),
     course: _enum(ExamCourse.values, j['course'], 'course'),
     solved: _int(j['solved'], 'solved'),
     correct: j['correct'] == null ? null : _int(j['correct'], 'correct'),
-    entryId: j['entryId'] as String?,
+    entryId: _strN(j['entryId'], 'entryId'),
     createdAt: _dt(j['createdAt']),
   );
 
