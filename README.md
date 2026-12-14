@@ -29,6 +29,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 - **Pas göstergesi:** Uzun süredir dokunmadığın yeteneklerin yanında listede bir pas halkası belirir; Bugün ekranı da "dinleniyor" diyerek nazikçe hatırlatır. Biraz çalışınca işaret kaybolur; hiçbir şey kaybetmezsin.
 - **Belgeler:** Belli seviyelere varınca belge kazanırsın: Çıraklık Belgesi (Sv. 25), Kalfalık Belgesi (Sv. 50) ve İcazetname (Sv. 99). Belgeyi ekranda görür, istersen paylaşabilirsin.
 - **Bildirimler:** Ayarlar → Bildirimler'de izin durumunu görür, bir deneme bildirimi gönderebilirsin. Android'de zamanlayıcı bildirimleri alarm saati gibi kurulur (zamanlayıcı çalışırken durum çubuğunda alarm simgesi görünür); Samsung telefonlarda zamanında gelmesi için pil ayarlarıyla ilgili ipucu da burada.
+- **Sınav (YKS):** YKS (Sözel) hazırlığı için isteğe bağlı bir mod; Ayarlar'dan açılır ve kapatılır. Kurulumda sınav tarihini ve TYT ile AYT hedef netlerini girersin. Açıkken Bugün ekranının en üstünde "YKS'ye N gün" kartı belirir; karta dokununca Sınav ekranı açılır. **Denemeler:** TYT, AYT ya da branş denemesinin doğru ve yanlışlarını bölüm bölüm girersin; net `doğru − yanlış / 4` ile hesaplanır, kayıtlı denemeler net grafiğinde ve Denemeler listesinde görünür, sınav tarihi belliyse hedefe doğru bir tahmin de çıkar. **Soru sayacı:** Çözdüğün soruları ders ders elle ya da Odak oturum özetinden yazarsın; Sınav ekranı bu haftanın toplamını gösterir. Sınav verileri yedeğe dahildir; sınavdan önceki bir yedeği geri yüklersen sınav verilerin olduğu gibi kalır.
 - **Yedekleme:** Verini tek bir dosyaya yedekler, istediğinde geri yüklersin. Geri yüklemeyi bir kez geri alabilirsin. Kese de yedeğe dahildir; Kese'den önceki bir yedeği geri yüklersen Kese verilerin olduğu gibi kalır.
 
 ## Android'e kurulum
@@ -38,7 +39,7 @@ Meşk, bir beceride harcadığın emeği ve ilerlemeyi takip eden, Türkçe bir 
 3. Telefonda dosyaya dokun. İstenirse "bilinmeyen kaynaklardan yüklemeye izin ver" ayarını aç.
 4. Kur ve uygulamayı aç.
 
-Yeni sürümü (0.6.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
+Yeni sürümü (0.7.0) mevcut uygulamanın üzerine kurarsan **verilerin korunur**; uygulamayı silmene gerek yok. Güncelleme yaparken verilerin ancak yeni APK eskisiyle **aynı anahtarla imzalanmışsa** korunur. Anahtarın nasıl hazırlanacağı için: [docs/kurulum/android-imza.md](docs/kurulum/android-imza.md).
 
 ## iPhone'a kurulum (TestFlight)
 

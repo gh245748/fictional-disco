@@ -5,6 +5,7 @@ import 'package:mesk/app/router.dart';
 import 'package:mesk/ui/theme.dart';
 
 import '../support/app_harness.dart';
+import '../support/exam_fixture.dart';
 
 /// The VT323 runs on screen set below 16 px, as `text (size)`.
 List<String> _smallMonoText(WidgetTester t) {
@@ -44,6 +45,30 @@ void main() {
     '/hesapla?skill=ingilizce',
     '/kese',
   };
+
+  group('no Material icon and no small VT323 on any exam screen', () {
+    for (final location in [
+      '/bugun',
+      '/sinav',
+      '/sinav/kurulum',
+      '/sinav/deneme/yeni?tur=tyt',
+      '/sinav/deneme/yeni?tur=ayt',
+      '/sinav/deneme/yeni?tur=brans',
+      '/sinav/deneme/$fixtureExamId',
+      '/sinav/deneme/$fixtureExamId/duzenle',
+      '/sinav/denemeler',
+      '/sinav/soru/yeni',
+    ]) {
+      testWidgets(location, (t) async {
+        final db = await openTestDb(t, seed: seedDemoWithExam);
+        await pumpMeskApp(t, db, '/bugun');
+        if (location != '/bugun') await pushRoute(t, location);
+        expect(currentLocation(t), location);
+        expect(find.byType(Icon), findsNothing, reason: location);
+        expect(_smallMonoText(t), isEmpty, reason: location);
+      });
+    }
+  });
 
   group('no Material icon and no small VT323 on any screen', () {
     for (final location in [

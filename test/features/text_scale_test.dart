@@ -3,6 +3,7 @@ import 'package:mesk/features/graph/graph_screen.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
+import '../support/exam_fixture.dart';
 import '../support/text_scale.dart';
 
 /// Every screen on a 390 px phone at text scale 1.3: no overflow anywhere
@@ -33,6 +34,30 @@ void main() {
         setTextScale13(t);
         final db = await openTestDb(t);
         await pumpMeskApp(t, db, location);
+        await expectFitsWhileScrolling(t, reason: name);
+      });
+    }
+
+    // The Sınav screens, and Bugün with its countdown card, with exam mode on
+    // and data seeded.
+    for (final (name, location) in [
+      ('today with the exam card', '/bugun'),
+      ('sinav', '/sinav'),
+      ('sinav setup', '/sinav/kurulum'),
+      ('new TYT deneme', '/sinav/deneme/yeni?tur=tyt'),
+      ('new AYT deneme', '/sinav/deneme/yeni?tur=ayt'),
+      ('new branch deneme', '/sinav/deneme/yeni?tur=brans'),
+      ('deneme detail', '/sinav/deneme/$fixtureExamId'),
+      ('deneme edit', '/sinav/deneme/$fixtureExamId/duzenle'),
+      ('denemeler', '/sinav/denemeler'),
+      ('new question log', '/sinav/soru/yeni'),
+    ]) {
+      testWidgets('exam: $name', (t) async {
+        setTextScale13(t);
+        final db = await openTestDb(t, seed: seedDemoWithExam);
+        await pumpMeskApp(t, db, location);
+        // Not bounced to another screen (a missing fixture, say).
+        expect(currentLocation(t), location);
         await expectFitsWhileScrolling(t, reason: name);
       });
     }

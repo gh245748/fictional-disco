@@ -277,15 +277,15 @@ void main() {
       }
     });
 
-    test('this release is 0.6.0 (build 6)', () {
-      expect(appVersion, '0.6.0');
-      expect(appBuild, '6');
+    test('this release is 0.7.0 (build 7)', () {
+      expect(appVersion, '0.7.0');
+      expect(appBuild, '7');
       // The build that ships it carries the same numbers.
       expect(
         File('pubspec.yaml').readAsStringSync(),
-        contains('\nversion: 0.6.0+6\n'),
+        contains('\nversion: 0.7.0+7\n'),
       );
-      expect(File('README.md').readAsStringSync(), contains('(0.6.0)'));
+      expect(File('README.md').readAsStringSync(), contains('(0.7.0)'));
     });
 
     testWidgets('Pomodoro setleri opens the presets page', (t) async {
