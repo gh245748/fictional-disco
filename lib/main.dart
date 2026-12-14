@@ -41,11 +41,12 @@ Future<void> main() async {
   // Exported backups copied for sharing are not needed after the share.
   await deleteStaleExports();
   final clock = SystemClock();
-  // Tapping a notification opens Odak. The container exists only after the
-  // service is built, hence the nullable reference (a tap before it exists is ignored).
+  // Tapping a notification opens the route in its payload (Odak for the
+  // timer). The container exists only after the service is built, hence the
+  // nullable reference (a tap before it exists is ignored).
   ProviderContainer? container;
   final notifications = await createLocalNotificationService(
-    onOpenFocus: () => container?.read(routerProvider).go(focusRoute),
+    onOpenRoute: (route) => container?.read(routerProvider).go(route),
   );
   final ready = container = ProviderContainer(
     overrides: [
@@ -56,7 +57,6 @@ Future<void> main() async {
     ],
   );
   runApp(UncontrolledProviderScope(container: ready, child: const MeskApp()));
-  if (await notifications.launched()) {
-    ready.read(routerProvider).go(focusRoute);
-  }
+  final launchRoute = await notifications.launched();
+  if (launchRoute != null) ready.read(routerProvider).go(launchRoute);
 }

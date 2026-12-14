@@ -566,6 +566,125 @@ void main() {
     });
   });
 
+  group('review reminder rows', () {
+    Future<MeskDb> seeded(WidgetTester t, ExamSettings? settings) => openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        if (settings != null) await ExamMetaRepo(db).putSettings(settings);
+      },
+    );
+
+    Future<ExamSettings> stored(WidgetTester t, MeskDb db) async =>
+        (await _db<ExamSettings?>(t, () => ExamMetaRepo(db).settings()))!;
+
+    testWidgets('the switch saves reviewRemindersOn', (t) async {
+      final db = await seeded(t, ExamSettings(enabled: true));
+      await _pump(t, db);
+      await _tap(t, find.byKey(const ValueKey('switch-review-reminder')));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pumpAndSettle();
+      expect((await stored(t, db)).reviewRemindersOn, isFalse);
+    });
+
+    testWidgets('turning it on asks for the permission when missing', (
+      t,
+    ) async {
+      final db = await seeded(
+        t,
+        ExamSettings(enabled: true, reviewRemindersOn: false),
+      );
+      final fake = FakeNotificationService(permissionGranted: false)
+        ..currentStatus = const NotificationStatus(
+          available: true,
+          notificationsEnabled: false,
+          exactAlarmsAllowed: true,
+        );
+      await _pump(t, db, notifications: fake);
+      await _tap(t, find.byKey(const ValueKey('switch-review-reminder')));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pumpAndSettle();
+      expect((await stored(t, db)).reviewRemindersOn, isTrue);
+      expect(fake.calls, contains('requestPermission'));
+    });
+
+    testWidgets('the time row shows 20:00 and saves the picked time', (
+      t,
+    ) async {
+      final db = await seeded(t, ExamSettings(enabled: true));
+      await _pump(t, db);
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('review-time')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-time')),
+          matching: find.text('20:00'),
+        ),
+        findsOneWidget,
+      );
+      await _tap(t, find.byKey(const ValueKey('review-time')));
+      await t.tap(find.byIcon(Icons.keyboard_outlined));
+      await t.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await t.enterText(fields.at(0), '07');
+      await t.enterText(fields.at(1), '30');
+      await t.tap(find.text('Tamam'));
+      await t.pumpAndSettle();
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pumpAndSettle();
+      expect((await stored(t, db)).reviewReminderMinute, 450);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-time')),
+          matching: find.text('07:30'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final (name, settings) in [
+      ('exam mode is off', ExamSettings(reviewRemindersOn: true)),
+      ('there is no exam setup', null),
+    ]) {
+      testWidgets('the rows are disabled when $name', (t) async {
+        final db = await seeded(t, settings);
+        await _pump(t, db);
+        await _tap(t, find.byKey(const ValueKey('review-time')));
+        expect(find.byType(TimePickerDialog), findsNothing);
+        await _tap(t, find.byKey(const ValueKey('switch-review-reminder')));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pumpAndSettle();
+        expect(
+          (await _db<ExamSettings?>(
+            t,
+            () => ExamMetaRepo(db).settings(),
+          ))?.reviewRemindersOn,
+          settings?.reviewRemindersOn,
+        );
+        final opacity = t.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byKey(const ValueKey('review-time')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(opacity.opacity, lessThan(1));
+      });
+    }
+  });
+
   group('rates', () {
     testWidgets('bonus rate change applies only to new entries', (t) async {
       final db = await openTestDb(t);

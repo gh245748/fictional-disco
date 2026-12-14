@@ -360,6 +360,67 @@ void main() {
     expect(plugin.alerts.toSet(), {(true, true)});
   });
 
+  group('review reminders', () {
+    PlannedNotification at(int id, DateTime local) => PlannedNotification(
+      id: id,
+      atUtc: local.toUtc(),
+      title: 'Tekrar',
+      body: 'Bugün 1 tekrar var.',
+    );
+
+    test(
+      'the service cancels its id range and schedules what is ahead',
+      () async {
+        final plugin = RecordingPlugin()
+          ..pending = [1399, 1400, 1405, 1413, 1414, 2000, 2001, 1100];
+        final service = LocalNotificationService(
+          plugin,
+          now: () => DateTime(2026, 11, 23, 12).toUtc(),
+        );
+        await service.scheduleReviewReminders(
+          [
+            at(1400, DateTime(2026, 11, 23, 8)), // Past: skipped.
+            at(1401, DateTime(2026, 11, 24, 20)),
+            at(1402, DateTime(2026, 11, 25, 20)),
+          ],
+          sound: false,
+          vibration: true,
+        );
+        expect(plugin.cancelled, [1400, 1405, 1413]);
+        expect(plugin.scheduled.map((n) => n.id), [1401, 1402]);
+        expect(plugin.channels.toSet(), {NotificationChannel.reviews});
+        expect(plugin.alerts.toSet(), {(false, true)});
+      },
+    );
+
+    test('an empty plan only cancels', () async {
+      final plugin = RecordingPlugin()..pending = [1400, 1401, 2000];
+      await LocalNotificationService(plugin).scheduleReviewReminders(const []);
+      expect(plugin.cancelled, [1400, 1401]);
+      expect(plugin.scheduled, isEmpty);
+    });
+
+    test('habit reminders leave the review ids alone', () async {
+      final plugin = RecordingPlugin()..pending = [1400, 1413, 2000];
+      await LocalNotificationService(
+        plugin,
+        now: () => DateTime.utc(2026, 11, 1),
+      ).scheduleHabitReminders(
+        [habit('Su', const DailySchedule())],
+        today,
+        data(),
+      );
+      expect(plugin.cancelled, [2000]);
+    });
+
+    test('payloads: reviews open the notebook, anything else Odak', () {
+      expect(routeForPayload(reviewsRoute), '/sinav/yanlislar');
+      expect(routeForPayload(focusRoute), '/odak');
+      expect(routeForPayload(null), '/odak');
+      expect(routeForPayload('/bilinmeyen'), '/odak');
+    });
+  });
+
   test('uses inexact scheduling when exact alarms are not permitted', () async {
     final plugin = RecordingPlugin()..exactAllowed = false;
     final service = LocalNotificationService(plugin);

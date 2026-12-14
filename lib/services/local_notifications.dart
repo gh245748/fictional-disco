@@ -17,8 +17,16 @@ import 'notifications.dart';
 /// Route the Odak screen lives at; tapping any timer notification opens it.
 const focusRoute = '/odak';
 
+/// Route a review reminder opens: the yanlış defteri list.
+const reviewsRoute = '/sinav/yanlislar';
+
+/// Route a notification payload leads to; no or an unknown payload is the
+/// timer's Odak screen, as before payloads existed.
+String routeForPayload(String? payload) =>
+    payload == reviewsRoute ? reviewsRoute : focusRoute;
+
 /// Id ranges: 1000-1099 timer phases, 1100 ongoing, 1200 free-mode warning,
-/// 1300 test notification, 2000+ habit reminders.
+/// 1300 test notification, 1400-1413 review reminders, 2000+ habit reminders.
 const timerPhaseIdBase = 1000;
 const timerPhaseIdCount = 100;
 const ongoingTimerId = 1100;
@@ -26,6 +34,11 @@ const freeWarningId = 1200;
 const testNotificationId = 1300;
 const testNotificationDelay = Duration(seconds: 10);
 const habitReminderIdBase = 2000;
+
+/// One review reminder per day for the next [reviewReminderDays] days, with
+/// ids [reviewReminderIdBase] + day offset.
+const reviewReminderIdBase = 1400;
+const reviewReminderDays = 14;
 
 /// The accent of the app, used to tint the status-bar icon.
 const _notificationColor = MeskColors.accent;
@@ -152,7 +165,7 @@ List<PlannedNotification> planHabitReminders(
 }
 
 /// Android channels (iOS ignores them).
-enum NotificationChannel { timer, ongoing, habits }
+enum NotificationChannel { timer, ongoing, habits, reviews }
 
 /// How Android wakes up for a notification. Timer phase ends use alarm-clock
 /// alarms (exempt from Doze limits and most OEM battery savers, as clock
@@ -464,6 +477,30 @@ class LocalNotificationService implements NotificationService {
     }
   }
 
+  @override
+  Future<void> scheduleReviewReminders(
+    List<PlannedNotification> plan, {
+    bool sound = true,
+    bool vibration = true,
+  }) async {
+    await _cancelRange(
+      reviewReminderIdBase,
+      reviewReminderIdBase + reviewReminderDays,
+    );
+    final exact = await _safe(_plugin.canScheduleExact, false);
+    final now = _now().toUtc();
+    for (final n in plan) {
+      if (!n.atUtc.isAfter(now)) continue;
+      await _scheduleWithFallback(
+        n,
+        channel: NotificationChannel.reviews,
+        exact: exact,
+        sound: sound,
+        vibration: vibration,
+      );
+    }
+  }
+
   /// Cancels every pending id in [from, to) but those in [keep].
   Future<void> _cancelRange(
     int from,
@@ -531,6 +568,13 @@ class NoopNotificationService implements NotificationService {
     bool sound = true,
     bool vibration = true,
   }) async {}
+
+  @override
+  Future<void> scheduleReviewReminders(
+    List<PlannedNotification> plan, {
+    bool sound = true,
+    bool vibration = true,
+  }) async {}
 }
 
 /// Adapter over `flutter_local_notifications`.
@@ -545,7 +589,7 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   /// Initialises the plugin and the time zone database. Throws on failure;
   /// [createLocalNotificationService] turns that into a no-op service.
   static Future<FlutterNotificationsPlugin> initialize({
-    required void Function() onOpenFocus,
+    required void Function(String route) onOpenRoute,
   }) async {
     tzdata.initializeTimeZones();
     try {
@@ -568,15 +612,18 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           defaultPresentSound: true,
         ),
       ),
-      onDidReceiveNotificationResponse: (_) => onOpenFocus(),
+      onDidReceiveNotificationResponse: (r) =>
+          onOpenRoute(routeForPayload(r.payload)),
     );
     return FlutterNotificationsPlugin(plugin);
   }
 
-  /// Whether a notification started the app from a terminated state.
-  Future<bool> launchedFromNotification() async {
+  /// The route of the notification that started the app from a terminated
+  /// state, or null when none did.
+  Future<String?> launchedFromNotification() async {
     final details = await _plugin.getNotificationAppLaunchDetails();
-    return details?.didNotificationLaunchApp ?? false;
+    if (details?.didNotificationLaunchApp != true) return null;
+    return routeForPayload(details?.notificationResponse?.payload);
   }
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
@@ -706,6 +753,24 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
           enableVibration: vibration,
           color: _notificationColor,
         );
+      case NotificationChannel.reviews:
+        final suffix = _alertSuffix(sound: sound, vibration: vibration);
+        final name = switch ((sound, vibration)) {
+          (true, true) => 'Tekrarlar',
+          (true, false) => 'Tekrarlar (yalnızca ses)',
+          (false, true) => 'Tekrarlar (yalnızca titreşim)',
+          (false, false) => 'Tekrarlar (sessiz)',
+        };
+        return AndroidNotificationDetails(
+          'reviews_$suffix',
+          name,
+          channelDescription: 'Yanlış defteri tekrar hatırlatmaları',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          playSound: sound,
+          enableVibration: vibration,
+          color: _notificationColor,
+        );
     }
   }
 
@@ -734,7 +799,11 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
         ),
       ),
       androidScheduleMode: androidScheduleMode(channel, exact: exact),
-      payload: isTimer ? focusRoute : null,
+      payload: switch (channel) {
+        NotificationChannel.timer || NotificationChannel.ongoing => focusRoute,
+        NotificationChannel.reviews => reviewsRoute,
+        NotificationChannel.habits => null,
+      },
     );
   }
 
@@ -791,13 +860,16 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
 }
 
 /// Builds the real service, or a no-op one if the plugin cannot start.
-/// [onOpenFocus] runs when a notification is tapped while the app is alive;
-/// the returned `launchedFromNotification` answers for a cold start.
-Future<({NotificationService service, Future<bool> Function() launched})>
-createLocalNotificationService({required void Function() onOpenFocus}) async {
+/// [onOpenRoute] runs with the route a tapped notification leads to while
+/// the app is alive; the returned `launched` answers for a cold start with
+/// that route, or null when no notification started the app.
+Future<({NotificationService service, Future<String?> Function() launched})>
+createLocalNotificationService({
+  required void Function(String route) onOpenRoute,
+}) async {
   try {
     final plugin = await FlutterNotificationsPlugin.initialize(
-      onOpenFocus: onOpenFocus,
+      onOpenRoute: onOpenRoute,
     );
     return (
       service: LocalNotificationService(plugin),
@@ -805,7 +877,7 @@ createLocalNotificationService({required void Function() onOpenFocus}) async {
         try {
           return await plugin.launchedFromNotification();
         } on Object {
-          return false;
+          return null;
         }
       },
     );
@@ -813,7 +885,7 @@ createLocalNotificationService({required void Function() onOpenFocus}) async {
     debugPrint('Notifications unavailable: $e');
     return (
       service: const NoopNotificationService(),
-      launched: () async => false,
+      launched: () async => null,
     );
   }
 }

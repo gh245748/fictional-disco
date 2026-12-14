@@ -5,6 +5,7 @@ import '../features/celebrations/celebration_host.dart';
 import '../features/focus/timer_controller.dart';
 import '../features/habits/habits_controller.dart';
 import '../features/kese/kese_controller.dart';
+import '../features/sinav/review_reminders.dart';
 import '../ui/theme.dart';
 import 'providers.dart';
 import 'router.dart';
@@ -29,6 +30,7 @@ class _MeskAppState extends ConsumerState<MeskApp> {
     // Habit reminders are re-planned at launch; the plan only covers a few
     // days ahead.
     _rescheduleHabits();
+    _rescheduleReviews();
     _materializeRecurring();
   }
 
@@ -40,6 +42,7 @@ class _MeskAppState extends ConsumerState<MeskApp> {
 
   Future<void> _resumed() async {
     _rescheduleHabits();
+    _rescheduleReviews();
     _materializeRecurring();
     _refreshNotificationStatus();
     await _timerResumed();
@@ -57,6 +60,11 @@ class _MeskAppState extends ConsumerState<MeskApp> {
   /// notification errors).
   void _rescheduleHabits() {
     ref.read(habitsControllerProvider).rescheduleReminders();
+  }
+
+  /// Re-plans the review reminders (best effort, like the habit ones).
+  void _rescheduleReviews() {
+    ref.read(reviewRemindersProvider).reschedule();
   }
 
   /// Creates the recurring Kese payments that fell due while the app was
@@ -83,6 +91,9 @@ class _MeskAppState extends ConsumerState<MeskApp> {
   Widget build(BuildContext context) {
     // Loads the stored timer at launch and keeps it alive on every tab.
     ref.listen(timerControllerProvider, (_, _) {});
+    // The review reminders follow the exam settings and the mistakes.
+    ref.listen(examSettingsProvider, (_, _) => _rescheduleReviews());
+    ref.listen(mistakesProvider, (_, _) => _rescheduleReviews());
     // Wait for the settings so the first route already honours onboarding.
     final ready = ref.watch(
       settingsProvider.select((s) => s.hasValue || s.hasError),

@@ -159,7 +159,17 @@ void main() {
       expect(s.targetTyt, 85.5);
       expect(s.targetAyt, 60.25);
       expect(currentLocation(t), '/ayarlar');
-      expect(t.widget<PixelSwitch>(find.byType(PixelSwitch)).value, isTrue);
+      expect(
+        t
+            .widget<PixelSwitch>(
+              find.descendant(
+                of: _key('switch-exam'),
+                matching: find.byType(PixelSwitch),
+              ),
+            )
+            .value,
+        isTrue,
+      );
     });
 
     testWidgets('opened from the row, saving keeps the switch as it was', (

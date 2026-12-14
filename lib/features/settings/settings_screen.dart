@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../data/backup.dart';
 import '../../data/exam_repos.dart';
 import '../../data/kv_repo.dart';
+import '../../domain/exam/exam_models.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../domain/timer_machine.dart';
@@ -18,6 +19,7 @@ import '../../ui/widgets/pixel_switch.dart';
 import '../celebrations/celebration_host.dart';
 import '../focus/timer_controller.dart';
 import '../habits/habits_controller.dart';
+import '../sinav/review_reminders.dart';
 import 'backup_actions.dart';
 import 'kese_settings.dart';
 import 'testflight_reminder.dart';
@@ -79,6 +81,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _updateAlerts(AppSettings Function(AppSettings s) change) async {
     await _update(change);
     await ref.read(habitsControllerProvider).rescheduleReminders();
+    await ref.read(reviewRemindersProvider).reschedule();
   }
 
   Future<void> _setDayStart(int hour) => _guard(() async {
@@ -88,6 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final habits = ref.read(habitsControllerProvider);
     await runAndCelebrate(ref, ref.read(pipelineProvider).afterHabitChange);
     await habits.rescheduleReminders();
+    await ref.read(reviewRemindersProvider).reschedule();
   }, 'Kaydedilemedi, tekrar dene.');
 
   Future<void> _fixNotifications() => _guard(
@@ -287,6 +291,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await repo.putSettings(current.copyWith(enabled: on));
   }
 
+  /// Saves [change] on the exam settings, if they exist. The review
+  /// reminders follow through the listener in the app shell.
+  Future<void> _updateExam(ExamSettings Function(ExamSettings s) change) =>
+      _guard(() async {
+        final repo = ExamMetaRepo(ref.read(dbProvider));
+        final current = await repo.settings();
+        if (current != null) await repo.putSettings(change(current));
+      }, 'Kaydedilemedi, tekrar dene.');
+
+  /// Turning the reminder on asks for the notification permission when it
+  /// is missing, as the status row's fix does.
+  Future<void> _setReviewReminder(bool on) async {
+    await _updateExam((s) => s.copyWith(reviewRemindersOn: on));
+    if (!on) return;
+    final status = ref.read(notificationStatusProvider);
+    if (status.value?.notificationsEnabled == false) {
+      await _guard(
+        ref.read(notificationStatusProvider.notifier).fix,
+        'Bildirim ayarı açılamadı.',
+      );
+    }
+  }
+
+  Future<void> _pickReviewTime(int minute) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
+    );
+    if (picked == null || !mounted) return;
+    await _updateExam(
+      (s) => s.copyWith(reviewReminderMinute: picked.hour * 60 + picked.minute),
+    );
+  }
+
+  static String _clock(int minute) =>
+      '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minute % 60).toString().padLeft(2, '0')}';
+
   Future<void> _showError(String message) {
     if (!mounted) return Future.value();
     return showDialog<void>(
@@ -299,6 +341,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         actions: [
           MeskTextButton('Tamam', onPressed: () => Navigator.pop(context)),
+        ],
+      ),
+    );
+  }
+
+  /// The review reminder rows; dimmed and inert while exam mode is off.
+  Widget _reviewRows() {
+    final exam = ref.watch(examSettingsProvider).value;
+    final enabled = exam != null && exam.enabled;
+    final minute = exam?.reviewReminderMinute ?? defaultReviewReminderMinute;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PixelSwitchTile(
+              key: const ValueKey('switch-review-reminder'),
+              title: const Text('Tekrar hatırlatması', style: MeskType.body15),
+              value: exam?.reviewRemindersOn ?? true,
+              onChanged: enabled ? _setReviewReminder : null,
+            ),
+          ),
+          const Divider(),
+          InkWell(
+            key: const ValueKey('review-time'),
+            onTap: enabled ? () => _pickReviewTime(minute) : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Hatırlatma saati', style: MeskType.body15),
+                    ),
+                    Text(_clock(minute), style: MeskType.body15),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -467,6 +554,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/sinav/kurulum'),
                         child: const _NavRow('Kurulum'),
                       ),
+                      const Divider(),
+                      _reviewRows(),
                     ],
                   ),
                 ),

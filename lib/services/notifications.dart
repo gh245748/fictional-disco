@@ -2,6 +2,7 @@ import '../domain/day.dart';
 import '../domain/habits.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
+import 'local_notifications.dart' show PlannedNotification;
 
 /// What the OS currently allows. A timer notification that is not allowed or
 /// not exact may never show, or show minutes late.
@@ -88,6 +89,13 @@ abstract class NotificationService {
     bool sound = true,
     bool vibration = true,
   });
+
+  /// Replaces the pending review reminders (ids 1400..1413) with [plan].
+  Future<void> scheduleReviewReminders(
+    List<PlannedNotification> plan, {
+    bool sound = true,
+    bool vibration = true,
+  });
 }
 
 /// Records every call by name; [requestPermission] answers
@@ -99,6 +107,9 @@ class FakeNotificationService implements NotificationService {
   bool testResult = true;
   NotificationStatus currentStatus = NotificationStatus.healthy;
   final List<String> calls = [];
+
+  /// The plan of the last [scheduleReviewReminders] call.
+  List<PlannedNotification>? lastReviewPlan;
 
   @override
   Future<NotificationStatus> status({
@@ -167,5 +178,15 @@ class FakeNotificationService implements NotificationService {
     bool vibration = true,
   }) async {
     calls.add('scheduleHabitReminders');
+  }
+
+  @override
+  Future<void> scheduleReviewReminders(
+    List<PlannedNotification> plan, {
+    bool sound = true,
+    bool vibration = true,
+  }) async {
+    calls.add('scheduleReviewReminders');
+    lastReviewPlan = plan;
   }
 }
