@@ -5,6 +5,9 @@ import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/exam/exam_models.dart';
 import 'package:mesk/domain/exam/exam_template.dart';
+import 'package:mesk/domain/exam/mistakes.dart';
+import 'package:mesk/domain/exam/topic_models.dart';
+import 'package:mesk/features/sinav/mistakes_controller.dart';
 
 import 'demo_data.dart';
 
@@ -13,6 +16,12 @@ const fixtureExamId = 'fx-t1';
 
 /// Id of the branch (brans) mock exam [seedDemoWithExam] stores.
 const fixtureBransId = 'fx-b1';
+
+/// Id of the mistake due today that [seedDemoWithExam] stores.
+const fixtureMistakeId = 'fx-m1';
+
+/// Name of the custom Tarih topic [seedDemoWithExam] stores.
+const fixtureTopicName = 'Kurtuluş Savaşı Cepheleri';
 
 /// The demo data, with exam mode on (dated, with targets), four TYT / AYT
 /// mock exams, a branch exam and a few question logs: every exam screen has
@@ -76,6 +85,44 @@ Future<void> seedDemoWithExam(MeskDb db) async {
       ),
     );
   }
+
+  // Topic edits through the controller; the demo day is 2026-11-21.
+  final topics = MistakesController(db, demoClock());
+  await topics.setTopicStatus('tarih.7', ExamCourse.tarih, TopicStatus.oturdu);
+  await topics.setTopicStatus(
+    'tarih.8',
+    ExamCourse.tarih,
+    TopicStatus.tekrarLazim,
+  );
+  await topics.setTopicStatus(
+    'edebiyat.3',
+    ExamCourse.edebiyat,
+    TopicStatus.calisildi,
+  );
+  await topics.addCustomTopic(ExamCourse.tarih, fixtureTopicName);
+  // One mistake due today, one overdue, one due tomorrow.
+  Mistake mistake(String id, LocalDay created, String note, String? topic) =>
+      Mistake.create(
+        id: id,
+        course: ExamCourse.tarih,
+        topicId: topic,
+        note: note,
+        source: MistakeSource.kitap,
+        createdAt: DateTime.utc(created.year, created.month, created.day, 12),
+        today: created,
+      );
+  for (final m in [
+    mistake(
+      fixtureMistakeId,
+      const LocalDay(2026, 11, 20),
+      'Tanzimat',
+      'tarih.8',
+    ),
+    mistake('fx-m2', const LocalDay(2026, 11, 15), 'Lozan maddeleri', null),
+    mistake('fx-m3', const LocalDay(2026, 11, 21), 'Mondros tarihi', 'tarih.7'),
+  ]) {
+    await MistakesRepo(db).put(m);
+  }
 }
 
 Finder _key(String k) => find.byKey(ValueKey(k));
@@ -94,4 +141,9 @@ final Map<String, Finder> examRouteAnchors = {
   '/sinav/deneme/$fixtureBransId/duzenle': _key('brans-q'),
   '/sinav/denemeler': find.text('Deneme fx-t3'),
   '/sinav/soru/yeni': _key('q-save'),
+  '/sinav/konular': _key('konu-total'),
+  '/sinav/konular/tarih': _key('konu-tarih.1'),
+  '/sinav/yanlislar': _key('mistake-$fixtureMistakeId'),
+  '/sinav/yanlis/yeni': _key('y-save'),
+  '/sinav/yanlis/$fixtureMistakeId': _key('y-delete'),
 };

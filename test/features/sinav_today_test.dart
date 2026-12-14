@@ -5,6 +5,7 @@ import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/exam/exam_models.dart';
 import 'package:mesk/domain/exam/exam_template.dart';
+import 'package:mesk/domain/exam/mistakes.dart';
 import 'package:mesk/features/sinav/exam_today_card.dart';
 import 'package:mesk/features/today/today_screen.dart';
 
@@ -121,6 +122,64 @@ void main() {
     // First in Bugün's list: above the week goal.
     final cardTop = t.getTopLeft(_card).dy;
     expect(cardTop, lessThan(t.getTopLeft(find.text('İngilizce').first).dy));
+  });
+
+  group('due reviews', () {
+    Mistake due(String id, LocalDay created) => Mistake.create(
+      id: id,
+      course: ExamCourse.tarih,
+      note: 'Not $id',
+      source: MistakeSource.kitap,
+      createdAt: DateTime.utc(created.year, created.month, created.day, 12),
+      today: created,
+    );
+
+    Future<void> Function(MeskDb) withMistakes(
+      ExamSettings s,
+      List<Mistake> ms,
+    ) => (db) async {
+      await _seed(s)(db);
+      for (final m in ms) {
+        await MistakesRepo(db).put(m);
+      }
+    };
+
+    testWidgets('card shows due reviews', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: withMistakes(_full, [
+          due('a', const LocalDay(2026, 11, 20)), // due today
+          due('b', const LocalDay(2026, 11, 10)), // overdue
+          due('c', _today), // due tomorrow
+        ]),
+      );
+      await _open(t, db);
+      expect(_inCard(find.text('2 tekrar bekliyor')), findsOneWidget);
+      final line = t.getTopLeft(find.text('2 tekrar bekliyor')).dy;
+      expect(line, greaterThan(t.getTopLeft(find.text("YKS'YE 187 GÜN")).dy));
+    });
+
+    testWidgets('no line without due reviews', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: withMistakes(_full, [due('c', _today)]),
+      );
+      await _open(t, db);
+      expect(find.textContaining('tekrar bekliyor'), findsNothing);
+    });
+
+    testWidgets('exam mode off hides the card', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: withMistakes(_full.copyWith(enabled: false), [
+          due('a', const LocalDay(2026, 11, 20)),
+        ]),
+      );
+      await pumpMeskApp(t, db, '/bugun');
+      await t.pumpAndSettle();
+      expect(_card, findsNothing);
+      expect(find.textContaining('tekrar bekliyor'), findsNothing);
+    });
   });
 
   testWidgets('card is the first item of the list', (t) async {

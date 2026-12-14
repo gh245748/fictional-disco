@@ -43,6 +43,7 @@ class ExamTodayCard extends ConsumerWidget {
     final exams = ref.watch(mockExamsProvider).value;
     final logs = ref.watch(questionLogsProvider).value;
     final today = ref.watch(todayProvider).value;
+    final due = ref.watch(dueMistakesProvider).length;
     if (settings == null ||
         !settings.enabled ||
         exams == null ||
@@ -76,6 +77,8 @@ class ExamTodayCard extends ConsumerWidget {
                   const MeskLabel('YKS bugün')
                 else
                   const Text('Sınav bitti', style: MeskType.body15),
+                if (due > 0)
+                  Text('$due tekrar bekliyor', style: MeskType.body14),
                 if (questions.solved > 0)
                   Text(
                     'Bugün ${questions.solved} soru'

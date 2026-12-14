@@ -27,8 +27,8 @@ import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 
 /// Shown in "Hakkında"; keep in step with `version:` in pubspec.yaml.
-const String appVersion = '0.7.0';
-const String appBuild = '7';
+const String appVersion = '0.8.0';
+const String appBuild = '8';
 
 /// Largest bonus rate the slider offers, in percent.
 const int maxBonusPercent = 25;
