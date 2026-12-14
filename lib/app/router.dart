@@ -28,6 +28,8 @@ import '../domain/exam/exam_template.dart';
 import '../features/sinav/deneme_detail_screen.dart';
 import '../features/sinav/deneme_form_screen.dart';
 import '../features/sinav/deneme_list_screen.dart';
+import '../features/sinav/konu_detay_screen.dart';
+import '../features/sinav/konular_screen.dart';
 import '../features/sinav/question_form_screen.dart';
 import '../features/sinav/setup_screen.dart';
 import '../features/sinav/sinav_screen.dart';
@@ -274,6 +276,13 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/sinav/denemeler',
         builder: (_, _) => const DenemeListScreen(),
+      ),
+      // `:ders` is an `ExamCourse.name`.
+      GoRoute(path: '/sinav/konular', builder: (_, _) => const KonularScreen()),
+      GoRoute(
+        path: '/sinav/konular/:ders',
+        builder: (_, state) =>
+            KonuDetayScreen(ders: state.pathParameters['ders']!),
       ),
       GoRoute(
         path: '/ayarlar',

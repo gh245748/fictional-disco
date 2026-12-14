@@ -412,8 +412,9 @@ void main() {
       await _open(t, db, '/sinav');
       expect(find.text('Bugün 85 soru · %78'), findsOneWidget);
       expect(find.text('Bu hafta'), findsOneWidget);
-      // Once among today's logs, once in the week.
-      expect(find.text('Tarih'), findsNWidgets(2));
+      // Once among today's logs, once in the week, once in Konular (one of
+      // the three weakest courses while no topic is touched).
+      expect(find.text('Tarih'), findsNWidgets(3));
       expect(find.text('120 soru'), findsOneWidget);
       expect(find.text('%80'), findsOneWidget);
       expect(find.text('Felsefe'), findsNWidgets(2));
@@ -433,7 +434,7 @@ void main() {
       );
       await _open(t, db, '/sinav');
       expect(find.text('Bugün 40 soru'), findsOneWidget);
-      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining('soru · %'), findsNothing);
     });
 
     testWidgets('no questions today', (t) async {
@@ -646,7 +647,7 @@ void main() {
         t,
         const SinavScreen(),
         overrides: appOverrides(db, demoClock()),
-        height: 1560,
+        height: 2000,
       );
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),

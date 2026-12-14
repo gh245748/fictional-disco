@@ -9,6 +9,7 @@ import '../../domain/exam/exam_models.dart';
 import '../../domain/exam/exam_stats.dart';
 import '../../domain/exam/exam_template.dart';
 import '../../domain/exam/net.dart';
+import '../../domain/exam/topic_models.dart';
 import '../../domain/format.dart';
 import '../../ui/pixel/pixel_border.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
@@ -18,6 +19,7 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/mode_switch.dart';
 import '../kese/money_entry_sheet.dart' show confirmKeseRemoval;
+import 'coverage_bar.dart';
 import 'deneme_list_screen.dart';
 import 'net_chart_painter.dart';
 
@@ -46,6 +48,7 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
     final exams = ref.watch(mockExamsProvider);
     final logs = ref.watch(questionLogsProvider);
     final today = ref.watch(todayProvider);
+    final topics = ref.watch(topicStatesProvider);
     final ready =
         settings.hasValue && exams.hasValue && logs.hasValue && today.hasValue;
     // The last three of any type, branş too: they are not on the chart.
@@ -111,6 +114,12 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
                 const MeskLabel('Sorular'),
                 const SizedBox(height: 8),
                 _Sorular(logs: logs.value!, today: today.value!),
+                if (topics.hasValue) ...[
+                  const SizedBox(height: 24),
+                  const MeskLabel('Konular'),
+                  const SizedBox(height: 8),
+                  _Konular(states: topics.value!),
+                ],
               ],
             ),
     );
@@ -403,4 +412,38 @@ class _Sorular extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The topic coverage: the total and the three weakest courses.
+class _Konular extends StatelessWidget {
+  const _Konular({required this.states});
+
+  final Map<String, TopicState> states;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      CoverageRow(
+        key: const ValueKey('konu-total'),
+        label: 'Toplam',
+        coverage: totalCoverage(states),
+      ),
+      for (final e in weakestCourses(states, 3))
+        CoverageRow(
+          key: ValueKey('konu-weak-${e.key.name}'),
+          label: e.key.label,
+          coverage: e.value,
+        ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: MeskSecondaryButton(
+          key: const ValueKey('konular-all'),
+          label: 'Tüm konular',
+          onPressed: () => context.push('/sinav/konular'),
+        ),
+      ),
+    ],
+  );
 }
