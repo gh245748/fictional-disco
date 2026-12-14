@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sembast/sembast.dart';
 
 import '../domain/day.dart';
+import '../domain/exam/exam_models.dart';
 import '../domain/finance/money.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
@@ -43,6 +44,9 @@ final Map<String, StoreRef<String, Object?>> _stores = {
   'moneyGoals': MeskDb.moneyGoals.cast<String, Object?>(),
   'teraziItems': MeskDb.teraziItems.cast<String, Object?>(),
   'moneyMeta': MeskDb.moneyMeta.cast<String, Object?>(),
+  'examMeta': MeskDb.examMeta.cast<String, Object?>(),
+  'mockExams': MeskDb.mockExams.cast<String, Object?>(),
+  'questionLogs': MeskDb.questionLogs.cast<String, Object?>(),
 };
 
 /// The Kese stores. A backup holding none of them (one made before Kese)
@@ -55,8 +59,13 @@ const Set<String> _moneyStores = {
   'moneyMeta',
 };
 
+/// The Sınav stores, with the same rule as [_moneyStores]: a backup made
+/// before Sınav keeps the current ones; one holding any of them replaces all
+/// three.
+const Set<String> _examStores = {'examMeta', 'mockExams', 'questionLogs'};
+
 /// Stores whose records are validated per key; unknown keys are skipped.
-const Set<String> _keyedStores = {'kv', 'moneyMeta'};
+const Set<String> _keyedStores = {'kv', 'moneyMeta', 'examMeta'};
 
 typedef _Validator = void Function(Map<String, Object?> json);
 
@@ -76,6 +85,8 @@ final Map<String, _Validator> _validators = {
   'recurring': RecurringPayment.fromJson,
   'moneyGoals': MoneyGoal.fromJson,
   'teraziItems': TeraziItem.fromJson,
+  'mockExams': MockExam.fromJson,
+  'questionLogs': QuestionLog.fromJson,
 };
 
 final Map<String, _Validator> _kvValidators = {
@@ -87,6 +98,10 @@ final Map<String, _Validator> _kvValidators = {
 final Map<String, _Validator> _moneyMetaValidators = {
   'settings': KeseSettings.fromJson,
   'meta': KeseMeta.fromJson,
+};
+
+final Map<String, _Validator> _examMetaValidators = {
+  'settings': ExamSettings.fromJson,
 };
 
 /// Serialises every store to the JSON backup format.
@@ -176,14 +191,16 @@ DateTime? _exportedAt(String jsonText) {
 ///
 /// A file without any Kese store (made before Kese existed) keeps the
 /// current Kese data, settings included; a file with any of them replaces
-/// all five.
+/// all five. The same holds for the three Sınav stores.
 Future<void> importBackup(MeskDb db, String jsonText) async {
   final parsed = _parse(jsonText);
   final keepMoney = !_moneyStores.any(parsed.containsKey);
+  final keepExam = !_examStores.any(parsed.containsKey);
 
   await db.database.transaction((txn) async {
     for (final e in _stores.entries) {
       if (keepMoney && _moneyStores.contains(e.key)) continue;
+      if (keepExam && _examStores.contains(e.key)) continue;
       await e.value.delete(txn);
       for (final r in parsed[e.key] ?? const <MapEntry<String, Object?>>[]) {
         await e.value.record(r.key).put(txn, r.value);
@@ -228,6 +245,7 @@ Map<String, List<MapEntry<String, Object?>>> _parse(String jsonText) {
         final validate = switch (name) {
           'kv' => _kvValidators[key],
           'moneyMeta' => _moneyMetaValidators[key],
+          'examMeta' => _examMetaValidators[key],
           _ => _validators[name],
         };
         if (validate != null) {

@@ -15,6 +15,7 @@ import '../domain/xp.dart';
 import 'db.dart';
 import 'entries_repo.dart';
 import 'events_repo.dart';
+import 'exam_repos.dart';
 import 'goals_repo.dart';
 import 'habits_repo.dart';
 import 'kv_repo.dart';
@@ -76,6 +77,7 @@ class LogPipeline {
       _links = LinksRepo(db),
       _entries = EntriesRepo(db),
       _awards = AwardsRepo(db),
+      _questionLogs = QuestionLogsRepo(db),
       _levels = LevelReachedRepo(db),
       _tiers = TierReachedRepo(db),
       _achievements = AchievementsRepo(db),
@@ -91,6 +93,7 @@ class LogPipeline {
   final LinksRepo _links;
   final EntriesRepo _entries;
   final AwardsRepo _awards;
+  final QuestionLogsRepo _questionLogs;
   final LevelReachedRepo _levels;
   final TierReachedRepo _tiers;
   final AchievementsRepo _achievements;
@@ -152,11 +155,12 @@ class LogPipeline {
     }
   }
 
-  /// Removes an entry and the bonus it gave.
+  /// Removes an entry, the bonus it gave and the question logs made from it.
   Future<PipelineResult> deleteEntry(String entryId) =>
       _mutate((txn, data) async {
         await _entries.delete(entryId, txn: txn);
         await _awards.deleteForEntry(entryId, txn: txn);
+        await _questionLogs.deleteForEntry(entryId, txn: txn);
       });
 
   /// Bonus seconds that [skillId]'s entries gave to linked skills; this is
@@ -180,6 +184,7 @@ class LogPipeline {
       };
       for (final id in entryIds) {
         await _entries.delete(id, txn: txn);
+        await _questionLogs.deleteForEntry(id, txn: txn);
       }
       for (final a in data.awards) {
         if (entryIds.contains(a.entryId) || a.skillId == skillId) {

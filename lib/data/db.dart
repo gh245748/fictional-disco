@@ -31,6 +31,12 @@ class MeskDb {
   /// Keys: `settings` (KeseSettings) and `meta` (KeseMeta).
   static final moneyMeta = stringMapStoreFactory.store('moneyMeta');
 
+  // Sınav (YKS preparation).
+  /// Key: `settings` (ExamSettings).
+  static final examMeta = stringMapStoreFactory.store('examMeta');
+  static final mockExams = stringMapStoreFactory.store('mockExams');
+  static final questionLogs = stringMapStoreFactory.store('questionLogs');
+
   /// Keys: `settings`, `character`, `timer`; values are JSON maps.
   static final kv = StoreRef<String, Object?>('kv');
 

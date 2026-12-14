@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
 import '../data/entries_repo.dart';
+import '../data/exam_repos.dart';
 import '../data/events_repo.dart';
 import '../data/goals_repo.dart';
 import '../data/habits_repo.dart';
@@ -11,6 +12,7 @@ import '../data/money_repos.dart';
 import '../data/presets_repo.dart';
 import '../data/skills_repo.dart';
 import '../domain/day.dart';
+import '../domain/exam/exam_models.dart';
 import '../domain/finance/money.dart';
 import '../domain/habits.dart';
 import '../domain/level_events.dart';
@@ -172,6 +174,26 @@ final keseSettingsProvider = StreamProvider<KeseSettings?>(
 
 final keseMetaProvider = StreamProvider<KeseMeta>(
   (ref) => MoneyMetaRepo(ref.watch(dbProvider)).watchMeta(),
+);
+
+// Sınav.
+
+/// Null until the exam setup is saved.
+final examSettingsProvider = StreamProvider<ExamSettings?>(
+  (ref) => ExamMetaRepo(ref.watch(dbProvider)).watchSettings(),
+);
+
+final mockExamsProvider = StreamProvider<List<MockExam>>(
+  (ref) => MockExamsRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+final questionLogsProvider = StreamProvider<List<QuestionLog>>(
+  (ref) => QuestionLogsRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+/// True only when exam settings exist and are enabled; false while loading.
+final examEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(examSettingsProvider).value?.enabled ?? false,
 );
 
 // ---------------------------------------------------------------------------

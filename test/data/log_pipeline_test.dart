@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
+import 'package:mesk/data/exam_repos.dart';
+import 'package:mesk/domain/exam/exam_models.dart';
+import 'package:mesk/domain/exam/exam_template.dart';
 import 'package:mesk/data/events_repo.dart';
 import 'package:mesk/data/goals_repo.dart';
 import 'package:mesk/data/habits_repo.dart';
@@ -299,6 +302,43 @@ void main() {
 
     expect(await TierReachedRepo(db).all(), isEmpty);
     expect(await levelsOf('A'), isEmpty);
+  });
+
+  QuestionLog qlog(String id, String? entryId) => QuestionLog(
+    id: id,
+    day: const LocalDay(2026, 11, 21),
+    course: ExamCourse.tarih,
+    solved: 10,
+    entryId: entryId,
+    createdAt: now,
+  );
+
+  test('deleting an entry deletes its question logs', () async {
+    await addSkill('A');
+    await pipeline.saveEntry(entry('e1', 'A', _hour));
+    await pipeline.saveEntry(entry('e2', 'A', _hour));
+    final logs = QuestionLogsRepo(db);
+    await logs.put(qlog('q1', 'e1'));
+    await logs.put(qlog('q2', null));
+    await logs.put(qlog('q3', 'e2'));
+
+    await pipeline.deleteEntry('e1');
+
+    expect((await logs.all()).map((l) => l.id), unorderedEquals(['q2', 'q3']));
+  });
+
+  test('deleting a skill deletes its entries question logs', () async {
+    await addSkill('A');
+    await addSkill('B');
+    await pipeline.saveEntry(entry('e1', 'A', _hour));
+    await pipeline.saveEntry(entry('e2', 'B', _hour));
+    final logs = QuestionLogsRepo(db);
+    await logs.put(qlog('q1', 'e1'));
+    await logs.put(qlog('q2', 'e2'));
+
+    await pipeline.deleteSkill('A');
+
+    expect((await logs.all()).map((l) => l.id), ['q2']);
   });
 
   test('delete removes entry and its awards', () async {
