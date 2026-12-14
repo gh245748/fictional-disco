@@ -22,6 +22,7 @@ import '../habits/habit_row.dart';
 import '../mosaic/mosaic_card.dart';
 import '../mosaic/mosaic_providers.dart';
 import '../settings/testflight_reminder.dart';
+import '../sinav/exam_today_card.dart';
 import '../skills/skills_screen.dart';
 import 'backup_reminder.dart';
 import 'focus_card.dart';
@@ -90,6 +91,7 @@ class TodayScreen extends ConsumerWidget {
                   name: character.value?.name ?? '',
                   totalLevel: summary.totalLevel,
                 ),
+                if (ref.watch(examEnabledProvider)) const ExamTodayCard(),
                 if (ref.watch(testflightLeftProvider) != null)
                   const TestflightReminder(),
                 const BackupReminder(),

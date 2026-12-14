@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mesk/app/router.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
+import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/presets_repo.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/exam/exam_models.dart';
+import 'package:mesk/domain/exam/exam_template.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/timer_machine.dart';
 import 'package:mesk/features/focus/focus_screen.dart';
@@ -766,5 +769,186 @@ void main() {
       overrides: appOverrides(db, demoClock()),
     );
     expect(find.text('Derin çalışma 50/10'), findsOneWidget);
+  });
+
+  group('question fields in the summary', () {
+    const linked = ExamSettings(
+      enabled: true,
+      links: {ExamCourse.tarih: 'ingilizce', ExamCourse.edebiyat: 'satranc'},
+    );
+    final solved = find.byKey(const ValueKey('summary-solved'));
+    final correct = find.byKey(const ValueKey('summary-correct'));
+
+    Future<MeskDb> openSummary(
+      WidgetTester t, {
+      ExamSettings? settings = linked,
+    }) async {
+      final db = await openTestDb(
+        t,
+        seed: (db) async {
+          await seedDemo(db);
+          if (settings != null) await ExamMetaRepo(db).putSettings(settings);
+        },
+      );
+      final clock = demoClock();
+      await pumpMeskApp(t, db, '/odak', clock: clock);
+      await tapVisible(t, find.text('Serbest'));
+      await tapVisible(t, find.text('Başlat'));
+      await _wait(t, clock, const Duration(minutes: 90));
+      await tapVisible(t, find.text('Bitir'));
+      expect(find.text('Oturum özeti'), findsOneWidget);
+      return db;
+    }
+
+    Future<void> pick(WidgetTester t, String name) async {
+      await t.tap(find.byKey(const ValueKey('summary-skill')));
+      await t.pumpAndSettle();
+      await t.tap(find.text(name).last);
+      await t.pumpAndSettle();
+    }
+
+    Future<List<QuestionLog>> logs(WidgetTester t, MeskDb db) async =>
+        (await t.runAsync(() => QuestionLogsRepo(db).all()))!;
+
+    testWidgets('fields show only for linked skill and follow the picker', (
+      t,
+    ) async {
+      await openSummary(t);
+      expect(find.text('TARİH'), findsOneWidget);
+      expect(solved, findsOneWidget);
+      expect(correct, findsOneWidget);
+      expect(find.text('Çözülen soru'), findsOneWidget);
+      expect(find.text('Doğru'), findsOneWidget);
+
+      await pick(t, 'Satranç');
+      expect(find.text('EDEBİYAT'), findsOneWidget);
+      expect(find.text('TARİH'), findsNothing);
+
+      await pick(t, 'Okuma');
+      expect(solved, findsNothing);
+      expect(correct, findsNothing);
+      expect(find.text('EDEBİYAT'), findsNothing);
+
+      // The values were kept while hidden.
+      await t.enterText(find.byKey(const ValueKey('summary-note')), 'x');
+      await pick(t, 'İngilizce');
+      expect(solved, findsOneWidget);
+    });
+
+    testWidgets('typed values survive hiding the fields', (t) async {
+      await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '12');
+      await pick(t, 'Okuma');
+      await pick(t, 'İngilizce');
+      expect(t.widget<TextField>(solved).controller!.text, '12');
+    });
+
+    testWidgets('save writes question log with entry id and course at save '
+        'time', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '40');
+      await t.enterText(correct, '30');
+      await pick(t, 'Satranç');
+      await tapVisible(t, find.text('Kaydet'));
+
+      final entry = (await _newEntries(t, db, 'satranc')).single;
+      final saved = await logs(t, db);
+      expect(saved, hasLength(1));
+      expect(saved.single.entryId, entry.id);
+      expect(saved.single.course, ExamCourse.edebiyat);
+      expect(saved.single.solved, 40);
+      expect(saved.single.correct, 30);
+      expect(saved.single.day, const LocalDay(2026, 11, 21));
+      expect(find.text('Oturum özeti'), findsNothing);
+    });
+
+    testWidgets('correct is optional', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '25');
+      await tapVisible(t, find.text('Kaydet'));
+      final saved = (await logs(t, db)).single;
+      expect(saved.course, ExamCourse.tarih);
+      expect(saved.solved, 25);
+      expect(saved.correct, isNull);
+    });
+
+    testWidgets('empty fields write no log', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, find.text('Kaydet'));
+      expect(await logs(t, db), isEmpty);
+      expect(await _newEntries(t, db, 'ingilizce'), hasLength(1));
+    });
+
+    testWidgets('unlinked skill at save writes no log', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '40');
+      await pick(t, 'Okuma');
+      await tapVisible(t, find.text('Kaydet'));
+      expect(await _newEntries(t, db, 'okuma'), hasLength(1));
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('doğru over çözülen blocks save', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '30');
+      await t.enterText(correct, '31');
+      await t.pump();
+      expect(find.text('Doğru, çözülen sorudan fazla olamaz.'), findsOneWidget);
+      await tapVisible(t, find.text('Kaydet'));
+      expect(find.text('Oturum özeti'), findsOneWidget);
+      expect(await _newEntries(t, db, 'ingilizce'), isEmpty);
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('bad numbers block save with an inline error', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      for (final bad in ['abc', '-5', '0', '3,5']) {
+        await t.enterText(solved, bad);
+        await t.pump();
+        await tapVisible(t, find.text('Kaydet'));
+        expect(find.text('Oturum özeti'), findsOneWidget, reason: bad);
+      }
+      await t.enterText(solved, '10');
+      await t.enterText(correct, 'x');
+      await t.pump();
+      expect(find.text('Geçerli bir sayı gir.'), findsOneWidget);
+      await tapVisible(t, find.text('Kaydet'));
+      expect(find.text('Oturum özeti'), findsOneWidget);
+      expect(await _newEntries(t, db, 'ingilizce'), isEmpty);
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('a hidden bad value does not block save', (t) async {
+      final db = await openSummary(t);
+      await tapVisible(t, solved);
+      await t.enterText(solved, '30');
+      await t.enterText(correct, '99');
+      await pick(t, 'Okuma');
+      await tapVisible(t, find.text('Kaydet'));
+      expect(find.text('Oturum özeti'), findsNothing);
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('exam off hides fields and card', (t) async {
+      final db = await openSummary(
+        t,
+        settings: linked.copyWith(enabled: false),
+      );
+      expect(solved, findsNothing);
+      expect(correct, findsNothing);
+      await tapVisible(t, find.text('Kaydet'));
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('no exam settings hide the fields', (t) async {
+      await openSummary(t, settings: null);
+      expect(solved, findsNothing);
+    });
   });
 }

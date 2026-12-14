@@ -2,7 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../data/entries_repo.dart';
+import '../../data/exam_repos.dart';
 import '../../data/log_pipeline.dart';
+import '../../domain/day.dart';
+import '../../domain/exam/exam_models.dart';
+import '../../domain/exam/exam_template.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../domain/mosaic.dart';
@@ -13,8 +18,18 @@ import '../../ui/widgets/buttons.dart';
 import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 import '../celebrations/celebration_host.dart';
+import '../kese/money_entry_sheet.dart' show CalmErrors, calmErrors;
 import '../mosaic/mosaic_providers.dart';
 import 'timer_controller.dart';
+
+final RegExp _digits = RegExp(r'^\d{1,6}$');
+const int _maxSolved = 1000;
+
+/// The typed number; null when unreadable (negative, letters, decimals).
+int? _readCount(String text) {
+  final t = text.trim();
+  return _digits.hasMatch(t) ? int.parse(t) : null;
+}
 
 enum SummaryOutcome { saved, tooShort, discarded }
 
@@ -43,7 +58,10 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
   late String _skillId;
   late int _minutes;
   final TextEditingController _note = TextEditingController();
+  final TextEditingController _solved = TextEditingController();
+  final TextEditingController _correct = TextEditingController();
   bool _busy = false;
+  bool _submitted = false;
 
   /// Whole minutes of work the slider can reach.
   int get _maxMinutes => _summary.workSeconds ~/ 60;
@@ -65,13 +83,83 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
   @override
   void dispose() {
     _note.dispose();
+    _solved.dispose();
+    _correct.dispose();
     super.dispose();
+  }
+
+  /// The course the chosen skill is linked to, while exam mode is on.
+  ExamCourse? get _course {
+    final settings = ref.read(examSettingsProvider).value;
+    if (settings == null || !settings.enabled) return null;
+    return settings.courseForSkill(_skillId);
+  }
+
+  /// The valid solved count; null when empty or invalid.
+  int? get _solvedValue {
+    final v = _readCount(_solved.text);
+    return v != null && v >= 1 && v <= _maxSolved ? v : null;
+  }
+
+  String? get _solvedError {
+    final text = _solved.text;
+    if (text.trim().isEmpty) {
+      return _submitted && _correct.text.trim().isNotEmpty ? 'Sayı gir.' : null;
+    }
+    if (_readCount(text) == null) return 'Geçerli bir sayı gir.';
+    return _solvedValue == null ? '1 ile $_maxSolved arasında olmalı' : null;
+  }
+
+  String? get _correctError {
+    final text = _correct.text;
+    if (text.trim().isEmpty) return null;
+    final v = _readCount(text);
+    if (v == null) return 'Geçerli bir sayı gir.';
+    final s = _solvedValue;
+    return s != null && v > s ? 'Doğru, çözülen sorudan fazla olamaz.' : null;
+  }
+
+  /// Whether the question fields (shown only for a linked skill) allow
+  /// saving. "Doğru" without "Çözülen soru" is an error too.
+  bool get _questionsValid {
+    if (_course == null) return true;
+    if (_solvedError != null || _correctError != null) return false;
+    return _correct.text.trim().isEmpty || _solved.text.trim().isNotEmpty;
+  }
+
+  /// Writes the question log of the entry just saved. The pipeline offers no
+  /// hook for another store, so this runs right after its transaction.
+  Future<void> _saveQuestions(ExamCourse course, String entryId) async {
+    final solved = _solvedValue;
+    if (solved == null) return;
+    final db = ref.read(dbProvider);
+    final entry = await EntriesRepo(db).get(entryId);
+    if (entry == null) return;
+    final dayStart = ref.read(settingsProvider).value?.dayStartHour ?? 0;
+    await QuestionLogsRepo(db).put(
+      QuestionLog(
+        id: 'q-$entryId',
+        day: dayOfInstant(entry.startedAt, entry.offsetMinutes, dayStart),
+        course: course,
+        solved: solved,
+        correct: _correct.text.trim().isEmpty
+            ? null
+            : _readCount(_correct.text),
+        entryId: entryId,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
   }
 
   Future<void> _save() async {
     if (_busy) return;
+    setState(() => _submitted = true);
+    if (!_questionsValid) return;
     setState(() => _busy = true);
     final ctl = ref.read(timerControllerProvider.notifier);
+    // The course of the skill chosen now, kept for after the save.
+    final course = _course;
+    final entryId = 'timer-${_summary.startedAt.microsecondsSinceEpoch}';
     PipelineResult? saved;
     try {
       await runAndCelebrate(ref, () async {
@@ -91,7 +179,22 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
       );
       return;
     }
+    var questionsLost = false;
+    if (saved != null && course != null) {
+      try {
+        await _saveQuestions(course, entryId);
+      } on Object {
+        questionsLost = true;
+      }
+    }
     if (!mounted) return;
+    if (questionsLost) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Oturum kaydedildi, soru sayısı kaydedilemedi.'),
+        ),
+      );
+    }
     Navigator.pop(
       context,
       saved == null ? SummaryOutcome.tooShort : SummaryOutcome.saved,
@@ -177,6 +280,15 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
               ],
               onChanged: (id) => setState(() => _skillId = id ?? _skillId),
             ),
+          if (ref.watch(examEnabledProvider) && _course != null)
+            _QuestionFields(
+              course: _course!,
+              solved: _solved,
+              correct: _correct,
+              solvedError: _solvedError,
+              correctError: _correctError,
+              onChanged: () => setState(() {}),
+            ),
           const SizedBox(height: 20),
           _Row(
             label: 'Çalışma süresi',
@@ -234,6 +346,79 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
       ),
     );
   }
+}
+
+/// The optional "Çözülen soru" and "Doğru" fields of the linked course.
+class _QuestionFields extends StatelessWidget {
+  const _QuestionFields({
+    required this.course,
+    required this.solved,
+    required this.correct,
+    required this.solvedError,
+    required this.correctError,
+    required this.onChanged,
+  });
+
+  final ExamCourse course;
+  final TextEditingController solved;
+  final TextEditingController correct;
+  final String? solvedError;
+  final String? correctError;
+  final VoidCallback onChanged;
+
+  Widget _error(String? text) => text == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            text,
+            style: MeskType.caption.copyWith(color: MeskColors.danger),
+          ),
+        );
+
+  @override
+  Widget build(BuildContext context) => CalmErrors(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        MeskLabel(course.label),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('summary-solved'),
+                controller: solved,
+                keyboardType: TextInputType.number,
+                style: MeskType.body15,
+                decoration: calmErrors(
+                  const InputDecoration(labelText: 'Çözülen soru'),
+                ),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('summary-correct'),
+                controller: correct,
+                keyboardType: TextInputType.number,
+                style: MeskType.body15,
+                decoration: calmErrors(
+                  const InputDecoration(labelText: 'Doğru'),
+                ),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+          ],
+        ),
+        _error(solvedError),
+        _error(correctError),
+      ],
+    ),
+  );
 }
 
 /// "+2 karo" with a small tile in the color the new tiles will take.
