@@ -11,8 +11,6 @@ import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/timer_machine.dart';
 import 'package:mesk/features/focus/timer_controller.dart';
 import 'package:mesk/features/skills/skills_controller.dart';
-import 'package:mesk/services/local_notifications.dart'
-    show PlannedNotification;
 import 'package:mesk/services/notifications.dart';
 
 import '../support/demo_data.dart';

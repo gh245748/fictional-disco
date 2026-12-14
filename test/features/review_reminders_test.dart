@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/exam_repos.dart';
@@ -159,6 +161,33 @@ void main() {
       });
     }
 
+    test('a quick on then off ends with nothing planned', () async {
+      final slow = _Slow();
+      final r = ReviewReminders(db, clock, slow);
+      await setExam(ExamSettings(enabled: true));
+      final first = r.reschedule();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // Turned off while the first run is still inside the service.
+      await ExamMetaRepo(db).putSettings(ExamSettings(enabled: false));
+      final second = r.reschedule();
+      slow.release.complete();
+      await Future.wait([first, second]);
+      expect(slow.plans, hasLength(2));
+      expect(slow.plans.first, isNotEmpty);
+      expect(slow.plans.last, isEmpty);
+      expect(slow.pending, isEmpty);
+    });
+
+    test('calls meanwhile coalesce into one more run', () async {
+      final slow = _Slow();
+      final r = ReviewReminders(db, clock, slow);
+      await setExam(ExamSettings(enabled: true));
+      final calls = [for (var i = 0; i < 5; i++) r.reschedule()];
+      slow.release.complete();
+      await Future.wait(calls);
+      expect(slow.plans, hasLength(2));
+    });
+
     test('swallows a failing service', () async {
       await setExam(ExamSettings(enabled: true));
       await ReviewReminders(db, clock, _Throwing()).reschedule();
@@ -175,6 +204,27 @@ void main() {
         _at(const LocalDay(2026, 12, 22), 2),
       );
     });
+  });
+
+  testWidgets('turning exam mode off cancels the reminders', (t) async {
+    final fake = FakeNotificationService();
+    final db = await openTestDb(
+      t,
+      seed: (db) async {
+        await seedDemo(db);
+        await ExamMetaRepo(db).putSettings(ExamSettings(enabled: true));
+        await MistakesRepo(db)
+            .put(_mistake('a', due: const LocalDay(2026, 11, 21)));
+      },
+    );
+    await pumpMeskApp(t, db, '/ayarlar', notifications: fake);
+    await settleUntil(t, () => fake.lastReviewPlan?.isNotEmpty ?? false);
+    expect(fake.lastReviewPlan, isNotEmpty);
+    await t.runAsync(
+      () => ExamMetaRepo(db).putSettings(ExamSettings(enabled: false)),
+    );
+    await settleUntil(t, () => fake.lastReviewPlan?.isEmpty ?? false);
+    expect(fake.lastReviewPlan, isEmpty);
   });
 
   testWidgets('the app reschedules when a mistake is added', (t) async {
@@ -207,4 +257,22 @@ class _Throwing extends FakeNotificationService {
     bool sound = true,
     bool vibration = true,
   }) async => throw StateError('boom');
+}
+
+/// Holds the first call until [release]; tracks what would be pending.
+class _Slow extends FakeNotificationService {
+  final release = Completer<void>();
+  final plans = <List<PlannedNotification>>[];
+  var pending = <int>[];
+
+  @override
+  Future<void> scheduleReviewReminders(
+    List<PlannedNotification> plan, {
+    bool sound = true,
+    bool vibration = true,
+  }) async {
+    plans.add(plan);
+    await release.future;
+    pending = [for (final n in plan) n.id];
+  }
 }

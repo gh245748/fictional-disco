@@ -220,13 +220,21 @@ class _FormState extends ConsumerState<_Form> {
       action: 'Sil',
     );
     if (!ok || !mounted) return;
+    // Taken before the await: the screen swaps the form for "not found" as
+    // soon as the mistake is gone, which may dispose this state before the
+    // delete returns.
+    final router = GoRouter.of(context);
     try {
       await ref.read(mistakesControllerProvider).delete(widget.existing!.id);
     } on Object {
       if (mounted) _toast('Silinemedi, tekrar dene.');
       return;
     }
-    if (mounted) _leave();
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go('/sinav/yanlislar');
+    }
   }
 
   @override

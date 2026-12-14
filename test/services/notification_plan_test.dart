@@ -6,6 +6,7 @@ import 'package:mesk/domain/habits.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/timer_machine.dart';
 import 'package:mesk/services/local_notifications.dart';
+import 'package:mesk/services/notifications.dart';
 
 const today = LocalDay(2026, 11, 23); // Monday
 
@@ -386,7 +387,7 @@ void main() {
           sound: false,
           vibration: true,
         );
-        expect(plugin.cancelled, [1400, 1405, 1413]);
+        expect(plugin.cancelled, [for (var id = 1400; id <= 1413; id++) id]);
         expect(plugin.scheduled.map((n) => n.id), [1401, 1402]);
         expect(plugin.channels.toSet(), {NotificationChannel.reviews});
         expect(plugin.alerts.toSet(), {(false, true)});
@@ -396,7 +397,8 @@ void main() {
     test('an empty plan only cancels', () async {
       final plugin = RecordingPlugin()..pending = [1400, 1401, 2000];
       await LocalNotificationService(plugin).scheduleReviewReminders(const []);
-      expect(plugin.cancelled, [1400, 1401]);
+      // Every review id, pending or not: a posted one is cleared too.
+      expect(plugin.cancelled, [for (var id = 1400; id <= 1413; id++) id]);
       expect(plugin.scheduled, isEmpty);
     });
 

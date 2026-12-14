@@ -43,24 +43,6 @@ const reviewReminderDays = 14;
 /// The accent of the app, used to tint the status-bar icon.
 const _notificationColor = MeskColors.accent;
 
-/// A notification the service wants the OS to deliver at [atUtc].
-class PlannedNotification {
-  const PlannedNotification({
-    required this.id,
-    required this.atUtc,
-    required this.title,
-    required this.body,
-  });
-
-  final int id;
-  final DateTime atUtc;
-  final String title;
-  final String body;
-
-  @override
-  String toString() => 'PlannedNotification($id, $atUtc, $title, $body)';
-}
-
 /// Maps phase boundaries to notifications with the §5.7 copy. Phase ends
 /// take the ids from [timerPhaseIdBase] up, skipping [reservedIds].
 List<PlannedNotification> planTimerNotifications(
@@ -483,10 +465,12 @@ class LocalNotificationService implements NotificationService {
     bool sound = true,
     bool vibration = true,
   }) async {
-    await _cancelRange(
-      reviewReminderIdBase,
-      reviewReminderIdBase + reviewReminderDays,
-    );
+    // Every id, not only the pending ones: cancelling also clears a reminder
+    // already posted to the tray, which is stale once reminders are off or
+    // nothing is due any more.
+    for (var i = 0; i < reviewReminderDays; i++) {
+      await _safe(() => _plugin.cancel(reviewReminderIdBase + i), null);
+    }
     final exact = await _safe(_plugin.canScheduleExact, false);
     final now = _now().toUtc();
     for (final n in plan) {

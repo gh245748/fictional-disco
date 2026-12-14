@@ -30,14 +30,37 @@ class _YanlislarScreenState extends ConsumerState<YanlislarScreen> {
     final mistakes = ref.watch(mistakesProvider);
     final today = ref.watch(todayProvider);
     final ready = mistakes.hasValue && today.hasValue;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Yanlış defteri', style: MeskType.sectionTitle),
+    // A notification tap opens this page with nothing under it: back then
+    // goes to Sınav (Bugün when exam mode is off) instead of leaving the app.
+    return PopScope(
+      canPop: GoRouter.maybeOf(context)?.canPop() ?? true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack(context);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: 'Geri',
+            icon: const PixelIcon(PixelGlyph.chevronLeft),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: () => _goBack(context),
+          ),
+          title: const Text('Yanlış defteri', style: MeskType.sectionTitle),
+        ),
+        body: !ready
+            ? const SizedBox.shrink()
+            : _body(context, mistakes.value!, today.value!),
       ),
-      body: !ready
-          ? const SizedBox.shrink()
-          : _body(context, mistakes.value!, today.value!),
     );
+  }
+
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(ref.read(examEnabledProvider) ? '/sinav' : '/bugun');
+    }
   }
 
   Widget _body(BuildContext context, List<Mistake> all, LocalDay today) {

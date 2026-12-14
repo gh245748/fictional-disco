@@ -2,7 +2,24 @@ import '../domain/day.dart';
 import '../domain/habits.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
-import 'local_notifications.dart' show PlannedNotification;
+
+/// A notification the service wants the OS to deliver at [atUtc].
+class PlannedNotification {
+  const PlannedNotification({
+    required this.id,
+    required this.atUtc,
+    required this.title,
+    required this.body,
+  });
+
+  final int id;
+  final DateTime atUtc;
+  final String title;
+  final String body;
+
+  @override
+  String toString() => 'PlannedNotification($id, $atUtc, $title, $body)';
+}
 
 /// What the OS currently allows. A timer notification that is not allowed or
 /// not exact may never show, or show minutes late.

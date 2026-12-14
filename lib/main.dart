@@ -8,8 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'app/notification_routes.dart';
 import 'app/providers.dart';
-import 'app/router.dart';
 import 'data/db.dart';
 import 'data/log_pipeline.dart';
 import 'data/presets_repo.dart';
@@ -42,11 +42,14 @@ Future<void> main() async {
   await deleteStaleExports();
   final clock = SystemClock();
   // Tapping a notification opens the route in its payload (Odak for the
-  // timer). The container exists only after the service is built, hence the
+  // timer, the yanlış defteri for a review). The container exists only after the service is built, hence the
   // nullable reference (a tap before it exists is ignored).
   ProviderContainer? container;
   final notifications = await createLocalNotificationService(
-    onOpenRoute: (route) => container?.read(routerProvider).go(route),
+    onOpenRoute: (route) {
+      final c = container;
+      if (c != null) openNotificationRoute(c, route);
+    },
   );
   final ready = container = ProviderContainer(
     overrides: [
@@ -58,5 +61,5 @@ Future<void> main() async {
   );
   runApp(UncontrolledProviderScope(container: ready, child: const MeskApp()));
   final launchRoute = await notifications.launched();
-  if (launchRoute != null) ready.read(routerProvider).go(launchRoute);
+  if (launchRoute != null) await openNotificationRoute(ready, launchRoute);
 }

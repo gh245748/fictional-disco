@@ -66,7 +66,28 @@ class ReviewReminders {
   /// Replaces the pending reminders with the plan for the current data; an
   /// empty plan (which cancels them all) when exam mode or the reminder is
   /// off. A failing notification service never fails the caller.
-  Future<void> reschedule() async {
+  Future<void> reschedule() {
+    final running = _running;
+    if (running != null) {
+      _again = true;
+      return running;
+    }
+    return _running = _loop().whenComplete(() => _running = null);
+  }
+
+  /// One run in flight; calls meanwhile only mark that another run is due,
+  /// which then reads the data as it is by then.
+  Future<void>? _running;
+  bool _again = false;
+
+  Future<void> _loop() async {
+    do {
+      _again = false;
+      await _once();
+    } while (_again);
+  }
+
+  Future<void> _once() async {
     try {
       final settings = await KvRepo(db).settings();
       final exam = await ExamMetaRepo(db).settings();

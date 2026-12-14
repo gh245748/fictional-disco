@@ -345,6 +345,11 @@ void main() {
       await _tap(t, _key('y-delete'));
       await _tap(t, find.text('Sil').last);
       expect(await _saved(t, db), isEmpty);
+      // Opened by `go`, with nothing under it: back on the list, not on
+      // "Yanlış bulunamadı.".
+      expect(currentLocation(t), '/sinav/yanlislar');
+      expect(find.text('Yanlış bulunamadı.'), findsNothing);
+      expect(_key('yanlislar-screen'), findsOneWidget);
     });
 
     testWidgets('new form has no delete', (t) async {
