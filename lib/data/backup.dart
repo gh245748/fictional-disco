@@ -4,6 +4,8 @@ import 'package:sembast/sembast.dart';
 
 import '../domain/day.dart';
 import '../domain/exam/exam_models.dart';
+import '../domain/exam/mistakes.dart';
+import '../domain/exam/topic_models.dart';
 import '../domain/finance/money.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
@@ -48,6 +50,8 @@ final Map<String, StoreRef<String, Object?>> _stores = {
   'examMeta': MeskDb.examMeta.cast<String, Object?>(),
   'mockExams': MeskDb.mockExams.cast<String, Object?>(),
   'questionLogs': MeskDb.questionLogs.cast<String, Object?>(),
+  'topicStates': MeskDb.topicStates.cast<String, Object?>(),
+  'mistakes': MeskDb.mistakes.cast<String, Object?>(),
 };
 
 /// The Kese stores. A backup holding none of them (one made before Kese)
@@ -64,6 +68,12 @@ const Set<String> _moneyStores = {
 /// before Sınav keeps the current ones; one holding any of them replaces all
 /// three.
 const Set<String> _examStores = {'examMeta', 'mockExams', 'questionLogs'};
+
+/// The phase-2 Sınav stores (topic map, mistake notebook). Their own group,
+/// so a backup made before them (a v1.7 one, which still holds the exam
+/// stores) keeps the current topics and mistakes; one holding either replaces
+/// both.
+const Set<String> _examTopicStores = {'topicStates', 'mistakes'};
 
 /// Stores whose records are validated per key; unknown keys are skipped.
 const Set<String> _keyedStores = {'kv', 'moneyMeta', 'examMeta'};
@@ -88,6 +98,8 @@ final Map<String, _Validator> _validators = {
   'teraziItems': TeraziItem.fromJson,
   'mockExams': MockExam.fromJson,
   'questionLogs': QuestionLog.fromJson,
+  'topicStates': TopicState.fromJson,
+  'mistakes': Mistake.fromJson,
 };
 
 final Map<String, _Validator> _kvValidators = {
@@ -142,6 +154,7 @@ class BackupSummary {
     this.mockExams = 0,
     this.questionLogs = 0,
     this.examSetUp = false,
+    this.mistakes = 0,
   });
 
   /// When the file was made; null when the file does not say.
@@ -172,6 +185,9 @@ class BackupSummary {
 
   /// Whether the file holds Sınav settings, i.e. Sınav was set up.
   final bool examSetUp;
+
+  /// Mistakes (yanlış defteri) in the file.
+  final int mistakes;
 }
 
 /// Validates [jsonText] like [importBackup] does, without writing anything,
@@ -194,6 +210,7 @@ BackupSummary inspectBackup(String jsonText) {
     examSetUp: (parsed['examMeta'] ?? const []).any(
       (r) => r.key == ExamMetaRepo.settingsKey,
     ),
+    mistakes: parsed['mistakes']?.length ?? 0,
   );
 }
 
@@ -215,16 +232,19 @@ DateTime? _exportedAt(String jsonText) {
 ///
 /// A file without any Kese store (made before Kese existed) keeps the
 /// current Kese data, settings included; a file with any of them replaces
-/// all five. The same holds for the three Sınav stores.
+/// all five. The same holds for the three Sınav stores, and separately for
+/// the two phase-2 Sınav stores (topic states and mistakes).
 Future<void> importBackup(MeskDb db, String jsonText) async {
   final parsed = _parse(jsonText);
   final keepMoney = !_moneyStores.any(parsed.containsKey);
   final keepExam = !_examStores.any(parsed.containsKey);
+  final keepExamTopics = !_examTopicStores.any(parsed.containsKey);
 
   await db.database.transaction((txn) async {
     for (final e in _stores.entries) {
       if (keepMoney && _moneyStores.contains(e.key)) continue;
       if (keepExam && _examStores.contains(e.key)) continue;
+      if (keepExamTopics && _examTopicStores.contains(e.key)) continue;
       await e.value.delete(txn);
       for (final r in parsed[e.key] ?? const <MapEntry<String, Object?>>[]) {
         await e.value.record(r.key).put(txn, r.value);

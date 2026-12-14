@@ -7,6 +7,8 @@ import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/exam/exam_models.dart';
 import 'package:mesk/domain/exam/exam_template.dart';
+import 'package:mesk/domain/exam/mistakes.dart';
+import 'package:mesk/domain/exam/topic_models.dart';
 
 final _t0 = DateTime.utc(2026, 11, 20, 9);
 const _day = LocalDay(2026, 11, 20);
@@ -35,6 +37,25 @@ QuestionLog _log(String id, {String? entryId}) => QuestionLog(
   entryId: entryId,
   createdAt: _t0,
 );
+
+TopicState _topic(String id, {TopicStatus status = TopicStatus.calisildi}) =>
+    TopicState(
+      id: id,
+      course: ExamCourse.tarih,
+      status: status,
+      createdAt: _t0,
+    );
+
+Mistake _mistake(String id, {String note = 'Kurtuluş Savaşı tarihleri'}) =>
+    Mistake.create(
+      id: id,
+      course: ExamCourse.tarih,
+      topicId: 'tarih.7',
+      note: note,
+      source: MistakeSource.deneme,
+      createdAt: _t0,
+      today: _day,
+    );
 
 final _settings = ExamSettings(
   enabled: true,
@@ -185,5 +206,84 @@ void main() {
       ],
     });
     expect(() => inspectBackup(text), throwsA(isA<BackupException>()));
+  });
+
+  test('topic state and mistake repos round trip', () async {
+    final topics = TopicStatesRepo(db);
+    final seen = <List<TopicState>>[];
+    final sub = topics.watchAll().listen(seen.add);
+    await topics.put(_topic('tarih.7'));
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(seen.last.single.id, 'tarih.7');
+
+    final mistakes = MistakesRepo(db);
+    await mistakes.put(_mistake('m1'));
+    expect((await mistakes.get('m1'))!.toJson(), _mistake('m1').toJson());
+    await mistakes.delete('m1');
+    expect(await mistakes.get('m1'), isNull);
+  });
+
+  Future<void> seedPhase2(MeskDb d) async {
+    await TopicStatesRepo(d).put(_topic('tarih.7'));
+    await MistakesRepo(d).put(_mistake('m1'));
+  }
+
+  test('backup includes topic states and mistakes', () async {
+    await seedPhase2(db);
+    final backup = await exportBackup(db, now);
+    final fresh = await MeskDb.openMemory('fresh2');
+    addTearDown(fresh.close);
+    await importBackup(fresh, backup);
+    expect((await TopicStatesRepo(fresh).all()).single.id, 'tarih.7');
+    expect(
+      (await MistakesRepo(fresh).all()).single.toJson(),
+      _mistake('m1').toJson(),
+    );
+    final summary = inspectBackup(backup);
+    expect(summary.mistakes, 1);
+  });
+
+  test('v1.7 backup keeps topics and mistakes, replaces exam stores', () async {
+    await _seed(db);
+    await seedPhase2(db);
+    final v17 = _with(
+      await exportBackup(db, now),
+      {'mockExams': []},
+      drop: ['topicStates', 'mistakes'],
+    );
+    await MistakesRepo(db).put(_mistake('m2'));
+
+    await importBackup(db, v17);
+
+    expect(await TopicStatesRepo(db).all(), hasLength(1));
+    expect(
+      (await MistakesRepo(db).all()).map((m) => m.id),
+      unorderedEquals(['m1', 'm2']),
+    );
+    expect(await MockExamsRepo(db).all(), isEmpty);
+    expect(inspectBackup(v17).mistakes, 0);
+  });
+
+  test('v1.8 backup replaces mistakes', () async {
+    await seedPhase2(db);
+    final backup = _with(await exportBackup(db, now), {'mistakes': []});
+    await importBackup(db, backup);
+    expect(await MistakesRepo(db).all(), isEmpty);
+    expect(await TopicStatesRepo(db).all(), hasLength(1));
+  });
+
+  test('invalid mistake in backup is rejected', () async {
+    await seedPhase2(db);
+    final before = await exportBackup(db, now);
+    final bad = _mistake('bad').toJson()..['note'] = 'x' * 300;
+    final text = _with(before, {
+      'mistakes': [
+        {'key': 'bad', 'value': bad},
+      ],
+    });
+    expect(() => inspectBackup(text), throwsA(isA<BackupException>()));
+    await expectLater(importBackup(db, text), throwsA(isA<BackupException>()));
+    expect(await exportBackup(db, now), before);
   });
 }

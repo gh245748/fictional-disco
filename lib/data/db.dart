@@ -37,6 +37,10 @@ class MeskDb {
   static final mockExams = stringMapStoreFactory.store('mockExams');
   static final questionLogs = stringMapStoreFactory.store('questionLogs');
 
+  // Sınav phase 2: topic map and mistake notebook.
+  static final topicStates = stringMapStoreFactory.store('topicStates');
+  static final mistakes = stringMapStoreFactory.store('mistakes');
+
   /// Keys: `settings`, `character`, `timer`; values are JSON maps.
   static final kv = StoreRef<String, Object?>('kv');
 

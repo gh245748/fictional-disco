@@ -1,6 +1,8 @@
 import 'package:sembast/sembast.dart';
 
 import '../domain/exam/exam_models.dart';
+import '../domain/exam/mistakes.dart';
+import '../domain/exam/topic_models.dart';
 import 'db.dart';
 
 /// The exam settings (null until setup is saved).
@@ -55,4 +57,26 @@ class QuestionLogsRepo extends JsonRepo<QuestionLog> {
       finder: Finder(filter: Filter.equals('entryId', entryId)),
     );
   }
+}
+
+class TopicStatesRepo extends JsonRepo<TopicState> {
+  TopicStatesRepo(MeskDb db) : super(db, MeskDb.topicStates);
+
+  @override
+  TopicState fromJson(Map<String, Object?> json) => TopicState.fromJson(json);
+  @override
+  Map<String, Object?> toJson(TopicState value) => value.toJson();
+  @override
+  String keyOf(TopicState value) => value.id;
+}
+
+class MistakesRepo extends JsonRepo<Mistake> {
+  MistakesRepo(MeskDb db) : super(db, MeskDb.mistakes);
+
+  @override
+  Mistake fromJson(Map<String, Object?> json) => Mistake.fromJson(json);
+  @override
+  Map<String, Object?> toJson(Mistake value) => value.toJson();
+  @override
+  String keyOf(Mistake value) => value.id;
 }

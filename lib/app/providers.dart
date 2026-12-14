@@ -13,6 +13,8 @@ import '../data/presets_repo.dart';
 import '../data/skills_repo.dart';
 import '../domain/day.dart';
 import '../domain/exam/exam_models.dart';
+import '../domain/exam/mistakes.dart';
+import '../domain/exam/topic_models.dart';
 import '../domain/finance/money.dart';
 import '../domain/habits.dart';
 import '../domain/level_events.dart';
@@ -196,6 +198,26 @@ final questionLogsRepoProvider = Provider<QuestionLogsRepo>(
 final questionLogsProvider = StreamProvider<List<QuestionLog>>(
   (ref) => ref.watch(questionLogsRepoProvider).watchAll(),
 );
+
+/// Edited and custom topics, keyed by id.
+final topicStatesProvider = StreamProvider<Map<String, TopicState>>(
+  (ref) =>
+      TopicStatesRepo(ref.watch(dbProvider))
+          .watchAll()
+          .map((l) => {for (final s in l) s.id: s}),
+);
+
+final mistakesProvider = StreamProvider<List<Mistake>>(
+  (ref) => MistakesRepo(ref.watch(dbProvider)).watchAll(),
+);
+
+/// The mistakes due today (overdue included); empty while loading.
+final dueMistakesProvider = Provider<List<Mistake>>((ref) {
+  final all = ref.watch(mistakesProvider).value;
+  final today = ref.watch(todayProvider).value;
+  if (all == null || today == null) return const [];
+  return dueOn(all, today);
+});
 
 /// True only when exam settings exist and are enabled; false while loading.
 final examEnabledProvider = Provider<bool>(

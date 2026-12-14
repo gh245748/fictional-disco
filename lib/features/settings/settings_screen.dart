@@ -186,6 +186,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       b.keseSetUp ||
       b.mockExams > 0 ||
       b.questionLogs > 0 ||
+      b.mistakes > 0 ||
       b.examSetUp;
 
   /// What a restore of [b] does to Kese: a file without Kese (made before
@@ -198,8 +199,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// The same for Sınav: a file made before it keeps it.
   static String _describeExam(BackupSummary b) => b.hasExam
       ? 'Sınav: ${formatCount(b.mockExams)} deneme, '
-            '${formatCount(b.questionLogs)} soru kaydı (mevcut Sınav bununla '
-            'değişir).'
+            '${formatCount(b.questionLogs)} soru kaydı'
+            '${b.mistakes > 0 ? ', ${formatCount(b.mistakes)} yanlış' : ''} '
+            '(mevcut Sınav bununla değişir).'
       : 'Sınav verilerin korunur.';
 
   /// "21 Kasım 2026 tarihli yedek: 12 yetenek, 1.240 kayıt, 5 alışkanlık."
