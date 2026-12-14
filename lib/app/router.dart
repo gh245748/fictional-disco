@@ -24,6 +24,10 @@ import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../domain/exam/exam_template.dart';
+import '../features/sinav/deneme_detail_screen.dart';
+import '../features/sinav/deneme_form_screen.dart';
+import '../features/sinav/deneme_list_screen.dart';
 import '../features/sinav/setup_screen.dart';
 import '../features/skills/skill_detail_screen.dart';
 import '../features/skills/skill_edit_screen.dart';
@@ -237,6 +241,32 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/sinav/kurulum',
         builder: (_, state) => SetupScreen(enableOnSave: state.extra == true),
+      ),
+      // `yeni` takes `?tur=tyt|ayt|brans` (tyt by default); `:id` is a
+      // deneme id.
+      GoRoute(
+        path: '/sinav/deneme/yeni',
+        builder: (_, state) => DenemeFormScreen(
+          type: switch (state.uri.queryParameters['tur']) {
+            'ayt' => ExamTestType.ayt,
+            'brans' => ExamTestType.brans,
+            _ => ExamTestType.tyt,
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/sinav/deneme/:id',
+        builder: (_, state) =>
+            DenemeDetailScreen(examId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/sinav/deneme/:id/duzenle',
+        builder: (_, state) =>
+            DenemeFormScreen(examId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/sinav/denemeler',
+        builder: (_, _) => const DenemeListScreen(),
       ),
       GoRoute(
         path: '/ayarlar',
