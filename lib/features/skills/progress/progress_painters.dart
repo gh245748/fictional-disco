@@ -85,13 +85,13 @@ abstract final class ChartColors {
 }
 
 /// The side of a chart cell in logical pixels.
-const double _cell = 3;
+const double chartCell = 3;
 
 /// The cell that holds the pixel [p].
-int _c(double p) => (p / _cell).floor();
+int chartCellOf(double p) => (p / chartCell).floor();
 
 /// The cell corner nearest to the pixel [p].
-int _corner(double p) => (p / _cell).round();
+int chartCorner(double p) => (p / chartCell).round();
 
 // ---------------------------------------------------------------------------
 // Models: pixel-independent.
@@ -291,18 +291,18 @@ class DailyChartModel {
 // ---------------------------------------------------------------------------
 // Drawing helpers.
 
-const TextStyle _axisStyle = TextStyle(
+const TextStyle chartAxisStyle = TextStyle(
   fontFamily: MeskType.mono,
   fontSize: 16,
   height: 1,
   color: MeskColors.muted,
 );
-final TextStyle _todayStyle = _axisStyle.copyWith(color: MeskColors.text);
-final TextStyle _markStyle = _axisStyle.copyWith(color: MeskColors.accent);
+final TextStyle _todayStyle = chartAxisStyle.copyWith(color: MeskColors.text);
+final TextStyle _markStyle = chartAxisStyle.copyWith(color: MeskColors.accent);
 
 /// A label with a halo in the card colour, so lines under it stay apart.
-class _Label {
-  _Label(String text, TextStyle style, TextScaler scaler)
+class ChartLabel {
+  ChartLabel(String text, TextStyle style, TextScaler scaler)
     : _fill = _layout(text, style, scaler),
       _halo = _layout(
         text,
@@ -339,7 +339,7 @@ class _Label {
 /// Places a label of [size] next to [p], trying left-above first and then
 /// the other sides, so it stays inside [bounds] and clear of [taken]. Null
 /// when no side has room.
-Rect? _place(
+Rect? placeChartLabel(
   Size size,
   Offset p,
   Rect bounds,
@@ -391,7 +391,9 @@ ChartLabelRects _dryRun(ChartLabelRects Function(Canvas) paint) {
 }
 
 /// Runs [paint] on a throwaway canvas and returns the cells it recorded.
-List<PixelCell> _dryCells(void Function(Canvas, List<PixelCell> sink) paint) {
+List<PixelCell> dryChartCells(
+  void Function(Canvas, List<PixelCell> sink) paint,
+) {
   final recorder = ui.PictureRecorder();
   final sink = <PixelCell>[];
   paint(Canvas(recorder), sink);
@@ -402,17 +404,18 @@ List<PixelCell> _dryCells(void Function(Canvas, List<PixelCell> sink) paint) {
 /// Y-axis labels right-aligned left of the plot, each centred on its
 /// value, plus x-axis labels centred under their ticks, skipped when they
 /// would touch the previous one.
-class _Axes {
-  _Axes({required this.yLabels, required this.xLabels});
+class ChartAxes {
+  ChartAxes({required this.yLabels, required this.xLabels});
 
-  final List<(_Label, double)> yLabels;
-  final List<(_Label, double)> xLabels;
+  final List<(ChartLabel, double)> yLabels;
+  final List<(ChartLabel, double)> xLabels;
 
-  static double width(Iterable<_Label> labels) =>
+  static double width(Iterable<ChartLabel> labels) =>
       labels.fold(0, (w, l) => math.max(w, l.size.width));
 
-  static double height(Iterable<_Label> labels, TextScaler s) => labels.isEmpty
-      ? _Label('0', _axisStyle, s).size.height
+  static double height(Iterable<ChartLabel> labels, TextScaler s) =>
+      labels.isEmpty
+      ? ChartLabel('0', chartAxisStyle, s).size.height
       : labels.fold(0, (h, l) => math.max(h, l.size.height));
 
   (List<Rect>, List<Rect>) paint(
@@ -427,10 +430,10 @@ class _Axes {
     for (final (label, v) in yLabels) {
       final py = y(v);
       pc.dotted(
-        _c(plot.left),
-        _c(py),
-        _c(plot.right) - 1,
-        _c(py),
+        chartCellOf(plot.left),
+        chartCellOf(py),
+        chartCellOf(plot.right) - 1,
+        chartCellOf(py),
         MeskColors.frameMuted,
         every: 3,
       );
@@ -483,23 +486,25 @@ class CumulativeChartPainter extends InspectableChartPainter {
   static const double _top = 8;
   static const double _right = 8;
 
-  ({Rect plot, _Axes axes}) _frame(Size size) {
+  ({Rect plot, ChartAxes axes}) _frame(Size size) {
     final y = [
-      for (final (_, l) in model.yTicks) _Label(l, _axisStyle, textScaler),
+      for (final (_, l) in model.yTicks)
+        ChartLabel(l, chartAxisStyle, textScaler),
     ];
     final x = [
-      for (final (_, l) in model.xTicks) _Label(l, _axisStyle, textScaler),
+      for (final (_, l) in model.xTicks)
+        ChartLabel(l, chartAxisStyle, textScaler),
     ];
-    final left = _Axes.width(y) + 10;
-    final bottom = _Axes.height(x, textScaler) + 7;
+    final left = ChartAxes.width(y) + 10;
+    final bottom = ChartAxes.height(x, textScaler) + 7;
     return (
       plot: Rect.fromLTRB(
         left,
-        math.max(_top, _Axes.height(y, textScaler) / 2 + 1),
+        math.max(_top, ChartAxes.height(y, textScaler) / 2 + 1),
         size.width - _right,
         size.height - bottom,
       ),
-      axes: _Axes(
+      axes: ChartAxes(
         yLabels: [
           for (var i = 0; i < y.length; i++) (y[i], model.yTicks[i].$1),
         ],
@@ -536,13 +541,13 @@ class CumulativeChartPainter extends InspectableChartPainter {
 
   @override
   List<PixelCell> debugCells(Size size) =>
-      _dryCells((c, sink) => _paint(c, size, sink));
+      dryChartCells((c, sink) => _paint(c, size, sink));
 
   ChartLabelRects _paint(Canvas canvas, Size size, [List<PixelCell>? sink]) {
     final (:plot, :axes) = _frame(size);
     double x(num d) => _x(plot, d);
     double y(num s) => _y(plot, s);
-    final pc = PixelCanvas(canvas, cell: _cell, record: sink != null);
+    final pc = PixelCanvas(canvas, cell: chartCell, record: sink != null);
     final (yRects, xRects) = axes.paint(
       canvas,
       pc,
@@ -554,8 +559,8 @@ class CumulativeChartPainter extends InspectableChartPainter {
     final m = model;
     final target = m.target;
     final today = Offset(x(m.todayX), y(m.history.last));
-    int cx(num d) => _c(x(d));
-    int cy(num s) => _c(y(s));
+    int cx(num d) => chartCellOf(x(d));
+    int cy(num s) => chartCellOf(y(s));
 
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(plot.left, 0, plot.right, plot.bottom + 1));
@@ -565,9 +570,9 @@ class CumulativeChartPainter extends InspectableChartPainter {
     if (deadlineX != null && deadlineX <= m.spanDays) {
       pc.dotted(
         cx(deadlineX),
-        _c(plot.top),
+        chartCellOf(plot.top),
         cx(deadlineX),
-        _c(plot.bottom) - 1,
+        chartCellOf(plot.bottom) - 1,
         MeskColors.heat2,
       );
     }
@@ -585,16 +590,16 @@ class CumulativeChartPainter extends InspectableChartPainter {
     if (m.hasFan && target != null) {
       final slowX = m.slowX;
       final wedge = [
-        math.Point(_corner(today.dx), _corner(today.dy)),
-        math.Point(_corner(x(m.fastX!)), _corner(y(target))),
+        math.Point(chartCorner(today.dx), chartCorner(today.dy)),
+        math.Point(chartCorner(x(m.fastX!)), chartCorner(y(target))),
       ];
       if (slowX != null) {
-        wedge.add(math.Point(_corner(x(slowX)), _corner(y(target))));
+        wedge.add(math.Point(chartCorner(x(slowX)), chartCorner(y(target))));
       } else {
         // Open: the slow edge stays flat to the axis end.
         wedge
-          ..add(math.Point(_corner(plot.right), _corner(y(target))))
-          ..add(math.Point(_corner(plot.right), _corner(today.dy)));
+          ..add(math.Point(chartCorner(plot.right), chartCorner(y(target))))
+          ..add(math.Point(chartCorner(plot.right), chartCorner(today.dy)));
       }
       pc.fillPolygon(wedge, ChartColors.fan, dither: true);
     }
@@ -602,9 +607,9 @@ class CumulativeChartPainter extends InspectableChartPainter {
     // What has been collected.
     final fill = [
       for (var i = 0; i < m.history.length; i++)
-        math.Point(_corner(x(i)), _corner(y(m.history[i]))),
-      math.Point(_corner(today.dx), _corner(plot.bottom)),
-      math.Point(_corner(x(0)), _corner(plot.bottom)),
+        math.Point(chartCorner(x(i)), chartCorner(y(m.history[i]))),
+      math.Point(chartCorner(today.dx), chartCorner(plot.bottom)),
+      math.Point(chartCorner(x(0)), chartCorner(plot.bottom)),
     ];
     pc.fillPolygon(fill, ChartColors.lineFill, dither: true);
     for (var i = 1; i < m.history.length; i++) {
@@ -621,8 +626,8 @@ class CumulativeChartPainter extends InspectableChartPainter {
     final projX = m.projX;
     if (projX != null && target != null) {
       pc.dotted(
-        _c(today.dx),
-        _c(today.dy),
+        chartCellOf(today.dx),
+        chartCellOf(today.dy),
         cx(projX),
         cy(target),
         ChartColors.projection,
@@ -632,9 +637,9 @@ class CumulativeChartPainter extends InspectableChartPainter {
     // The target.
     if (target != null) {
       pc.dotted(
-        _c(plot.left),
+        chartCellOf(plot.left),
         cy(target),
-        _c(plot.right),
+        chartCellOf(plot.right),
         cy(target),
         ChartColors.target,
       );
@@ -645,9 +650,9 @@ class CumulativeChartPainter extends InspectableChartPainter {
     if (inspect != null && inspect >= 0 && inspect < m.history.length) {
       pc.dotted(
         cx(inspect),
-        _c(plot.top),
+        chartCellOf(plot.top),
         cx(inspect),
-        _c(plot.bottom) - 1,
+        chartCellOf(plot.bottom) - 1,
         MeskColors.muted,
       );
       _block(pc, Offset(x(inspect), y(m.history[inspect])), MeskColors.text);
@@ -659,8 +664,8 @@ class CumulativeChartPainter extends InspectableChartPainter {
     final bounds = Rect.fromLTRB(plot.left, 0, size.width, plot.bottom);
     final marks = <Rect>[];
     _block(pc, today, MeskColors.text, halo: true);
-    final todayText = _Label(m.todayText, _todayStyle, textScaler);
-    final todayRect = _place(todayText.size, today, bounds, marks);
+    final todayText = ChartLabel(m.todayText, _todayStyle, textScaler);
+    final todayRect = placeChartLabel(todayText.size, today, bounds, marks);
     if (projX != null && target != null && projX <= m.spanDays) {
       _block(pc, Offset(x(projX), y(target)), MeskColors.accent, halo: true);
     }
@@ -671,16 +676,16 @@ class CumulativeChartPainter extends InspectableChartPainter {
     }
     if (projX != null && target != null && projX <= m.spanDays) {
       final arrival = Offset(x(projX), y(target));
-      final text = _Label(m.projLabel!, _markStyle, textScaler);
-      final r = _place(text.size, arrival, bounds, marks, gapX: 8);
+      final text = ChartLabel(m.projLabel!, _markStyle, textScaler);
+      final r = placeChartLabel(text.size, arrival, bounds, marks, gapX: 8);
       if (r != null) {
         text.paint(canvas, r.topLeft);
         marks.add(r);
       }
     }
     if (deadlineX != null && deadlineX <= m.spanDays && deadlineX >= 0) {
-      final text = _Label('son tarih', _axisStyle, textScaler);
-      final r = _place(
+      final text = ChartLabel('son tarih', chartAxisStyle, textScaler);
+      final r = placeChartLabel(
         text.size,
         Offset(x(deadlineX), plot.bottom - 1),
         bounds,
@@ -704,8 +709,8 @@ class CumulativeChartPainter extends InspectableChartPainter {
     Color color, {
     bool halo = false,
   }) {
-    final x = _corner(p.dx) - 1;
-    final y = _corner(p.dy) - 1;
+    final x = chartCorner(p.dx) - 1;
+    final y = chartCorner(p.dy) - 1;
     if (halo) pc.rect(x - 1, y - 1, 4, 4, MeskColors.bg);
     pc.rect(x, y, 2, 2, color);
   }
@@ -736,23 +741,25 @@ class DailyChartPainter extends InspectableChartPainter {
   static const double _right = 8;
   static const List<double> _ticks = [0, 60, 120];
 
-  ({Rect plot, _Axes axes}) _frame(Size size) {
+  ({Rect plot, ChartAxes axes}) _frame(Size size) {
     final y = [
-      for (final v in _ticks) _Label('${v.round()}', _axisStyle, textScaler),
+      for (final v in _ticks)
+        ChartLabel('${v.round()}', chartAxisStyle, textScaler),
     ];
     final x = [
-      for (final (_, l) in model.xTicks) _Label(l, _axisStyle, textScaler),
+      for (final (_, l) in model.xTicks)
+        ChartLabel(l, chartAxisStyle, textScaler),
     ];
-    final left = _Axes.width(y) + 10;
-    final bottom = _Axes.height(x, textScaler) + 7;
+    final left = ChartAxes.width(y) + 10;
+    final bottom = ChartAxes.height(x, textScaler) + 7;
     return (
       plot: Rect.fromLTRB(
         left,
-        math.max(_top, _Axes.height(y, textScaler) / 2 + 1),
+        math.max(_top, ChartAxes.height(y, textScaler) / 2 + 1),
         size.width - _right,
         size.height - bottom,
       ),
-      axes: _Axes(
+      axes: ChartAxes(
         yLabels: [for (var i = 0; i < y.length; i++) (y[i], _ticks[i])],
         xLabels: [
           for (var i = 0; i < x.length; i++) (x[i], model.xTicks[i].$1 + 0.5),
@@ -786,7 +793,7 @@ class DailyChartPainter extends InspectableChartPainter {
 
   @override
   List<PixelCell> debugCells(Size size) =>
-      _dryCells((c, sink) => _paint(c, size, sink));
+      dryChartCells((c, sink) => _paint(c, size, sink));
 
   ChartLabelRects _paint(Canvas canvas, Size size, [List<PixelCell>? sink]) {
     final (:plot, :axes) = _frame(size);
@@ -798,7 +805,7 @@ class DailyChartPainter extends InspectableChartPainter {
             DailyChartModel.maxMinutes *
             plot.height;
     double cx(num slot) => plot.left + slot * w;
-    final pc = PixelCanvas(canvas, cell: _cell, record: sink != null);
+    final pc = PixelCanvas(canvas, cell: chartCell, record: sink != null);
     final (yRects, xRects) = axes.paint(
       canvas,
       pc,
@@ -808,13 +815,13 @@ class DailyChartPainter extends InspectableChartPainter {
       (v) => cx(v),
     );
 
-    final bottom = _c(plot.bottom);
+    final bottom = chartCellOf(plot.bottom);
     for (var s = 0; s < DailyChartModel.slots; s++) {
       final m = model.minutes[s];
       if (m == null || m <= 0) continue;
-      final x0 = _corner(cx(s + 0.15));
-      final x1 = math.max(x0 + 1, _corner(cx(s + 0.85)));
-      final top = math.min(_c(y(m)), bottom - 1);
+      final x0 = chartCorner(cx(s + 0.15));
+      final x1 = math.max(x0 + 1, chartCorner(cx(s + 0.85)));
+      final top = math.min(chartCellOf(y(m)), bottom - 1);
       pc.rect(
         x0,
         top,
@@ -828,8 +835,8 @@ class DailyChartPainter extends InspectableChartPainter {
     }
 
     if (inspect != null) {
-      final ix = _c(cx(inspect + 0.5));
-      pc.dotted(ix, _c(plot.top), ix, bottom - 1, MeskColors.muted);
+      final ix = chartCellOf(cx(inspect + 0.5));
+      pc.dotted(ix, chartCellOf(plot.top), ix, bottom - 1, MeskColors.muted);
     }
 
     int? lastX;
@@ -837,8 +844,8 @@ class DailyChartPainter extends InspectableChartPainter {
     for (var s = 0; s < DailyChartModel.slots; s++) {
       final a = model.average[s];
       if (a == null) continue;
-      final px = _c(cx(s + 0.5));
-      final py = _c(y(a));
+      final px = chartCellOf(cx(s + 0.5));
+      final py = chartCellOf(y(a));
       if (lastX != null) pc.line(lastX, lastY!, px, py, ChartColors.average);
       lastX = px;
       lastY = py;
@@ -849,8 +856,8 @@ class DailyChartPainter extends InspectableChartPainter {
     if (lastAverage != null) {
       final last = Offset(cx(DailyChartModel.slots - 0.5), y(lastAverage));
       pc.rect(
-        _corner(last.dx) - 1,
-        _corner(last.dy) - 1,
+        chartCorner(last.dx) - 1,
+        chartCorner(last.dy) - 1,
         2,
         2,
         ChartColors.average,
@@ -859,8 +866,8 @@ class DailyChartPainter extends InspectableChartPainter {
     pc.flush();
     if (lastAverage != null) {
       final last = Offset(cx(DailyChartModel.slots - 0.5), y(lastAverage));
-      final text = _Label(model.lastLabel, _markStyle, textScaler);
-      final r = _place(
+      final text = ChartLabel(model.lastLabel, _markStyle, textScaler);
+      final r = placeChartLabel(
         text.size,
         last,
         Rect.fromLTRB(plot.left, 0, size.width, plot.bottom),

@@ -6,7 +6,7 @@ import '../../app/views.dart';
 import '../../domain/format.dart';
 import '../../domain/projection.dart';
 import '../../ui/theme.dart';
-import '../../ui/pixel/pixel_border.dart';
+import '../../ui/widgets/mode_switch.dart';
 import 'backward_section.dart';
 import 'forward_section.dart';
 import 'trial_section.dart';
@@ -125,8 +125,10 @@ class _HesaplaScreenState extends ConsumerState<HesaplaScreen> {
             children: [
               const Text('Hesapla', style: MeskType.screenTitle),
               const SizedBox(height: 16),
-              _ModeSwitch(
-                mode: _mode,
+              MeskModeSwitch<_Mode>(
+                values: _Mode.values,
+                selected: _mode,
+                titleOf: (m) => m.title,
                 onChanged: (m) => setState(() => _mode = m),
               ),
               const SizedBox(height: 20),
@@ -221,66 +223,6 @@ class _SkillSelector extends StatelessWidget {
             ),
             const PixelIcon(PixelGlyph.expandMore, color: MeskColors.muted),
           ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The three calculators as a segmented control; each segment is at least
-/// 44 px tall and its label may take two lines.
-class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.mode, required this.onChanged});
-
-  final _Mode mode;
-  final ValueChanged<_Mode> onChanged;
-
-  Widget _segment(_Mode m) {
-    final on = m == mode;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: InkWell(
-          onTap: () => onChanged(m),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            decoration: ShapeDecoration(
-              color: on ? MeskColors.surfaceRaised : null,
-              shape: PixelBorder(
-                color: on ? MeskColors.accent : Colors.transparent,
-              ),
-            ),
-            child: Text(
-              m.title,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: MeskType.caption.copyWith(
-                height: 1.05,
-                color: on ? MeskColors.accent : MeskColors.muted,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const ShapeDecoration(
-      color: MeskColors.surface,
-      shape: PixelBorder(color: MeskColors.frameMuted),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(5),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 2,
-          children: [for (final m in _Mode.values) _segment(m)],
         ),
       ),
     ),

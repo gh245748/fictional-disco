@@ -28,7 +28,9 @@ import '../domain/exam/exam_template.dart';
 import '../features/sinav/deneme_detail_screen.dart';
 import '../features/sinav/deneme_form_screen.dart';
 import '../features/sinav/deneme_list_screen.dart';
+import '../features/sinav/question_form_screen.dart';
 import '../features/sinav/setup_screen.dart';
+import '../features/sinav/sinav_screen.dart';
 import '../features/skills/skill_detail_screen.dart';
 import '../features/skills/skill_edit_screen.dart';
 import '../features/skills/skills_screen.dart';
@@ -235,6 +237,11 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/basarimlar',
         builder: (_, _) => const AchievementsScreen(),
+      ),
+      GoRoute(path: '/sinav', builder: (_, _) => const SinavScreen()),
+      GoRoute(
+        path: '/sinav/soru/yeni',
+        builder: (_, _) => const QuestionFormScreen(),
       ),
       // `extra: true` when opened by turning exam mode on: "Kaydet" then
       // enables it.
