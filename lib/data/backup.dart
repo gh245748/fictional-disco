@@ -8,6 +8,7 @@ import '../domain/finance/money.dart';
 import '../domain/models.dart';
 import '../domain/timer_machine.dart';
 import 'db.dart';
+import 'exam_repos.dart' show ExamMetaRepo;
 
 const String backupFormat = 'mesk-backup';
 const int backupVersion = 1;
@@ -137,6 +138,10 @@ class BackupSummary {
     this.hasKese = false,
     this.keseRecords = 0,
     this.keseSetUp = false,
+    this.hasExam = false,
+    this.mockExams = 0,
+    this.questionLogs = 0,
+    this.examSetUp = false,
   });
 
   /// When the file was made; null when the file does not say.
@@ -154,6 +159,19 @@ class BackupSummary {
 
   /// Whether the file holds Kese settings, i.e. Kese was set up.
   final bool keseSetUp;
+
+  /// Whether the file holds any Sınav store. Without one (a file made before
+  /// Sınav) a restore keeps the current Sınav data; with one it replaces it.
+  final bool hasExam;
+
+  /// Denemes (mock exams) in the file.
+  final int mockExams;
+
+  /// Question logs in the file.
+  final int questionLogs;
+
+  /// Whether the file holds Sınav settings, i.e. Sınav was set up.
+  final bool examSetUp;
 }
 
 /// Validates [jsonText] like [importBackup] does, without writing anything,
@@ -169,6 +187,12 @@ BackupSummary inspectBackup(String jsonText) {
     keseRecords: parsed['moneyRecords']?.length ?? 0,
     keseSetUp: (parsed['moneyMeta'] ?? const []).any(
       (r) => r.key == 'settings',
+    ),
+    hasExam: _examStores.any(parsed.containsKey),
+    mockExams: parsed['mockExams']?.length ?? 0,
+    questionLogs: parsed['questionLogs']?.length ?? 0,
+    examSetUp: (parsed['examMeta'] ?? const []).any(
+      (r) => r.key == ExamMetaRepo.settingsKey,
     ),
   );
 }

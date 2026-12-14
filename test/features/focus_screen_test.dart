@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mesk/app/providers.dart';
 import 'package:mesk/app/router.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/data/kv_repo.dart';
+import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/presets_repo.dart';
+import 'package:mesk/data/skills_repo.dart';
+import 'package:sembast/sembast.dart' show DatabaseClient;
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/exam/exam_models.dart';
 import 'package:mesk/domain/exam/exam_template.dart';
@@ -772,7 +779,7 @@ void main() {
   });
 
   group('question fields in the summary', () {
-    const linked = ExamSettings(
+    final linked = ExamSettings(
       enabled: true,
       links: {ExamCourse.tarih: 'ingilizce', ExamCourse.edebiyat: 'satranc'},
     );
@@ -781,20 +788,37 @@ void main() {
 
     Future<MeskDb> openSummary(
       WidgetTester t, {
-      ExamSettings? settings = linked,
+      ExamSettings? settings,
+      bool exam = true,
+      LogPipeline Function(MeskDb db)? pipeline,
+      List<Override> Function(MeskDb db)? overrides,
+      Future<void> Function(MeskDb db)? beforeBitir,
     }) async {
       final db = await openTestDb(
         t,
         seed: (db) async {
           await seedDemo(db);
-          if (settings != null) await ExamMetaRepo(db).putSettings(settings);
+          if (exam) {
+            await ExamMetaRepo(db).putSettings(settings ?? linked);
+          }
         },
       );
       final clock = demoClock();
-      await pumpMeskApp(t, db, '/odak', clock: clock);
+      await pumpMeskApp(
+        t,
+        db,
+        '/odak',
+        clock: clock,
+        pipeline: pipeline?.call(db),
+        overrides: overrides?.call(db) ?? const [],
+      );
       await tapVisible(t, find.text('Serbest'));
       await tapVisible(t, find.text('Başlat'));
       await _wait(t, clock, const Duration(minutes: 90));
+      if (beforeBitir != null) {
+        await t.runAsync(() => beforeBitir(db));
+        await t.pumpAndSettle();
+      }
       await tapVisible(t, find.text('Bitir'));
       expect(find.text('Oturum özeti'), findsOneWidget);
       return db;
@@ -947,8 +971,121 @@ void main() {
     });
 
     testWidgets('no exam settings hide the fields', (t) async {
-      await openSummary(t, settings: null);
+      await openSummary(t, exam: false);
       expect(solved, findsNothing);
     });
+
+    testWidgets('a sheet closed while saving still writes the log', (t) async {
+      late _GatedPipeline gated;
+      final db = await openSummary(
+        t,
+        pipeline: (db) => gated = _GatedPipeline(db, demoClock()),
+      );
+      await tapVisible(t, solved);
+      await t.enterText(solved, '40');
+      await t.enterText(correct, '30');
+      await tapVisible(t, find.text('Kaydet'));
+      expect(find.text('Oturum özeti'), findsOneWidget);
+
+      // Back and a tap outside do nothing while it saves.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.text('Oturum özeti'), findsOneWidget);
+
+      // A drag down still closes it.
+      Navigator.of(t.element(find.text('Oturum özeti'))).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Oturum özeti'), findsNothing);
+
+      gated.gate.complete();
+      await settleUntil(t, () => false, timeout: const Duration(seconds: 1));
+      final saved = await logs(t, db);
+      expect(saved, hasLength(1));
+      expect(saved.single.solved, 40);
+      expect(saved.single.correct, 30);
+      expect(saved.single.course, ExamCourse.tarih);
+      expect(await _newEntries(t, db, 'ingilizce'), hasLength(1));
+    });
+
+    testWidgets('a failed question write says so and keeps the session', (
+      t,
+    ) async {
+      final db = await openSummary(
+        t,
+        overrides: (db) => [
+          questionLogsRepoProvider.overrideWithValue(_FailingLogs(db)),
+        ],
+      );
+      await tapVisible(t, solved);
+      await t.enterText(solved, '40');
+      await tapVisible(t, find.text('Kaydet'));
+      await settleUntil(
+        t,
+        () => find
+            .text('Oturum kaydedildi, soru sayısı kaydedilemedi.')
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(
+        find.text('Oturum kaydedildi, soru sayısı kaydedilemedi.'),
+        findsOneWidget,
+      );
+      expect(find.text('Oturum özeti'), findsNothing);
+      expect(await _newEntries(t, db, 'ingilizce'), hasLength(1));
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('an archived linked skill shows no question fields', (t) async {
+      final db = await openSummary(
+        t,
+        beforeBitir: (db) async {
+          final skill = (await SkillsRepo(db).get('ingilizce'))!;
+          await SkillsRepo(db)
+              .put(skill.copyWith(archivedAt: DateTime.utc(2026, 11, 21)));
+        },
+      );
+      expect(find.text('TARİH'), findsNothing);
+      expect(solved, findsNothing);
+      await tapVisible(t, find.text('Kaydet'));
+      expect(await _newEntries(t, db, 'ingilizce'), hasLength(1));
+      expect(await logs(t, db), isEmpty);
+    });
+
+    testWidgets('solved says next and moves to doğru', (t) async {
+      await openSummary(t);
+      await tapVisible(t, solved);
+      expect(t.widget<TextField>(solved).textInputAction, TextInputAction.next);
+      expect(
+        t.widget<TextField>(correct).textInputAction,
+        TextInputAction.done,
+      );
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(t.widget<TextField>(correct).focusNode!.hasFocus, isTrue);
+    });
   });
+}
+
+/// Holds every entry save until [gate] completes.
+class _GatedPipeline extends LogPipeline {
+  _GatedPipeline(super.db, super.clock);
+
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<PipelineResult> saveEntry(TimeEntry e) async {
+    await gate.future;
+    return super.saveEntry(e);
+  }
+}
+
+/// Question logs that cannot be written.
+class _FailingLogs extends QuestionLogsRepo {
+  _FailingLogs(super.db);
+
+  @override
+  Future<void> put(QuestionLog value, {DatabaseClient? txn}) =>
+      throw StateError('disk full');
 }

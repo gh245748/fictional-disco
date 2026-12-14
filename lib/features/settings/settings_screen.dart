@@ -176,13 +176,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// An empty safety copy (restore onto a fresh install) is not worth
-  /// offering as an undo target. Kese records or a Kese setup count as data.
+  /// offering as an undo target. Kese and Sınav records, or either setup,
+  /// count as data.
   static bool _hasData(BackupSummary b) =>
       b.skills > 0 ||
       b.entries > 0 ||
       b.habits > 0 ||
       b.keseRecords > 0 ||
-      b.keseSetUp;
+      b.keseSetUp ||
+      b.mockExams > 0 ||
+      b.questionLogs > 0 ||
+      b.examSetUp;
 
   /// What a restore of [b] does to Kese: a file without Kese (made before
   /// it) keeps it; any other replaces it with the file's records.
@@ -190,6 +194,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ? 'Kese: ${formatCount(b.keseRecords)} kayıt (mevcut Kese bununla '
             'değişir).'
       : 'Kese verilerin korunur.';
+
+  /// The same for Sınav: a file made before it keeps it.
+  static String _describeExam(BackupSummary b) => b.hasExam
+      ? 'Sınav: ${formatCount(b.mockExams)} deneme, '
+            '${formatCount(b.questionLogs)} soru kaydı (mevcut Sınav bununla '
+            'değişir).'
+      : 'Sınav verilerin korunur.';
 
   /// "21 Kasım 2026 tarihli yedek: 12 yetenek, 1.240 kayıt, 5 alışkanlık."
   static String _describe(BackupSummary b) {
@@ -226,6 +237,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             Text(
               _describeKese(summary),
+              style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
+            ),
+            Text(
+              _describeExam(summary),
               style: MeskType.body14.copyWith(fontWeight: FontWeight.w400),
             ),
             if (sessionActive)

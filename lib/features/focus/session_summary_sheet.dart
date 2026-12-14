@@ -88,10 +88,13 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
     super.dispose();
   }
 
-  /// The course the chosen skill is linked to, while exam mode is on.
+  /// The course the chosen skill is linked to, while exam mode is on. An
+  /// archived skill counts as unlinked, as the setup shows it.
   ExamCourse? get _course {
     final settings = ref.read(examSettingsProvider).value;
     if (settings == null || !settings.enabled) return null;
+    final skills = ref.read(skillsProvider).value ?? const <Skill>[];
+    if (skills.any((s) => s.id == _skillId && s.archived)) return null;
     return settings.courseForSkill(_skillId);
   }
 
@@ -128,23 +131,26 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
   }
 
   /// Writes the question log of the entry just saved. The pipeline offers no
-  /// hook for another store, so this runs right after its transaction.
-  Future<void> _saveQuestions(ExamCourse course, String entryId) async {
-    final solved = _solvedValue;
-    if (solved == null) return;
-    final db = ref.read(dbProvider);
-    final entry = await EntriesRepo(db).get(entryId);
+  /// hook for another store, so this runs right after its transaction. It
+  /// uses no `ref`: the sheet may be gone by then (dragged down).
+  static Future<void> _saveQuestions({
+    required EntriesRepo entries,
+    required QuestionLogsRepo logs,
+    required int dayStartHour,
+    required ExamCourse course,
+    required String entryId,
+    required int solved,
+    required int? correct,
+  }) async {
+    final entry = await entries.get(entryId);
     if (entry == null) return;
-    final dayStart = ref.read(settingsProvider).value?.dayStartHour ?? 0;
-    await QuestionLogsRepo(db).put(
+    await logs.put(
       QuestionLog(
         id: 'q-$entryId',
-        day: dayOfInstant(entry.startedAt, entry.offsetMinutes, dayStart),
+        day: dayOfInstant(entry.startedAt, entry.offsetMinutes, dayStartHour),
         course: course,
         solved: solved,
-        correct: _correct.text.trim().isEmpty
-            ? null
-            : _readCount(_correct.text),
+        correct: correct,
         entryId: entryId,
         createdAt: DateTime.now().toUtc(),
       ),
@@ -156,9 +162,18 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
     setState(() => _submitted = true);
     if (!_questionsValid) return;
     setState(() => _busy = true);
+    // Everything from `ref` is read now, before the first await.
     final ctl = ref.read(timerControllerProvider.notifier);
-    // The course of the skill chosen now, kept for after the save.
+    final entries = EntriesRepo(ref.read(dbProvider));
+    final logs = ref.read(questionLogsRepoProvider);
+    final dayStartHour = ref.read(settingsProvider).value?.dayStartHour ?? 0;
+    // The course of the skill chosen now, and the typed counts, kept for
+    // after the save.
     final course = _course;
+    final solved = _solvedValue;
+    final correct = _correct.text.trim().isEmpty
+        ? null
+        : _readCount(_correct.text);
     final entryId = 'timer-${_summary.startedAt.microsecondsSinceEpoch}';
     PipelineResult? saved;
     try {
@@ -180,9 +195,17 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
       return;
     }
     var questionsLost = false;
-    if (saved != null && course != null) {
+    if (saved != null && course != null && solved != null) {
       try {
-        await _saveQuestions(course, entryId);
+        await _saveQuestions(
+          entries: entries,
+          logs: logs,
+          dayStartHour: dayStartHour,
+          course: course,
+          entryId: entryId,
+          solved: solved,
+          correct: correct,
+        );
       } on Object {
         questionsLost = true;
       }
@@ -246,110 +269,119 @@ class _SessionSummarySheetState extends ConsumerState<SessionSummarySheet> {
     final tracked = ref.watch(trackedSecondsProvider).value;
     final tiles = tracked == null ? 0 : tilesGained(tracked, _seconds);
     final skill = skills.where((s) => s.id == _skillId).firstOrNull;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        24,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: const Text('Oturum özeti', style: MeskType.sectionTitle),
-          ),
-          const SizedBox(height: 16),
-          if (choices.any((s) => s.id == _skillId))
-            DropdownButtonFormField<String>(
-              key: const ValueKey('summary-skill'),
-              initialValue: _skillId,
-              isExpanded: true,
-              icon: const PixelIcon(
-                PixelGlyph.expandMore,
-                color: MeskColors.muted,
+    // No back or tap outside while saving: the sheet waits for the save.
+    return PopScope(
+      canPop: !_busy,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          24,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              header: true,
+              child: const Text('Oturum özeti', style: MeskType.sectionTitle),
+            ),
+            const SizedBox(height: 16),
+            if (choices.any((s) => s.id == _skillId))
+              DropdownButtonFormField<String>(
+                key: const ValueKey('summary-skill'),
+                initialValue: _skillId,
+                isExpanded: true,
+                icon: const PixelIcon(
+                  PixelGlyph.expandMore,
+                  color: MeskColors.muted,
+                ),
+                decoration: const InputDecoration(labelText: 'Yetenek'),
+                dropdownColor: MeskColors.surface,
+                style: MeskType.body15,
+                items: [
+                  for (final s in choices)
+                    DropdownMenuItem(value: s.id, child: Text(s.name)),
+                ],
+                onChanged: (id) => setState(() => _skillId = id ?? _skillId),
               ),
-              decoration: const InputDecoration(labelText: 'Yetenek'),
-              dropdownColor: MeskColors.surface,
-              style: MeskType.body15,
-              items: [
-                for (final s in choices)
-                  DropdownMenuItem(value: s.id, child: Text(s.name)),
-              ],
-              onChanged: (id) => setState(() => _skillId = id ?? _skillId),
-            ),
-          if (ref.watch(examEnabledProvider) && _course != null)
-            _QuestionFields(
-              course: _course!,
-              solved: _solved,
-              correct: _correct,
-              solvedError: _solvedError,
-              correctError: _correctError,
-              onChanged: () => setState(() {}),
-            ),
-          const SizedBox(height: 20),
-          _Row(
-            label: 'Çalışma süresi',
-            value: Text(formatDuration(_seconds), style: MeskType.body15),
-          ),
-          if (_maxMinutes > 1)
-            SliderTheme(
-              data: SliderTheme.of(context)
-                  .copyWith(tickMarkShape: SliderTickMarkShape.noTickMark),
-              child: Slider(
-                key: const ValueKey('summary-trim'),
-                value: _minutes.toDouble(),
-                min: 1,
-                max: _maxMinutes.toDouble(),
-                divisions: _maxMinutes - 1,
-                activeColor: MeskColors.accent,
-                inactiveColor: MeskColors.track,
-                semanticFormatterCallback: (v) =>
-                    formatDuration(v.round() * 60),
-                onChanged: (v) => setState(() => _minutes = v.round()),
+            if (ref.watch(examEnabledProvider) && _course != null)
+              _QuestionFields(
+                course: _course!,
+                solved: _solved,
+                correct: _correct,
+                solvedError: _solvedError,
+                correctError: _correctError,
+                onChanged: () => setState(() {}),
               ),
-            ),
-          if (tiles > 0) _TileGain(tiles: tiles, stat: skill?.primary),
-          if (_mode == TimerMode.pomodoro) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
             _Row(
-              label: 'Tamamlanan pomodoro',
-              value: Text('${_summary.pomodoros}', style: MeskType.levelNumber),
+              label: 'Çalışma süresi',
+              value: Text(formatDuration(_seconds), style: MeskType.body15),
             ),
-          ],
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('summary-note'),
-            controller: _note,
-            maxLength: 200,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            style: MeskType.body15,
-            decoration: const InputDecoration(labelText: 'Not (isteğe bağlı)'),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 8,
-            children: [
-              MeskTextButton('Vazgeç', onPressed: _busy ? null : _discard),
-              MeskPrimaryButton(
-                label: 'Kaydet',
-                onPressed: _busy ? null : _save,
+            if (_maxMinutes > 1)
+              SliderTheme(
+                data: SliderTheme.of(context)
+                    .copyWith(tickMarkShape: SliderTickMarkShape.noTickMark),
+                child: Slider(
+                  key: const ValueKey('summary-trim'),
+                  value: _minutes.toDouble(),
+                  min: 1,
+                  max: _maxMinutes.toDouble(),
+                  divisions: _maxMinutes - 1,
+                  activeColor: MeskColors.accent,
+                  inactiveColor: MeskColors.track,
+                  semanticFormatterCallback: (v) =>
+                      formatDuration(v.round() * 60),
+                  onChanged: (v) => setState(() => _minutes = v.round()),
+                ),
+              ),
+            if (tiles > 0) _TileGain(tiles: tiles, stat: skill?.primary),
+            if (_mode == TimerMode.pomodoro) ...[
+              const SizedBox(height: 8),
+              _Row(
+                label: 'Tamamlanan pomodoro',
+                value: Text(
+                  '${_summary.pomodoros}',
+                  style: MeskType.levelNumber,
+                ),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('summary-note'),
+              controller: _note,
+              maxLength: 200,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              style: MeskType.body15,
+              decoration: const InputDecoration(
+                labelText: 'Not (isteğe bağlı)',
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                MeskTextButton('Vazgeç', onPressed: _busy ? null : _discard),
+                MeskPrimaryButton(
+                  label: 'Kaydet',
+                  onPressed: _busy ? null : _save,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 /// The optional "Çözülen soru" and "Doğru" fields of the linked course.
-class _QuestionFields extends StatelessWidget {
+class _QuestionFields extends StatefulWidget {
   const _QuestionFields({
     required this.course,
     required this.solved,
@@ -365,6 +397,19 @@ class _QuestionFields extends StatelessWidget {
   final String? solvedError;
   final String? correctError;
   final VoidCallback onChanged;
+
+  @override
+  State<_QuestionFields> createState() => _QuestionFieldsState();
+}
+
+class _QuestionFieldsState extends State<_QuestionFields> {
+  final FocusNode _correctFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _correctFocus.dispose();
+    super.dispose();
+  }
 
   Widget _error(String? text) => text == null
       ? const SizedBox.shrink()
@@ -382,7 +427,7 @@ class _QuestionFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 16),
-        MeskLabel(course.label),
+        MeskLabel(widget.course.label),
         const SizedBox(height: 4),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,31 +436,35 @@ class _QuestionFields extends StatelessWidget {
             Expanded(
               child: TextField(
                 key: const ValueKey('summary-solved'),
-                controller: solved,
+                controller: widget.solved,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _correctFocus.requestFocus,
                 style: MeskType.body15,
                 decoration: calmErrors(
                   const InputDecoration(labelText: 'Çözülen soru'),
                 ),
-                onChanged: (_) => onChanged(),
+                onChanged: (_) => widget.onChanged(),
               ),
             ),
             Expanded(
               child: TextField(
                 key: const ValueKey('summary-correct'),
-                controller: correct,
+                controller: widget.correct,
+                focusNode: _correctFocus,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
                 style: MeskType.body15,
                 decoration: calmErrors(
                   const InputDecoration(labelText: 'Doğru'),
                 ),
-                onChanged: (_) => onChanged(),
+                onChanged: (_) => widget.onChanged(),
               ),
             ),
           ],
         ),
-        _error(solvedError),
-        _error(correctError),
+        _error(widget.solvedError),
+        _error(widget.correctError),
       ],
     ),
   );

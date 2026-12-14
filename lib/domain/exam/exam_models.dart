@@ -228,8 +228,25 @@ class MockExam {
   };
 }
 
+/// The highest TYT target net (120 questions).
+const int maxTargetTyt = 120;
+
+/// The highest AYT target net (80 questions).
+const int maxTargetAyt = 80;
+
+/// The highest question count of one course in a section.
+const int maxCountOverride = 99;
+
+void _checkTarget(double? v, int max, String what) {
+  if (v != null && !(v >= 0 && v <= max)) {
+    throw FormatException('Invalid $what', v);
+  }
+}
+
 class ExamSettings {
-  const ExamSettings({
+  /// Throws [FormatException] for a target outside 0..[maxTargetTyt] or
+  /// 0..[maxTargetAyt], or a count override outside 1..[maxCountOverride].
+  ExamSettings({
     this.enabled = false,
     this.field = ExamField.soz,
     this.examDate,
@@ -237,7 +254,15 @@ class ExamSettings {
     this.targetAyt,
     this.links = const {},
     this.countOverrides = const {},
-  });
+  }) {
+    _checkTarget(targetTyt, maxTargetTyt, 'targetTyt');
+    _checkTarget(targetAyt, maxTargetAyt, 'targetAyt');
+    for (final e in countOverrides.entries) {
+      if (e.value < 1 || e.value > maxCountOverride) {
+        throw FormatException('Invalid override', '${e.key}=${e.value}');
+      }
+    }
+  }
 
   factory ExamSettings.fromJson(Map<String, Object?> j) {
     final links = <ExamCourse, String>{

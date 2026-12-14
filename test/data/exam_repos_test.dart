@@ -36,9 +36,9 @@ QuestionLog _log(String id, {String? entryId}) => QuestionLog(
   createdAt: _t0,
 );
 
-const _settings = ExamSettings(
+final _settings = ExamSettings(
   enabled: true,
-  examDate: LocalDay(2027, 6, 19),
+  examDate: const LocalDay(2027, 6, 19),
   targetTyt: 80,
   links: {ExamCourse.tarih: 's1'},
 );
@@ -110,6 +110,25 @@ void main() {
       _log('q1', entryId: 'e1').toJson(),
     );
     expect(_dataOf(await exportBackup(fresh, now)), _dataOf(backup));
+  });
+
+  test('inspectBackup counts denemes and question logs', () async {
+    await _seed(db);
+    await QuestionLogsRepo(db).put(_log('q2'));
+    final backup = await exportBackup(db, now);
+    final summary = inspectBackup(backup);
+    expect(summary.hasExam, isTrue);
+    expect(summary.mockExams, 1);
+    expect(summary.questionLogs, 2);
+    expect(summary.examSetUp, isTrue);
+
+    final old = inspectBackup(
+      _with(backup, {}, drop: ['examMeta', 'mockExams', 'questionLogs']),
+    );
+    expect(old.hasExam, isFalse);
+    expect(old.mockExams, 0);
+    expect(old.questionLogs, 0);
+    expect(old.examSetUp, isFalse);
   });
 
   test('old backup keeps exam data', () async {

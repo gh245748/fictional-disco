@@ -68,7 +68,7 @@ Future<void> Function(MeskDb) _seed(
   }
 };
 
-const _full = ExamSettings(
+final _full = ExamSettings(
   enabled: true,
   examDate: _examDay,
   targetTyt: 90,
@@ -134,7 +134,7 @@ void main() {
     final db = await openTestDb(
       t,
       seed: _seed(
-        const ExamSettings(enabled: true, examDate: _examDay),
+        ExamSettings(enabled: true, examDate: _examDay),
         exams: _exams.take(2).toList(),
         logs: [_log('q1', 20, null)],
       ),
@@ -158,10 +158,7 @@ void main() {
   });
 
   testWidgets('no date asks for it', (t) async {
-    final db = await openTestDb(
-      t,
-      seed: _seed(const ExamSettings(enabled: true)),
-    );
+    final db = await openTestDb(t, seed: _seed(ExamSettings(enabled: true)));
     await _open(t, db);
     expect(find.text('Sınav tarihini gir'), findsOneWidget);
     expect(find.textContaining("YKS'YE"), findsNothing);
@@ -170,7 +167,7 @@ void main() {
   testWidgets('exam day', (t) async {
     final db = await openTestDb(
       t,
-      seed: _seed(const ExamSettings(enabled: true, examDate: _today)),
+      seed: _seed(ExamSettings(enabled: true, examDate: _today)),
     );
     await _open(t, db);
     expect(find.text('YKS BUGÜN'), findsOneWidget);
@@ -181,7 +178,7 @@ void main() {
     final db = await openTestDb(
       t,
       seed: _seed(
-        const ExamSettings(enabled: true, examDate: LocalDay(2026, 11, 1)),
+        ExamSettings(enabled: true, examDate: const LocalDay(2026, 11, 1)),
       ),
     );
     await _open(t, db);

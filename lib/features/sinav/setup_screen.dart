@@ -15,13 +15,10 @@ import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/widgets/field_order.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../kese/money_entry_sheet.dart' show CalmErrors, calmErrors;
 import '../skills/skills_controller.dart';
-
-const int _maxTytTarget = 120;
-const int _maxAytTarget = 80;
-const int _maxCount = 99;
 
 /// A target net as typed: a comma or a dot for the decimals. Empty reads as
 /// "no target"; [Object] is the parsed value or [_bad] when it does not read
@@ -37,7 +34,7 @@ Object? _parseTarget(String text, int max) {
 
 int? _parseCount(String text) {
   final v = int.tryParse(text.trim());
-  return v != null && v >= 1 && v <= _maxCount ? v : null;
+  return v != null && v >= 1 && v <= maxCountOverride ? v : null;
 }
 
 String _targetText(double? v) {
@@ -82,7 +79,7 @@ class _SetupForm extends ConsumerStatefulWidget {
 }
 
 class _SetupFormState extends ConsumerState<_SetupForm> {
-  late final ExamSettings _base = widget.initial ?? const ExamSettings();
+  late final ExamSettings _base = widget.initial ?? ExamSettings();
   late final _tyt = TextEditingController(text: _targetText(_base.targetTyt));
   late final _ayt = TextEditingController(text: _targetText(_base.targetAyt));
   late LocalDay? _date = _base.examDate;
@@ -97,19 +94,21 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
   };
   bool _countsOpen = false;
   bool _busy = false;
+  final FieldOrder _order = FieldOrder();
 
   @override
   void dispose() {
     _tyt.dispose();
     _ayt.dispose();
+    _order.dispose();
     for (final c in _counts.values) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Object? get _tytValue => _parseTarget(_tyt.text, _maxTytTarget);
-  Object? get _aytValue => _parseTarget(_ayt.text, _maxAytTarget);
+  Object? get _tytValue => _parseTarget(_tyt.text, maxTargetTyt);
+  Object? get _aytValue => _parseTarget(_ayt.text, maxTargetAyt);
 
   bool get _valid =>
       !identical(_tytValue, _bad) &&
@@ -263,7 +262,11 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     try {
       await ExamMetaRepo(ref.read(dbProvider)).putSettings(
         _base.copyWith(
-          enabled: widget.enableOnSave ? true : _base.enabled,
+          // The first save turns the mode on, whichever way setup was
+          // opened; later saves from the Kurulum row leave it as it was.
+          enabled: widget.enableOnSave || widget.initial == null
+              ? true
+              : _base.enabled,
           examDate: _date,
           targetTyt: _tytValue as double?,
           targetAyt: _aytValue as double?,
@@ -294,6 +297,9 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     return TextField(
       key: ValueKey(key),
       controller: c,
+      focusNode: _order.node(key),
+      textInputAction: _order.action(key),
+      onEditingComplete: _order.onEditingComplete(key),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
       style: MeskType.body15,
@@ -319,7 +325,8 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
           spacing: 12,
           children: [
             Expanded(child: Text(course.label, style: MeskType.body15)),
-            Flexible(
+            // Both halves are fixed, so every chevron sits at the end.
+            Expanded(
               child: Text(
                 linked?.name ?? 'bağlı değil',
                 textAlign: TextAlign.end,
@@ -351,6 +358,9 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
               child: TextField(
                 key: ValueKey('count-$key'),
                 controller: c,
+                focusNode: _order.node('count-$key'),
+                textInputAction: _order.action('count-$key'),
+                onEditingComplete: _order.onEditingComplete('count-$key'),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 maxLength: 2,
@@ -364,7 +374,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         ),
         if (invalid)
           const Text(
-            '1 ile $_maxCount arasında olmalı',
+            '1 ile $maxCountOverride arasında olmalı',
             style: MeskType.caption,
           ),
       ],
@@ -403,6 +413,13 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     // Rebuild when the skills load or change (names, archived).
     ref.watch(skillsProvider);
     final date = _date;
+    _order.keys = [
+      'target-tyt',
+      'target-ayt',
+      if (_countsOpen)
+        for (final s in sozSections())
+          for (final c in s.courses.keys) 'count-${s.id}.${c.name}',
+    ];
     return CalmErrors(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -434,9 +451,9 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
             const SizedBox(height: 24),
             const MeskLabel('Hedef netler'),
             const SizedBox(height: 8),
-            _targetField('target-tyt', _tyt, 'TYT hedefi', _maxTytTarget),
+            _targetField('target-tyt', _tyt, 'TYT hedefi', maxTargetTyt),
             const SizedBox(height: 12),
-            _targetField('target-ayt', _ayt, 'AYT hedefi', _maxAytTarget),
+            _targetField('target-ayt', _ayt, 'AYT hedefi', maxTargetAyt),
             const SizedBox(height: 24),
             const MeskLabel('Dersler ve yetenekler'),
             const SizedBox(height: 8),

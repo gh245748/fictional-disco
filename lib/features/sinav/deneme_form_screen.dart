@@ -14,6 +14,7 @@ import '../../ui/pixel/pixel_glyphs.dart';
 import '../../ui/pixel/pixel_icon.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
+import '../../ui/widgets/field_order.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/pixel_switch.dart';
 import '../kese/money_entry_sheet.dart' show CalmErrors, calmErrors;
@@ -135,6 +136,11 @@ class _FormState extends ConsumerState<_Form> {
   late ExamCourse _course = widget.exam?.course ?? ExamCourse.tarih;
   final Map<String, TextEditingController> _fields = {};
   final Set<String> _split = {};
+
+  /// Section Doğru / Yanlış as typed before "Derslere ayır" was turned on,
+  /// brought back if it is turned off again.
+  final Map<String, (String, String)> _stash = {};
+  final FieldOrder _order = FieldOrder();
   late final List<_Block> _snapshot = _snapshotBlocks();
   bool _submitted = false;
   bool _busy = false;
@@ -173,6 +179,7 @@ class _FormState extends ConsumerState<_Form> {
   @override
   void dispose() {
     _name.dispose();
+    _order.dispose();
     for (final c in _fields.values) {
       c.dispose();
     }
@@ -292,9 +299,37 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   void _toggleSplit(String id, bool on) {
-    on ? _split.add(id) : _split.remove(id);
+    final d = _c('sec-$id-d');
+    final y = _c('sec-$id-y');
+    if (on) {
+      _stash[id] = (d.text, y.text);
+      _split.add(id);
+    } else {
+      _split.remove(id);
+      if (_stash.remove(id) case (final dText, final yText)) {
+        d.text = dText;
+        y.text = yText;
+      }
+    }
     _changed();
   }
+
+  /// The editable number fields in visual order, after the name.
+  List<String> _fieldKeys(List<_Block> blocks) => [
+    'deneme-name',
+    if (_type == ExamTestType.brans) ...[
+      'brans-q',
+      'brans-d',
+      'brans-y',
+    ] else
+      for (final b in blocks)
+        if (_split.contains(b.id))
+          for (final c in b.courses.keys) ...[
+            'c-${b.id}-${c.name}-d',
+            'c-${b.id}-${c.name}-y',
+          ]
+        else ...['sec-${b.id}-d', 'sec-${b.id}-y'],
+  ];
 
   Future<void> _pickDate() async {
     final today = widget.today;
@@ -394,7 +429,12 @@ class _FormState extends ConsumerState<_Form> {
       TextField(
         key: ValueKey(key),
         controller: _c(key),
+        focusNode: _order.node(key),
         readOnly: readOnly,
+        // The sums of a split section are skipped by "next" and taps.
+        canRequestFocus: !readOnly,
+        textInputAction: _order.action(key),
+        onEditingComplete: _order.onEditingComplete(key),
         keyboardType: TextInputType.number,
         style: MeskType.body15.copyWith(
           color: readOnly ? MeskColors.muted : null,
@@ -502,6 +542,9 @@ class _FormState extends ConsumerState<_Form> {
               TextField(
                 key: const ValueKey('brans-q'),
                 controller: _c('brans-q'),
+                focusNode: _order.node('brans-q'),
+                textInputAction: _order.action('brans-q'),
+                onEditingComplete: _order.onEditingComplete('brans-q'),
                 keyboardType: TextInputType.number,
                 style: MeskType.body15,
                 decoration: calmErrors(
@@ -524,6 +567,7 @@ class _FormState extends ConsumerState<_Form> {
   @override
   Widget build(BuildContext context) {
     final blocks = _blocks;
+    _order.keys = _fieldKeys(blocks);
     return CalmErrors(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -572,6 +616,9 @@ class _FormState extends ConsumerState<_Form> {
             TextField(
               key: const ValueKey('deneme-name'),
               controller: _name,
+              focusNode: _order.node('deneme-name'),
+              textInputAction: _order.action('deneme-name'),
+              onEditingComplete: _order.onEditingComplete('deneme-name'),
               maxLength: 60,
               textCapitalization: TextCapitalization.sentences,
               style: MeskType.body15,

@@ -20,9 +20,9 @@ const fixtureBransId = 'fx-b1';
 Future<void> seedDemoWithExam(MeskDb db) async {
   await seedDemo(db);
   await ExamMetaRepo(db).putSettings(
-    const ExamSettings(
+    ExamSettings(
       enabled: true,
-      examDate: LocalDay(2027, 5, 27),
+      examDate: const LocalDay(2027, 5, 27),
       targetTyt: 90,
       targetAyt: 60,
     ),

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesk/data/db.dart';
+import 'package:mesk/data/entries_repo.dart';
 import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/domain/day.dart';
 import 'package:mesk/domain/exam/exam_models.dart';
@@ -99,7 +100,7 @@ Future<void> Function(MeskDb) _seed({
   }
 };
 
-const _full = ExamSettings(
+final _full = ExamSettings(
   enabled: true,
   examDate: _examDay,
   targetTyt: 90,
@@ -163,7 +164,7 @@ void main() {
     });
 
     testWidgets('no date offers the setup', (t) async {
-      await openWith(t, const ExamSettings(enabled: true));
+      await openWith(t, ExamSettings(enabled: true));
       expect(find.text('Sınav tarihini gir'), findsOneWidget);
       expect(find.textContaining("YKS'ye"), findsNothing);
       await _tapKey(t, 'sinav-date-set');
@@ -171,7 +172,7 @@ void main() {
     });
 
     testWidgets('today', (t) async {
-      await openWith(t, const ExamSettings(enabled: true, examDate: _today));
+      await openWith(t, ExamSettings(enabled: true, examDate: _today));
       expect(find.text('YKS bugün'), findsOneWidget);
       expect(find.textContaining("YKS'ye"), findsNothing);
     });
@@ -179,7 +180,7 @@ void main() {
     testWidgets('past', (t) async {
       await openWith(
         t,
-        const ExamSettings(enabled: true, examDate: LocalDay(2026, 11, 1)),
+        ExamSettings(enabled: true, examDate: const LocalDay(2026, 11, 1)),
       );
       expect(find.text('Sınav bitti'), findsOneWidget);
       expect(find.textContaining("YKS'ye"), findsNothing);
@@ -214,7 +215,7 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(enabled: true, targetTyt: 90),
+          settings: ExamSettings(enabled: true, targetTyt: 90),
           exams: _tyt,
         ),
       );
@@ -233,6 +234,24 @@ void main() {
       await _open(t, db, '/sinav');
       expect(find.text('Grafik için en az 2 deneme gir.'), findsOneWidget);
       expect(_chartFinder, findsNothing);
+    });
+
+    test('a zero maxNet paints without NaN', () {
+      const painter = NetChartPainter(
+        data: NetChartData(
+          points: [(0, 10), (7, 12)],
+          maxNet: 0,
+          spanDays: 7,
+          xTicks: [(0, '1 Kas'), (7, '8 Kas')],
+          target: 5,
+        ),
+        textScaler: TextScaler.noScaling,
+      );
+      final cells = painter.debugCells(const Size(312, 230));
+      expect(cells, isNotEmpty);
+      for (final c in cells) {
+        expect(c.x.isFinite && c.y.isFinite, isTrue, reason: '$c');
+      }
     });
 
     testWidgets('the painter paints nothing outside its size', (t) async {
@@ -279,7 +298,7 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(enabled: true, targetTyt: 70),
+          settings: ExamSettings(enabled: true, targetTyt: 70),
           exams: _tyt,
         ),
       );
@@ -291,7 +310,7 @@ void main() {
     testWidgets('no target, no target text', (t) async {
       final db = await openTestDb(
         t,
-        seed: _seed(settings: const ExamSettings(enabled: true), exams: _tyt),
+        seed: _seed(settings: ExamSettings(enabled: true), exams: _tyt),
       );
       await _open(t, db, '/sinav');
       expect(find.textContaining('Hedef'), findsNothing);
@@ -325,6 +344,65 @@ void main() {
     });
   });
 
+  group('son denemeler', () {
+    final brans = MockExam(
+      id: 'b1',
+      type: ExamTestType.brans,
+      day: _today,
+      sections: const [],
+      course: ExamCourse.tarih,
+      result: const CourseResult(questions: 20, correct: 12, wrong: 4),
+      createdAt: DateTime.utc(2026, 11, 21, 12),
+    );
+
+    testWidgets('the last three of any type, newest first, with branş', (
+      t,
+    ) async {
+      final db = await openTestDb(
+        t,
+        seed: _seed(settings: _full, exams: [..._tyt, ..._ayt, brans]),
+      );
+      await _open(t, db, '/sinav');
+      expect(find.text('Son denemeler'), findsOneWidget);
+      expect(find.text('Tarih denemesi'), findsOneWidget);
+      final rows = ['b1', 't6', 'a3'];
+      for (final id in rows) {
+        expect(_key('deneme-row-$id'), findsOneWidget, reason: id);
+      }
+      expect(_key('deneme-row-t5'), findsNothing);
+      final y = [
+        for (final id in rows) t.getTopLeft(_key('deneme-row-$id')).dy,
+      ];
+      expect(y, orderedEquals([...y]..sort()));
+      // Below the buttons.
+      expect(y.first, greaterThan(t.getTopLeft(_key('deneme-add')).dy));
+
+      // The same on the AYT tab.
+      await t.tap(find.text('AYT'));
+      await t.pumpAndSettle();
+      expect(_key('deneme-row-b1'), findsOneWidget);
+
+      await _tapKey(t, 'deneme-row-b1');
+      expect(currentLocation(t), '/sinav/deneme/b1');
+    });
+
+    testWidgets('one branş deneme alone shows', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: _seed(settings: _full, exams: [brans]),
+      );
+      await _open(t, db, '/sinav');
+      expect(find.text('Grafik için en az 2 deneme gir.'), findsOneWidget);
+      expect(_key('deneme-row-b1'), findsOneWidget);
+    });
+
+    testWidgets('hidden without denemes', (t) async {
+      final db = await openTestDb(t, seed: _seed(settings: _full));
+      await _open(t, db, '/sinav');
+      expect(find.text('Son denemeler'), findsNothing);
+    });
+  });
+
   group('questions', () {
     testWidgets('today and week rows', (t) async {
       final db = await openTestDb(
@@ -334,10 +412,11 @@ void main() {
       await _open(t, db, '/sinav');
       expect(find.text('Bugün 85 soru · %78'), findsOneWidget);
       expect(find.text('Bu hafta'), findsOneWidget);
-      expect(find.text('Tarih'), findsOneWidget);
+      // Once among today's logs, once in the week.
+      expect(find.text('Tarih'), findsNWidgets(2));
       expect(find.text('120 soru'), findsOneWidget);
       expect(find.text('%80'), findsOneWidget);
-      expect(find.text('Felsefe'), findsOneWidget);
+      expect(find.text('Felsefe'), findsNWidgets(2));
       expect(find.text('35 soru'), findsOneWidget);
       expect(find.text('%74'), findsOneWidget);
       // The 14th is in the week before.
@@ -362,6 +441,64 @@ void main() {
       await _open(t, db, '/sinav');
       expect(find.text('Bugün henüz soru yok'), findsOneWidget);
       expect(find.text('Bu hafta'), findsNothing);
+    });
+
+    testWidgets("today's logs are listed and one can be deleted", (t) async {
+      // An Odak log: deleting it leaves the session alone.
+      final odak = QuestionLog(
+        id: 'q5',
+        day: _today,
+        course: ExamCourse.din,
+        solved: 12,
+        entryId: 'ingilizce-2',
+        createdAt: DateTime.utc(2026, 11, 21, 17),
+      );
+      final db = await openTestDb(
+        t,
+        seed: _seed(settings: _full, logs: [..._logs, odak]),
+      );
+      await _open(t, db, '/sinav');
+      expect(find.text('Bugünkü kayıtlar'), findsOneWidget);
+      expect(_key('qlog-q1'), findsOneWidget);
+      expect(_key('qlog-q2'), findsOneWidget);
+      expect(_key('qlog-q5'), findsOneWidget);
+      expect(_key('qlog-q3'), findsNothing);
+      Finder inRow(String id, String text) =>
+          find.descendant(of: _key('qlog-$id'), matching: find.text(text));
+      expect(inRow('q1', 'Tarih'), findsOneWidget);
+      expect(inRow('q1', '50 soru · 40 doğru'), findsOneWidget);
+      expect(inRow('q5', 'Din Kültürü'), findsOneWidget);
+      expect(inRow('q5', '12 soru'), findsOneWidget);
+      expect(find.text('Bugün 97 soru · %78'), findsOneWidget);
+
+      await _tapKey(t, 'qlog-delete-q5');
+      expect(find.text('Kaydı sil?'), findsOneWidget);
+      await t.tap(find.text('Vazgeç'));
+      await t.pumpAndSettle();
+      expect(await _saved(t, db), hasLength(5));
+
+      await _tapKey(t, 'qlog-delete-q5');
+      await t.tap(find.text('Sil'));
+      await t.pumpAndSettle();
+      await settleUntil(t, () => _key('qlog-q5').evaluate().isEmpty);
+      expect(
+        (await _saved(t, db)).map((l) => l.id),
+        unorderedEquals(['q1', 'q2', 'q3', 'q4']),
+      );
+      expect(
+        await t.runAsync(() => EntriesRepo(db).get('ingilizce-2')),
+        isNotNull,
+      );
+      expect(find.text('Bugün 85 soru · %78'), findsOneWidget);
+    });
+
+    testWidgets('no logs today, no list', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: _seed(settings: _full, logs: [_logs[2]]),
+      );
+      await _open(t, db, '/sinav');
+      expect(find.text('Bugünkü kayıtlar'), findsNothing);
     });
 
     testWidgets('soru ekle opens the form', (t) async {
@@ -397,6 +534,45 @@ void main() {
       expect(logs.single.day, _today);
       expect(logs.single.entryId, isNull);
       expect(currentLocation(t), '/sinav');
+    });
+
+    testWidgets('Geri al after saving removes the log', (t) async {
+      final db = await openForm(t);
+      await _enter(t, 'q-solved', '60');
+      await _tapKey(t, 'q-save');
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pumpAndSettle();
+      expect(currentLocation(t), '/sinav');
+      expect(find.text('Soru kaydedildi'), findsOneWidget);
+      expect(await _saved(t, db), hasLength(1));
+      await t.tap(find.text('Geri al'));
+      await t.pumpAndSettle();
+      await settleUntil(
+        t,
+        () => find.text('Bugün henüz soru yok').evaluate().isNotEmpty,
+      );
+      expect(await _saved(t, db), isEmpty);
+      expect(find.text('Bugün henüz soru yok'), findsOneWidget);
+    });
+
+    testWidgets('solved says next and moves to doğru, which says done', (
+      t,
+    ) async {
+      await openForm(t);
+      final solved = t.widget<TextField>(_key('q-solved'));
+      final correct = t.widget<TextField>(_key('q-correct'));
+      expect(solved.textInputAction, TextInputAction.next);
+      expect(correct.textInputAction, TextInputAction.done);
+      await t.tap(_key('q-solved'));
+      await t.pump();
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(
+        t.widget<TextField>(_key('q-correct')).focusNode!.hasFocus,
+        isTrue,
+      );
     });
 
     testWidgets('correct is optional', (t) async {
@@ -470,7 +646,7 @@ void main() {
         t,
         const SinavScreen(),
         overrides: appOverrides(db, demoClock()),
-        height: 1100,
+        height: 1560,
       );
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -482,7 +658,7 @@ void main() {
     testWidgets('sinav_empty', (t) async {
       final db = await openTestDb(
         t,
-        seed: _seed(settings: const ExamSettings(enabled: true)),
+        seed: _seed(settings: ExamSettings(enabled: true)),
       );
       await pumpPhone(
         t,

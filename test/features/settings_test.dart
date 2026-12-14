@@ -10,11 +10,14 @@ import 'package:mesk/app/providers.dart';
 import 'package:mesk/data/backup.dart';
 import 'package:mesk/data/db.dart';
 import 'package:mesk/data/entries_repo.dart';
+import 'package:mesk/data/exam_repos.dart';
 import 'package:mesk/data/kv_repo.dart';
 import 'package:mesk/data/log_pipeline.dart';
 import 'package:mesk/data/money_repos.dart';
 import 'package:mesk/data/skills_repo.dart';
 import 'package:mesk/domain/day.dart';
+import 'package:mesk/domain/exam/exam_models.dart';
+import 'package:mesk/domain/exam/exam_template.dart';
 import 'package:mesk/domain/finance/money.dart';
 import 'package:mesk/domain/format.dart';
 import 'package:mesk/domain/models.dart';
@@ -203,6 +206,49 @@ Future<String> _keseOnlyBackup(WidgetTester t) => _db(t, () async {
   await other.close();
   return json;
 });
+
+/// A backup holding only Sınav data: exam mode set up, one deneme and two
+/// question logs.
+Future<String> _examOnlyBackup(WidgetTester t) => _db(t, () async {
+  final other = await MeskDb.openMemory();
+  await KvRepo(other).saveSettings(const AppSettings(onboarded: true));
+  await ExamMetaRepo(other).putSettings(ExamSettings(enabled: true));
+  await MockExamsRepo(other).put(
+    MockExam(
+      id: 'd1',
+      type: ExamTestType.brans,
+      day: const LocalDay(2026, 11, 1),
+      sections: const [],
+      course: ExamCourse.tarih,
+      result: const CourseResult(questions: 20, correct: 12, wrong: 4),
+      createdAt: DateTime.utc(2026, 11, 1, 9),
+    ),
+  );
+  for (final id in ['q1', 'q2']) {
+    await QuestionLogsRepo(other).put(
+      QuestionLog(
+        id: id,
+        day: const LocalDay(2026, 11, 1),
+        course: ExamCourse.tarih,
+        solved: 10,
+        createdAt: DateTime.utc(2026, 11, 1, 9),
+      ),
+    );
+  }
+  final json = await exportBackup(other, DateTime.utc(2026, 11, 1));
+  await other.close();
+  return json;
+});
+
+/// [json] without the three Sınav stores, as a backup made before Sınav.
+String _withoutExam(String json) {
+  final root = jsonDecode(json) as Map<String, Object?>;
+  final data = Map<String, Object?>.from(root['data']! as Map)
+    ..removeWhere(
+      (k, _) => const {'examMeta', 'mockExams', 'questionLogs'}.contains(k),
+    );
+  return jsonEncode({...root, 'data': data});
+}
 
 /// [json] without the five Kese stores, as a backup made before Kese.
 String _withoutKese(String json) {
@@ -915,6 +961,47 @@ void main() {
       await _tap(t, find.text('Yedekten geri yükle'));
       expect(
         find.text('Kese: 0 kayıt (mevcut Kese bununla değişir).'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the confirmation says Sınav is kept for a backup made '
+        'before Sınav', (t) async {
+      final db = await openTestDb(t);
+      await _pump(t, db, picked: _withoutExam(await _emptyBackup(t)));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      expect(find.text('Sınav verilerin korunur.'), findsOneWidget);
+      expect(find.textContaining('Sınav:'), findsNothing);
+    });
+
+    testWidgets("the confirmation names the backup's Sınav counts", (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final db = await _dbWithTimer(t);
+      await _pump(t, db, picked: await _examOnlyBackup(t));
+      await _tap(t, find.text('Yedekten geri yükle'));
+      expect(
+        find.text(
+          'Sınav: 1 deneme, 2 soru kaydı (mevcut Sınav bununla değişir).',
+        ),
+        findsOneWidget,
+      );
+      // Every line fits at text scale 1.3 on 390 px.
+      expect(t.takeException(), isNull);
+      expect(find.text('Sınav verilerin korunur.'), findsNothing);
+    });
+
+    testWidgets('a safety copy holding only Sınav data is offered as undo', (
+      t,
+    ) async {
+      final db = await openTestDb(t);
+      await _pump(
+        t,
+        db,
+        safetyCopy: _FakeSafetyCopy(content: await _examOnlyBackup(t)),
+      );
+      expect(
+        find.text('Geri yüklemeden önceki veriye dön', skipOffstage: false),
         findsOneWidget,
       );
     });

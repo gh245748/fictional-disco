@@ -187,8 +187,14 @@ final mockExamsProvider = StreamProvider<List<MockExam>>(
   (ref) => MockExamsRepo(ref.watch(dbProvider)).watchAll(),
 );
 
+/// Where question logs are written and deleted; tests swap it for one
+/// that fails.
+final questionLogsRepoProvider = Provider<QuestionLogsRepo>(
+  (ref) => QuestionLogsRepo(ref.watch(dbProvider)),
+);
+
 final questionLogsProvider = StreamProvider<List<QuestionLog>>(
-  (ref) => QuestionLogsRepo(ref.watch(dbProvider)).watchAll(),
+  (ref) => ref.watch(questionLogsRepoProvider).watchAll(),
 );
 
 /// True only when exam settings exist and are enabled; false while loading.

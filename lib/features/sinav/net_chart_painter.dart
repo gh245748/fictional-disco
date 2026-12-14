@@ -122,9 +122,11 @@ class NetChartPainter extends CustomPainter {
   void _paint(Canvas canvas, Size size, [List<PixelCell>? sink]) {
     final (:plot, :axes) = _frame(size);
     final d = data;
-    double x(num day) => plot.left + day / d.spanDays * plot.width;
-    double y(num net) =>
-        plot.bottom - net.clamp(0, d.maxNet) / d.maxNet * plot.height;
+    // Never 0: a 0 or negative axis would paint NaN.
+    final top = math.max(d.maxNet, 1);
+    final span = math.max(d.spanDays, 1);
+    double x(num day) => plot.left + day / span * plot.width;
+    double y(num net) => plot.bottom - net.clamp(0, top) / top * plot.height;
     int cx(num day) => chartCellOf(x(day));
     int cy(num net) => chartCellOf(y(net));
     final pc = PixelCanvas(canvas, cell: chartCell, record: sink != null);

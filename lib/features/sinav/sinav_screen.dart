@@ -17,6 +17,8 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/buttons.dart';
 import '../../ui/widgets/mesk_card.dart';
 import '../../ui/widgets/mode_switch.dart';
+import '../kese/money_entry_sheet.dart' show confirmKeseRemoval;
+import 'deneme_list_screen.dart';
 import 'net_chart_painter.dart';
 
 const List<ExamTestType> _tabs = [ExamTestType.tyt, ExamTestType.ayt];
@@ -46,6 +48,10 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
     final today = ref.watch(todayProvider);
     final ready =
         settings.hasValue && exams.hasValue && logs.hasValue && today.hasValue;
+    // The last three of any type, branş too: they are not on the chart.
+    final recent = ready
+        ? newestFirst(exams.value!).take(3).toList()
+        : const <MockExam>[];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sınav', style: MeskType.sectionTitle),
@@ -87,10 +93,20 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
                 const SizedBox(height: 12),
                 _Denemeler(
                   type: _type,
-                  settings: settings.value ?? const ExamSettings(),
+                  settings: settings.value ?? ExamSettings(),
                   exams: exams.value!,
                   today: today.value!,
                 ),
+                if (recent.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const Text('Son denemeler', style: MeskType.caption),
+                  const SizedBox(height: 8),
+                  for (final e in recent)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: DenemeRow(e),
+                    ),
+                ],
                 const SizedBox(height: 24),
                 const MeskLabel('Sorular'),
                 const SizedBox(height: 8),
@@ -260,15 +276,46 @@ class _Denemeler extends StatelessWidget {
   }
 }
 
-class _Sorular extends StatelessWidget {
+class _Sorular extends ConsumerWidget {
   const _Sorular({required this.logs, required this.today});
 
   final List<QuestionLog> logs;
   final LocalDay today;
 
+  /// Asks, then deletes only [log]: an Odak session it came with stays.
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    QuestionLog log,
+  ) async {
+    final repo = ref.read(questionLogsRepoProvider);
+    final ok = await confirmKeseRemoval(
+      context,
+      title: 'Kaydı sil?',
+      body:
+          '${log.course.label}: ${log.solved} soru silinir.'
+          '${log.entryId == null ? '' : ' Odak oturumu silinmez.'}',
+      action: 'Sil',
+    );
+    if (!ok) return;
+    try {
+      await repo.delete(log.id);
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Silinemedi, tekrar dene.')),
+        );
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final now = questionsOn(logs, today);
+    final todays = [
+      for (final l in logs)
+        if (l.day == today) l,
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final from = today.weekStart;
     final week = questionsByCourse(logs, from, from.addDays(6));
     final accuracy = now.accuracy;
@@ -282,6 +329,40 @@ class _Sorular extends StatelessWidget {
                     '${accuracy == null ? '' : ' · ${formatPercent(accuracy)}'}',
           style: MeskType.body15,
         ),
+        if (todays.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Bugünkü kayıtlar', style: MeskType.caption),
+          const SizedBox(height: 4),
+          for (final l in todays)
+            Row(
+              key: ValueKey('qlog-${l.id}'),
+              spacing: 12,
+              children: [
+                Expanded(child: Text(l.course.label, style: MeskType.body14)),
+                Text(
+                  l.correct == null
+                      ? '${l.solved} soru'
+                      : '${l.solved} soru · ${l.correct} doğru',
+                  style: MeskType.body14,
+                ),
+                IconButton(
+                  key: ValueKey('qlog-delete-${l.id}'),
+                  tooltip: 'Kaydı sil',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const PixelIcon(
+                    PixelGlyph.deleteOutline,
+                    size: 18,
+                    color: MeskColors.muted,
+                  ),
+                  onPressed: () => _delete(context, ref, l),
+                ),
+              ],
+            ),
+        ],
         if (week.isNotEmpty) ...[
           const SizedBox(height: 16),
           const Text('Bu hafta', style: MeskType.caption),

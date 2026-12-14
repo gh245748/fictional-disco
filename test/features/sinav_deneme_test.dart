@@ -117,9 +117,7 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(
-            countOverrides: {'tyt-turkce.turkce': 38},
-          ),
+          settings: ExamSettings(countOverrides: {'tyt-turkce.turkce': 38}),
         ),
       );
       await _open(t, db, '/sinav/deneme/yeni');
@@ -209,6 +207,87 @@ void main() {
       expect(s.split![ExamCourse.din]!.wrong, 2);
     });
 
+    testWidgets('split off again brings back the typed section values', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seed());
+      await _open(t, db, '/sinav/deneme/yeni');
+      await _fillTyt(t);
+      await _tapKey(t, 'split-tyt-sosyal');
+      // While split, the section shows the course sums: none yet.
+      expect(_fieldText(t, 'sec-tyt-sosyal-d'), '');
+      await _enter(t, 'c-tyt-sosyal-tarih-d', '4');
+      await _tapKey(t, 'split-tyt-sosyal');
+      expect(_fieldText(t, 'sec-tyt-sosyal-d'), '12');
+      expect(_fieldText(t, 'sec-tyt-sosyal-y'), '4');
+      expect(t.widget<TextField>(_key('sec-tyt-sosyal-d')).readOnly, isFalse);
+      await _save(t);
+      final s = (await _saved(t, db)).single.sections[1];
+      expect(s.correct, 12);
+      expect(s.wrong, 4);
+      expect(s.split, isNull);
+    });
+
+    testWidgets('next moves through the fields in order, done on the last', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seed());
+      await _open(t, db, '/sinav/deneme/yeni');
+      TextField field(String k) => t.widget<TextField>(_key(k));
+      bool focused(String k) => field(k).focusNode!.hasFocus;
+      Future<void> next() async {
+        await t.testTextInput.receiveAction(TextInputAction.next);
+        await t.pump();
+      }
+
+      expect(field('deneme-name').textInputAction, TextInputAction.next);
+      expect(field('sec-tyt-turkce-d').textInputAction, TextInputAction.next);
+      expect(field('sec-tyt-fen-y').textInputAction, TextInputAction.done);
+
+      await t.tap(_key('deneme-name'));
+      await t.pump();
+      await next();
+      expect(focused('sec-tyt-turkce-d'), isTrue);
+      await next();
+      expect(focused('sec-tyt-turkce-y'), isTrue);
+      await next();
+      expect(focused('sec-tyt-sosyal-d'), isTrue);
+      await next();
+      expect(focused('sec-tyt-sosyal-y'), isTrue);
+      // Past the "Derslere ayır" switch, to the next section.
+      await next();
+      expect(focused('sec-tyt-matematik-d'), isTrue);
+
+      // Split: the read-only sums are skipped, the course fields follow.
+      await _tapKey(t, 'split-tyt-sosyal');
+      expect(field('sec-tyt-sosyal-d').canRequestFocus, isFalse);
+      await t.tap(_key('sec-tyt-turkce-y'));
+      await t.pump();
+      await next();
+      expect(focused('c-tyt-sosyal-tarih-d'), isTrue);
+      await next();
+      expect(focused('c-tyt-sosyal-tarih-y'), isTrue);
+      await next();
+      expect(focused('c-tyt-sosyal-cografya-d'), isTrue);
+    });
+
+    testWidgets('branş fields go soru sayısı, doğru, yanlış', (t) async {
+      final db = await openTestDb(t, seed: _seed());
+      await _open(t, db, '/sinav/deneme/yeni?tur=brans');
+      await t.tap(_key('brans-q'));
+      await t.pump();
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(t.widget<TextField>(_key('brans-d')).focusNode!.hasFocus, isTrue);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(t.widget<TextField>(_key('brans-y')).focusNode!.hasFocus, isTrue);
+      expect(
+        t.widget<TextField>(_key('brans-y')).textInputAction,
+        TextInputAction.done,
+      );
+    });
+
     testWidgets('a split course over its count blocks save', (t) async {
       final db = await openTestDb(t, seed: _seed());
       await _open(t, db, '/sinav/deneme/yeni');
@@ -288,9 +367,7 @@ void main() {
         t,
         seed: _seed(
           exams: [old],
-          settings: const ExamSettings(
-            countOverrides: {'tyt-turkce.turkce': 30},
-          ),
+          settings: ExamSettings(countOverrides: {'tyt-turkce.turkce': 30}),
         ),
       );
       await _open(t, db, '/sinav/deneme/e1/duzenle');

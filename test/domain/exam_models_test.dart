@@ -127,10 +127,10 @@ void main() {
   });
 
   test('settings', () {
-    const s = ExamSettings(
+    final s = ExamSettings(
       enabled: true,
       field: ExamField.soz,
-      examDate: LocalDay(2027, 6, 20),
+      examDate: const LocalDay(2027, 6, 20),
       targetTyt: 90.5,
       links: {ExamCourse.tarih: 's1', ExamCourse.felsefe: 's2'},
       countOverrides: {'tyt-fen.fizik': 8},
@@ -149,6 +149,41 @@ void main() {
 
     final dup = s.toJson()..['links'] = {'tarih': 's1', 'din': 's1'};
     expect(() => ExamSettings.fromJson(dup), throwsFormatException);
+  });
+
+  test('settings ranges: counts 1..99, TYT target 0..120, AYT 0..80', () {
+    final good = ExamSettings(
+      targetTyt: 0,
+      targetAyt: 80,
+      countOverrides: const {'tyt-fen.fizik': 1, 'tyt-turkce.turkce': 99},
+    );
+    expect(ExamSettings.fromJson(good.toJson()).targetAyt, 80);
+    expect(ExamSettings(targetTyt: 120).targetTyt, 120);
+
+    Map<String, Object?> json(String k, Object? v) => good.toJson()..[k] = v;
+    for (final (k, v) in [
+      ('countOverrides', {'tyt-fen.fizik': 0}),
+      ('countOverrides', {'tyt-fen.fizik': 100}),
+      ('countOverrides', {'tyt-fen.fizik': -3}),
+      ('targetTyt', 120.5),
+      ('targetTyt', -1),
+      ('targetAyt', 81),
+      ('targetAyt', -0.25),
+    ]) {
+      expect(
+        () => ExamSettings.fromJson(json(k, v)),
+        throwsFormatException,
+        reason: '$k=$v',
+      );
+    }
+
+    expect(
+      () => ExamSettings(countOverrides: const {'tyt-fen.fizik': 0}),
+      throwsFormatException,
+    );
+    expect(() => ExamSettings(targetTyt: 121), throwsFormatException);
+    expect(() => ExamSettings(targetAyt: 80.5), throwsFormatException);
+    expect(() => good.copyWith(targetAyt: -1.0), throwsFormatException);
   });
 
   test('question log', () {
@@ -187,9 +222,9 @@ void main() {
       'wrong': 8,
     };
     final exam = tyt().toJson();
-    final settings = const ExamSettings(
+    final settings = ExamSettings(
       enabled: true,
-      examDate: LocalDay(2027, 6, 20),
+      examDate: const LocalDay(2027, 6, 20),
       links: {ExamCourse.tarih: 's1'},
     ).toJson();
     final log = QuestionLog(

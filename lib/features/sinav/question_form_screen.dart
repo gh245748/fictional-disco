@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../data/exam_repos.dart';
 import '../../domain/day.dart';
 import '../../domain/exam/exam_models.dart';
 import '../../domain/exam/exam_template.dart';
@@ -54,6 +53,7 @@ class _Form extends ConsumerStatefulWidget {
 class _FormState extends ConsumerState<_Form> {
   final _solved = TextEditingController();
   final _correct = TextEditingController();
+  final _correctFocus = FocusNode();
   ExamCourse _course = ExamCourse.tarih;
   bool _submitted = false;
   bool _busy = false;
@@ -62,6 +62,7 @@ class _FormState extends ConsumerState<_Form> {
   void dispose() {
     _solved.dispose();
     _correct.dispose();
+    _correctFocus.dispose();
     super.dispose();
   }
 
@@ -103,17 +104,17 @@ class _FormState extends ConsumerState<_Form> {
     setState(() => _submitted = true);
     if (!_valid) return;
     setState(() => _busy = true);
+    final repo = ref.read(questionLogsRepoProvider);
+    final log = QuestionLog(
+      id: newId(),
+      day: widget.today,
+      course: _course,
+      solved: _solvedValue!,
+      correct: _correct.text.trim().isEmpty ? null : _correctValue,
+      createdAt: DateTime.now().toUtc(),
+    );
     try {
-      await QuestionLogsRepo(ref.read(dbProvider)).put(
-        QuestionLog(
-          id: newId(),
-          day: widget.today,
-          course: _course,
-          solved: _solvedValue!,
-          correct: _correct.text.trim().isEmpty ? null : _correctValue,
-          createdAt: DateTime.now().toUtc(),
-        ),
-      );
+      await repo.put(log);
     } on Object {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -123,6 +124,27 @@ class _FormState extends ConsumerState<_Form> {
       return;
     }
     if (!mounted) return;
+    // The app's messenger: the snackbar stays as the form closes. Geri al
+    // uses only [repo], as the form is gone by then.
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Soru kaydedildi'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Geri al',
+          onPressed: () async {
+            try {
+              await repo.delete(log.id);
+            } on Object {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Silinemedi, tekrar dene.')),
+              );
+            }
+          },
+        ),
+      ),
+    );
     if (context.canPop()) {
       context.pop();
     } else {
@@ -171,6 +193,8 @@ class _FormState extends ConsumerState<_Form> {
                   key: const ValueKey('q-solved'),
                   controller: _solved,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: _correctFocus.requestFocus,
                   style: MeskType.body15,
                   decoration: calmErrors(
                     const InputDecoration(labelText: 'Çözülen soru'),
@@ -182,7 +206,9 @@ class _FormState extends ConsumerState<_Form> {
                 TextField(
                   key: const ValueKey('q-correct'),
                   controller: _correct,
+                  focusNode: _correctFocus,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
                   style: MeskType.body15,
                   decoration: calmErrors(
                     const InputDecoration(labelText: 'Doğru (isteğe bağlı)'),

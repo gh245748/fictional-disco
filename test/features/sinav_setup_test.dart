@@ -9,11 +9,13 @@ import 'package:mesk/domain/exam/exam_template.dart';
 import 'package:mesk/domain/models.dart';
 import 'package:mesk/domain/stats.dart';
 import 'package:mesk/features/sinav/setup_screen.dart';
+import 'package:mesk/ui/pixel/pixel_glyphs.dart';
 import 'package:mesk/ui/widgets/pixel_switch.dart';
 
 import '../support/app_harness.dart';
 import '../support/demo_data.dart';
 import '../support/golden.dart';
+import '../support/pixel_finders.dart';
 import '../support/text_scale.dart';
 
 Skill _skill(String id, String name, {bool archived = false}) => Skill(
@@ -92,7 +94,7 @@ void main() {
     testWidgets('switch on with settings just enables', (t) async {
       final db = await openTestDb(
         t,
-        seed: _seed(settings: const ExamSettings(targetTyt: 70)),
+        seed: _seed(settings: ExamSettings(targetTyt: 70)),
       );
       await pumpMeskApp(t, db, '/ayarlar');
       await _tap(t, _key('switch-exam'));
@@ -110,9 +112,9 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(
+          settings: ExamSettings(
             enabled: true,
-            examDate: LocalDay(2027, 6, 19),
+            examDate: const LocalDay(2027, 6, 19),
             targetTyt: 70,
             links: {ExamCourse.tarih: 'okuma'},
             countOverrides: {'tyt-turkce.turkce': 38},
@@ -163,15 +165,70 @@ void main() {
     testWidgets('opened from the row, saving keeps the switch as it was', (
       t,
     ) async {
-      final db = await openTestDb(
-        t,
-        seed: _seed(settings: const ExamSettings()),
-      );
+      final db = await openTestDb(t, seed: _seed(settings: ExamSettings()));
       await _openSetup(t, db);
       await t.enterText(_key('target-tyt'), '');
       await t.pumpAndSettle();
       await _save(t);
       expect((await _settings(t, db))!.enabled, isFalse);
+    });
+
+    testWidgets('first save from the row, with no settings yet, enables', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seed());
+      await _openSetup(t, db);
+      await t.enterText(_key('target-tyt'), '80');
+      await t.pumpAndSettle();
+      await _save(t);
+      final s = (await _settings(t, db))!;
+      expect(s.enabled, isTrue);
+      expect(s.targetTyt, 80);
+    });
+
+    testWidgets('targets and counts go next in order, done on the last', (
+      t,
+    ) async {
+      final db = await openTestDb(t, seed: _seed());
+      await _openSetup(t, db);
+      TextField field(String k) => t.widget<TextField>(_key(k));
+      expect(field('target-tyt').textInputAction, TextInputAction.next);
+      // Counts closed: AYT is the last field.
+      expect(field('target-ayt').textInputAction, TextInputAction.done);
+
+      await _tap(t, _key('exam-counts-toggle'));
+      expect(field('target-ayt').textInputAction, TextInputAction.next);
+      await _tap(t, _key('target-tyt'));
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(field('target-ayt').focusNode!.hasFocus, isTrue);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(field('count-tyt-turkce.turkce').focusNode!.hasFocus, isTrue);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pump();
+      expect(field('count-tyt-sosyal.tarih').focusNode!.hasFocus, isTrue);
+      expect(field('count-ayt-sos2.din').textInputAction, TextInputAction.done);
+    });
+
+    testWidgets('course row chevrons line up', (t) async {
+      final db = await openTestDb(
+        t,
+        seed: _seed(settings: ExamSettings(links: {ExamCourse.tarih: 'okuma'})),
+      );
+      await _openSetup(t, db);
+      final xs = {
+        for (final c in ExamCourse.values)
+          t
+              .getTopRight(
+                find.descendant(
+                  of: _key('course-${c.name}'),
+                  matching: findGlyph(PixelGlyph.chevronRight),
+                ),
+              )
+              .dx,
+      };
+      expect(xs, hasLength(1));
     });
 
     testWidgets('target out of range shows error and does not save', (t) async {
@@ -196,7 +253,7 @@ void main() {
     testWidgets('empty target means no target', (t) async {
       final db = await openTestDb(
         t,
-        seed: _seed(settings: const ExamSettings(targetTyt: 70)),
+        seed: _seed(settings: ExamSettings(targetTyt: 70)),
       );
       await _openSetup(t, db);
       await t.enterText(_key('target-tyt'), '');
@@ -256,7 +313,7 @@ void main() {
         t,
         seed: _seed(
           skills: [_skill('arsiv', 'Eski ders', archived: true)],
-          settings: const ExamSettings(links: {ExamCourse.tarih: 'okuma'}),
+          settings: ExamSettings(links: {ExamCourse.tarih: 'okuma'}),
         ),
       );
       await _openSetup(t, db);
@@ -284,7 +341,7 @@ void main() {
         t,
         seed: _seed(
           skills: [_skill('arsiv', 'Eski ders', archived: true)],
-          settings: const ExamSettings(
+          settings: ExamSettings(
             links: {ExamCourse.tarih: 'arsiv', ExamCourse.felsefe: 'yok'},
           ),
         ),
@@ -340,7 +397,7 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(
+          settings: ExamSettings(
             links: {ExamCourse.tarih: 'okuma', ExamCourse.din: 'gunluk-yazma'},
           ),
         ),
@@ -356,9 +413,9 @@ void main() {
       final db = await openTestDb(
         t,
         seed: _seed(
-          settings: const ExamSettings(
+          settings: ExamSettings(
             enabled: true,
-            examDate: LocalDay(2027, 6, 19),
+            examDate: const LocalDay(2027, 6, 19),
             targetTyt: 85.5,
             targetAyt: 60,
             links: {ExamCourse.tarih: 'okuma', ExamCourse.felsefe: 'ingilizce'},
