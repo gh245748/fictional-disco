@@ -24,6 +24,7 @@ import '../features/mosaic/mosaic_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/sinav/setup_screen.dart';
 import '../features/skills/skill_detail_screen.dart';
 import '../features/skills/skill_edit_screen.dart';
 import '../features/skills/skills_screen.dart';
@@ -230,6 +231,12 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/basarimlar',
         builder: (_, _) => const AchievementsScreen(),
+      ),
+      // `extra: true` when opened by turning exam mode on: "Kaydet" then
+      // enables it.
+      GoRoute(
+        path: '/sinav/kurulum',
+        builder: (_, state) => SetupScreen(enableOnSave: state.extra == true),
       ),
       GoRoute(
         path: '/ayarlar',

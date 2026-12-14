@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../data/backup.dart';
+import '../../data/exam_repos.dart';
 import '../../data/kv_repo.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
@@ -255,6 +256,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return ok ?? false;
   }
 
+  /// On: the first time there are no settings yet, so the setup opens and
+  /// its "Kaydet" enables the mode; later it only flips `enabled`. Off keeps
+  /// every other field.
+  Future<void> _setExamMode(bool on) async {
+    final repo = ExamMetaRepo(ref.read(dbProvider));
+    final current = await repo.settings();
+    if (!mounted) return;
+    if (current == null) {
+      if (on) context.push('/sinav/kurulum', extra: true);
+      return;
+    }
+    await repo.putSettings(current.copyWith(enabled: on));
+  }
+
   Future<void> _showError(String message) {
     if (!mounted) return Future.value();
     return showDialog<void>(
@@ -407,6 +422,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           style: MeskType.caption,
                         ),
                       ],
+                    ],
+                  ),
+                ),
+                const _Gap(),
+                const MeskLabel('Sınav'),
+                const SizedBox(height: 8),
+                MeskCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: PixelSwitchTile(
+                          key: const ValueKey('switch-exam'),
+                          title: const Text(
+                            'Sınav modu',
+                            style: MeskType.body15,
+                          ),
+                          value: ref.watch(examEnabledProvider),
+                          onChanged: _setExamMode,
+                        ),
+                      ),
+                      const Divider(),
+                      InkWell(
+                        key: const ValueKey('exam-setup'),
+                        onTap: () => context.push('/sinav/kurulum'),
+                        child: const _NavRow('Kurulum'),
+                      ),
                     ],
                   ),
                 ),
