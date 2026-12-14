@@ -1,55 +1,9 @@
 import '../day.dart';
+import 'json_helpers.dart';
 import 'exam_template.dart';
 import 'net.dart';
 
 const Object _keep = Object();
-
-int _int(Object? v, String what) {
-  if (v is int) return v;
-  throw FormatException('Invalid $what', v);
-}
-
-String _str(Object? v, String what) {
-  if (v is String) return v;
-  throw FormatException('Invalid $what', v);
-}
-
-String? _strN(Object? v, String what) => v == null ? null : _str(v, what);
-
-double? _numN(Object? v, String what) {
-  if (v == null) return null;
-  if (v is num) return v.toDouble();
-  throw FormatException('Invalid $what', v);
-}
-
-LocalDay _day(Object? v, String what) {
-  try {
-    return LocalDay.parse(_str(v, what));
-  } on FormatException {
-    rethrow;
-  } on Object {
-    throw FormatException('Invalid $what', v);
-  }
-}
-
-LocalDay? _dayN(Object? v, String what) => v == null ? null : _day(v, what);
-
-DateTime _dt(Object? v) {
-  try {
-    return DateTime.parse(_str(v, 'date')).toUtc();
-  } on FormatException {
-    rethrow;
-  } on Object {
-    throw FormatException('Invalid date', v);
-  }
-}
-
-T _enum<T extends Enum>(List<T> values, Object? name, String what) {
-  for (final v in values) {
-    if (v.name == name) return v;
-  }
-  throw FormatException('Invalid $what', name);
-}
 
 void _checkCounts(int questions, int correct, int wrong, String what) {
   if (questions < 0 ||
@@ -60,23 +14,6 @@ void _checkCounts(int questions, int correct, int wrong, String what) {
   }
 }
 
-List<Object?> _list(Object? v) {
-  if (v == null) return const [];
-  if (v is List) return v.cast<Object?>();
-  throw FormatException('Invalid list', v);
-}
-
-bool _bool(Object? v) {
-  if (v == null) return false;
-  if (v is bool) return v;
-  throw FormatException('Invalid bool', v);
-}
-
-Map<String, Object?> _map(Object? v, String what) {
-  if (v is Map) return v.cast<String, Object?>();
-  throw FormatException('Invalid $what', v);
-}
-
 class CourseResult {
   const CourseResult({
     required this.questions,
@@ -85,9 +22,9 @@ class CourseResult {
   });
 
   factory CourseResult.fromJson(Map<String, Object?> j) {
-    final q = _int(j['questions'], 'questions');
-    final c = _int(j['correct'], 'correct');
-    final w = _int(j['wrong'], 'wrong');
+    final q = jInt(j['questions'], 'questions');
+    final c = jInt(j['correct'], 'correct');
+    final w = jInt(j['wrong'], 'wrong');
     _checkCounts(q, c, w, 'course');
     return CourseResult(questions: q, correct: c, wrong: w);
   }
@@ -116,17 +53,17 @@ class SectionResult {
   });
 
   factory SectionResult.fromJson(Map<String, Object?> j) {
-    final q = _int(j['questions'], 'questions');
-    final c = _int(j['correct'], 'correct');
-    final w = _int(j['wrong'], 'wrong');
+    final q = jInt(j['questions'], 'questions');
+    final c = jInt(j['correct'], 'correct');
+    final w = jInt(j['wrong'], 'wrong');
     _checkCounts(q, c, w, 'section');
     Map<ExamCourse, CourseResult>? split;
     final raw = j['split'];
     if (raw != null) {
       split = {
-        for (final e in _map(raw, 'split').entries)
-          _enum(ExamCourse.values, e.key, 'course'): CourseResult.fromJson(
-            _map(e.value, 'course result'),
+        for (final e in jMap(raw, 'split').entries)
+          jEnum(ExamCourse.values, e.key, 'course'): CourseResult.fromJson(
+            jMap(e.value, 'course result'),
           ),
       };
       final sq = split.values.fold(0, (a, r) => a + r.questions);
@@ -137,7 +74,7 @@ class SectionResult {
       }
     }
     return SectionResult(
-      sectionId: _str(j['sectionId'], 'sectionId'),
+      sectionId: jStr(j['sectionId'], 'sectionId'),
       questions: q,
       correct: c,
       wrong: w,
@@ -189,19 +126,19 @@ class MockExam {
   factory MockExam.fromJson(Map<String, Object?> j) {
     final res = j['result'];
     return MockExam(
-      id: _str(j['id'], 'id'),
-      type: _enum(ExamTestType.values, j['type'], 'exam type'),
-      day: _day(j['day'], 'day'),
-      name: _strN(j['name'], 'name'),
+      id: jStr(j['id'], 'id'),
+      type: jEnum(ExamTestType.values, j['type'], 'exam type'),
+      day: jDay(j['day'], 'day'),
+      name: jStrN(j['name'], 'name'),
       sections: [
-        for (final s in _list(j['sections']))
-          SectionResult.fromJson(_map(s, 'section')),
+        for (final s in jList(j['sections']))
+          SectionResult.fromJson(jMap(s, 'section')),
       ],
       course: j['course'] == null
           ? null
-          : _enum(ExamCourse.values, j['course'], 'course'),
-      result: res == null ? null : CourseResult.fromJson(_map(res, 'result')),
-      createdAt: _dt(j['createdAt']),
+          : jEnum(ExamCourse.values, j['course'], 'course'),
+      result: res == null ? null : CourseResult.fromJson(jMap(res, 'result')),
+      createdAt: jDt(j['createdAt']),
     );
   }
 
@@ -243,9 +180,13 @@ void _checkTarget(double? v, int max, String what) {
   }
 }
 
+/// The default review reminder time, 20:00, as minutes after midnight.
+const int defaultReviewReminderMinute = 1200;
+
 class ExamSettings {
   /// Throws [FormatException] for a target outside 0..[maxTargetTyt] or
-  /// 0..[maxTargetAyt], or a count override outside 1..[maxCountOverride].
+  /// 0..[maxTargetAyt], a count override outside 1..[maxCountOverride], or a
+  /// reminder minute outside 0..1439.
   ExamSettings({
     this.enabled = false,
     this.field = ExamField.soz,
@@ -254,7 +195,12 @@ class ExamSettings {
     this.targetAyt,
     this.links = const {},
     this.countOverrides = const {},
+    this.reviewRemindersOn = true,
+    this.reviewReminderMinute = defaultReviewReminderMinute,
   }) {
+    if (reviewReminderMinute < 0 || reviewReminderMinute > 1439) {
+      throw FormatException('Invalid reminder minute', reviewReminderMinute);
+    }
     _checkTarget(targetTyt, maxTargetTyt, 'targetTyt');
     _checkTarget(targetAyt, maxTargetAyt, 'targetAyt');
     for (final e in countOverrides.entries) {
@@ -266,26 +212,32 @@ class ExamSettings {
 
   factory ExamSettings.fromJson(Map<String, Object?> j) {
     final links = <ExamCourse, String>{
-      for (final e in _map(j['links'] ?? const {}, 'links').entries)
-        _enum(ExamCourse.values, e.key, 'course'): _str(e.value, 'skill id'),
+      for (final e in jMap(j['links'] ?? const {}, 'links').entries)
+        jEnum(ExamCourse.values, e.key, 'course'): jStr(e.value, 'skill id'),
     };
     if (links.values.toSet().length != links.length) {
       throw const FormatException('A skill is linked to two courses');
     }
     return ExamSettings(
-      enabled: _bool(j['enabled']),
-      field: _enum(ExamField.values, j['field'] ?? 'soz', 'field'),
-      examDate: _dayN(j['examDate'], 'examDate'),
-      targetTyt: _numN(j['targetTyt'], 'targetTyt'),
-      targetAyt: _numN(j['targetAyt'], 'targetAyt'),
+      enabled: jBool(j['enabled']),
+      field: jEnum(ExamField.values, j['field'] ?? 'soz', 'field'),
+      examDate: jDayN(j['examDate'], 'examDate'),
+      targetTyt: jNumN(j['targetTyt'], 'targetTyt'),
+      targetAyt: jNumN(j['targetAyt'], 'targetAyt'),
       links: links,
       countOverrides: {
-        for (final e in _map(
+        for (final e in jMap(
           j['countOverrides'] ?? const {},
           'overrides',
         ).entries)
-          e.key: _int(e.value, 'override'),
+          e.key: jInt(e.value, 'override'),
       },
+      reviewRemindersOn: j['reviewRemindersOn'] == null
+          ? true
+          : jBool(j['reviewRemindersOn']),
+      reviewReminderMinute: j['reviewReminderMinute'] == null
+          ? defaultReviewReminderMinute
+          : jInt(j['reviewReminderMinute'], 'reviewReminderMinute'),
     );
   }
 
@@ -301,6 +253,12 @@ class ExamSettings {
   /// Question-count overrides keyed `'<sectionId>.<course.name>'`.
   final Map<String, int> countOverrides;
 
+  /// Whether the daily review reminder is on.
+  final bool reviewRemindersOn;
+
+  /// The reminder time, minutes after midnight (0..1439).
+  final int reviewReminderMinute;
+
   ExamSettings copyWith({
     bool? enabled,
     ExamField? field,
@@ -309,6 +267,8 @@ class ExamSettings {
     Object? targetAyt = _keep,
     Map<ExamCourse, String>? links,
     Map<String, int>? countOverrides,
+    bool? reviewRemindersOn,
+    int? reviewReminderMinute,
   }) => ExamSettings(
     enabled: enabled ?? this.enabled,
     field: field ?? this.field,
@@ -323,6 +283,8 @@ class ExamSettings {
         : targetAyt as double?,
     links: links ?? this.links,
     countOverrides: countOverrides ?? this.countOverrides,
+    reviewRemindersOn: reviewRemindersOn ?? this.reviewRemindersOn,
+    reviewReminderMinute: reviewReminderMinute ?? this.reviewReminderMinute,
   );
 
   ExamCourse? courseForSkill(String skillId) {
@@ -340,6 +302,8 @@ class ExamSettings {
     'targetAyt': targetAyt,
     'links': {for (final e in links.entries) e.key.name: e.value},
     'countOverrides': countOverrides,
+    'reviewRemindersOn': reviewRemindersOn,
+    'reviewReminderMinute': reviewReminderMinute,
   };
 }
 
@@ -360,13 +324,13 @@ class QuestionLog {
   }
 
   factory QuestionLog.fromJson(Map<String, Object?> j) => QuestionLog(
-    id: _str(j['id'], 'id'),
-    day: _day(j['day'], 'day'),
-    course: _enum(ExamCourse.values, j['course'], 'course'),
-    solved: _int(j['solved'], 'solved'),
-    correct: j['correct'] == null ? null : _int(j['correct'], 'correct'),
-    entryId: _strN(j['entryId'], 'entryId'),
-    createdAt: _dt(j['createdAt']),
+    id: jStr(j['id'], 'id'),
+    day: jDay(j['day'], 'day'),
+    course: jEnum(ExamCourse.values, j['course'], 'course'),
+    solved: jInt(j['solved'], 'solved'),
+    correct: j['correct'] == null ? null : jInt(j['correct'], 'correct'),
+    entryId: jStrN(j['entryId'], 'entryId'),
+    createdAt: jDt(j['createdAt']),
   );
 
   final String id;

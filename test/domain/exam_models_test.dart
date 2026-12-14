@@ -310,4 +310,32 @@ void main() {
       missing: ['id', 'day', 'solved', 'createdAt', 'course'],
     );
   });
+
+  test('exam settings reminder fields', () {
+    final v17 = ExamSettings.fromJson({'enabled': true, 'field': 'soz'});
+    expect(v17.reviewRemindersOn, isTrue);
+    expect(v17.reviewReminderMinute, 1200);
+    expect(ExamSettings().reviewReminderMinute, 1200);
+    final s = ExamSettings(reviewRemindersOn: false, reviewReminderMinute: 450);
+    final back = ExamSettings.fromJson(s.toJson());
+    expect(back.reviewRemindersOn, isFalse);
+    expect(back.reviewReminderMinute, 450);
+    final c = s.copyWith(reviewRemindersOn: true, reviewReminderMinute: 0);
+    expect(c.reviewRemindersOn, isTrue);
+    expect(c.reviewReminderMinute, 0);
+    expect(ExamSettings(reviewReminderMinute: 1439).reviewReminderMinute, 1439);
+    expect(
+      () => ExamSettings(reviewReminderMinute: 1440),
+      throwsFormatException,
+    );
+    expect(() => ExamSettings(reviewReminderMinute: -1), throwsFormatException);
+    expect(
+      () => ExamSettings.fromJson({'reviewReminderMinute': 1440}),
+      throwsFormatException,
+    );
+    expect(
+      () => ExamSettings.fromJson({'reviewRemindersOn': 'yes'}),
+      throwsFormatException,
+    );
+  });
 }
