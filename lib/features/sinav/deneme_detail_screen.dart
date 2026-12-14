@@ -121,6 +121,15 @@ class DenemeDetailScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   MeskSecondaryButton(
+                    key: const ValueKey('deneme-yanlis'),
+                    label: 'Yanlış ekle',
+                    onPressed: () => context.push(
+                      '/sinav/yanlis/yeni?kaynak=deneme'
+                      '${exam!.course == null ? '' : '&ders=${exam.course!.name}'}',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  MeskSecondaryButton(
                     key: const ValueKey('deneme-delete'),
                     label: 'Sil',
                     onPressed: () => _delete(context, ref),

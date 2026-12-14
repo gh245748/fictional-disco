@@ -25,6 +25,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/presets_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../domain/exam/exam_template.dart';
+import '../domain/exam/mistakes.dart';
 import '../features/sinav/deneme_detail_screen.dart';
 import '../features/sinav/deneme_form_screen.dart';
 import '../features/sinav/deneme_list_screen.dart';
@@ -33,6 +34,8 @@ import '../features/sinav/konular_screen.dart';
 import '../features/sinav/question_form_screen.dart';
 import '../features/sinav/setup_screen.dart';
 import '../features/sinav/sinav_screen.dart';
+import '../features/sinav/yanlis_form_screen.dart';
+import '../features/sinav/yanlislar_screen.dart';
 import '../features/skills/skill_detail_screen.dart';
 import '../features/skills/skill_edit_screen.dart';
 import '../features/skills/skills_screen.dart';
@@ -283,6 +286,26 @@ GoRouter buildRouter(Ref ref) {
         path: '/sinav/konular/:ders',
         builder: (_, state) =>
             KonuDetayScreen(ders: state.pathParameters['ders']!),
+      ),
+      GoRoute(
+        path: '/sinav/yanlislar',
+        builder: (_, _) => const YanlislarScreen(),
+      ),
+      // `yeni` takes `?ders=<ExamCourse.name>` and `?kaynak=deneme|kitap`;
+      // `:id` is a mistake id.
+      GoRoute(
+        path: '/sinav/yanlis/yeni',
+        builder: (_, state) => YanlisFormScreen(
+          course: ExamCourse.values
+              .asNameMap()[state.uri.queryParameters['ders']],
+          source: MistakeSource.values
+              .asNameMap()[state.uri.queryParameters['kaynak']],
+        ),
+      ),
+      GoRoute(
+        path: '/sinav/yanlis/:id',
+        builder: (_, state) =>
+            YanlisFormScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/ayarlar',

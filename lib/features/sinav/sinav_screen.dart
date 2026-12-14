@@ -8,6 +8,7 @@ import '../../domain/day.dart';
 import '../../domain/exam/exam_models.dart';
 import '../../domain/exam/exam_stats.dart';
 import '../../domain/exam/exam_template.dart';
+import '../../domain/exam/mistakes.dart';
 import '../../domain/exam/net.dart';
 import '../../domain/exam/topic_models.dart';
 import '../../domain/format.dart';
@@ -22,6 +23,7 @@ import '../kese/money_entry_sheet.dart' show confirmKeseRemoval;
 import 'coverage_bar.dart';
 import 'deneme_list_screen.dart';
 import 'net_chart_painter.dart';
+import 'yanlislar_screen.dart';
 
 const List<ExamTestType> _tabs = [ExamTestType.tyt, ExamTestType.ayt];
 
@@ -49,6 +51,8 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
     final logs = ref.watch(questionLogsProvider);
     final today = ref.watch(todayProvider);
     final topics = ref.watch(topicStatesProvider);
+    final mistakes = ref.watch(mistakesProvider);
+    final due = ref.watch(dueMistakesProvider);
     final ready =
         settings.hasValue && exams.hasValue && logs.hasValue && today.hasValue;
     // The last three of any type, branş too: they are not on the chart.
@@ -119,6 +123,12 @@ class _SinavScreenState extends ConsumerState<SinavScreen> {
                   const MeskLabel('Konular'),
                   const SizedBox(height: 8),
                   _Konular(states: topics.value!),
+                ],
+                if (mistakes.hasValue) ...[
+                  const SizedBox(height: 24),
+                  const MeskLabel('Tekrar'),
+                  const SizedBox(height: 8),
+                  _Tekrar(due: due, today: today.value!),
                 ],
               ],
             ),
@@ -443,6 +453,45 @@ class _Konular extends StatelessWidget {
           label: 'Tüm konular',
           onPressed: () => context.push('/sinav/konular'),
         ),
+      ),
+    ],
+  );
+}
+
+/// The reviews due today: the first three with their buttons.
+class _Tekrar extends StatelessWidget {
+  const _Tekrar({required this.due, required this.today});
+
+  final List<Mistake> due;
+  final LocalDay today;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          due.isEmpty ? 'Bugün tekrar yok.' : 'Bugün ${due.length} tekrar',
+          style: MeskType.body15,
+        ),
+      ),
+      for (final m in due.take(3)) MistakeRow(mistake: m, today: today),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          MeskPrimaryButton(
+            key: const ValueKey('tekrar-add'),
+            label: 'Yanlış ekle',
+            onPressed: () => context.push('/sinav/yanlis/yeni'),
+          ),
+          MeskSecondaryButton(
+            key: const ValueKey('tekrar-defter'),
+            label: 'Defter',
+            onPressed: () => context.push('/sinav/yanlislar'),
+          ),
+        ],
       ),
     ],
   );

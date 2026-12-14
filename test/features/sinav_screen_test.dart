@@ -647,7 +647,7 @@ void main() {
         t,
         const SinavScreen(),
         overrides: appOverrides(db, demoClock()),
-        height: 2000,
+        height: 2200,
       );
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
